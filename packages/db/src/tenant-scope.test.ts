@@ -57,7 +57,13 @@ describe("tenant scope rules", () => {
   });
 
   it("classifies every model of master plan §5", () => {
-    // 23 entities in master plan §5 (identity 10, execution 4, triage 3, notifications/integrations/analytics 6).
-    expect(Object.keys(MODEL_SCOPE)).toHaveLength(23);
+    // 24 entities in master plan §5 (identity 10, execution 5, triage 3, notifications/integrations/analytics 6).
+    expect(Object.keys(MODEL_SCOPE)).toHaveLength(24);
+    expect(scopeFor("TestRunShard")).toBe("project");
+  });
+
+  it("scopes shard enrollment through its project delegate", () => {
+    expect(scopeTenantArgs("TestRunShard", "findMany", {}, ctx)).toEqual({ where: { projectId: "prj_a" } });
+    expect(() => scopeTenantArgs("TestRun", "findMany", { include: { shards: true } }, ctx)).toThrow(TenantScopeError);
   });
 });
