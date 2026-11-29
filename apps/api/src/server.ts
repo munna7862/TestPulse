@@ -6,6 +6,7 @@ import { loadApiEnv } from "./env";
 import { checkRedis, createRedis } from "./lib/redis";
 import { RedisRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { createQueueClient } from "./queues/registry";
+import { RealtimePublisher } from "./realtime/publisher";
 import { startWorkers, type WorkerHandle } from "./worker";
 
 // Local development convenience: load apps/api/.env if present (never in production).
@@ -42,6 +43,7 @@ const app = await buildApp({
   env,
   ...(db ? { db } : {}),
   ...(queueClient ? { queueClient } : {}),
+  ...(queueRedis ? { realtimePublisher: new RealtimePublisher(queueRedis) } : {}),
   ...(rateLimitStore ? { rateLimitStore } : {}),
   health: {
     ...(db ? { database: () => checkDatabase(db) } : {}),

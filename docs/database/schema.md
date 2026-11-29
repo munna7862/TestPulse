@@ -24,6 +24,7 @@ erDiagram
   Project ||--o{ ProjectDailyMetric : aggregates
   TestSuite ||--o{ TestCase : contains
   TestRun ||--o{ TestResult : contains
+  TestRun ||--o{ TestRunShard : enrolls
   TestCase ||--o{ TestResult : "results of"
   TestCase ||--o{ QuarantineRecord : quarantined
   TestCase ||--o{ Annotation : discussed
@@ -40,7 +41,7 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | Global (identity) | `User`, `OAuthAccount`, `Session`, `VerificationToken` | — (scoped by `userId`) | `systemDb` inside the auth modules only |
 | Org-scoped | `Organization`¹, `OrgMember`, `Invitation`, `Project`, `AuditEvent`, `Notification`² | `orgId` | `createTenantDb({ orgId })` |
-| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestResult`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
+| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
 
 ¹ `Organization` is looked up by membership, never by a raw ID from the client alone.
 ² `Notification` is additionally filtered by `userId = current user`.
@@ -84,7 +85,9 @@ S-010 adds `TestRun` and `RunStatus` through an additive migration. The PostgreS
 
 S-011 adds `TestSuite`, `TestCase`, `TestResult`, `ResultStatus`, and `FlakyState`. The migration adds unique `(projectId, id)` keys on each referenced execution parent to support the composite foreign keys. The PostgreSQL suites cover upgrades with existing runs, identity constraints, index order, and isolated cascades. The shared fingerprint follows [ADR-007](../architecture/adr-007-ingestion-protocol.md#fingerprint-test-identity) and reserves the NUL character for field separators.
 
-`TestRun` stores `runner` (`playwright`/`vitest`/`other`), `reporterVersion`, `expectedTestCount` (sum over distinct shards), `quarantinedFailedCount`, and `quarantineUnblocked` (set when a reporter in non-blocking mode reports that it unblocked CI). The shard lifecycle slice will define how to store completion outcomes by shard.
+`TestRun` stores `runner` (`playwright`/`vitest`/`other`), `reporterVersion`, `expectedTestCount` (sum over distinct shards), `quarantinedFailedCount`, and `quarantineUnblocked` (set when a reporter in non-blocking mode reports that it unblocked CI).
+
+S-013 adds `TestRunShard` with primary key `(projectId, runId, shardIndex)` and a composite reference to the owning run. Run deletion cascades to its shards. `Organization` stores the active UTC period and the number of accepted run starts so history deletion leaves quota usage intact. [ADR-009](../architecture/adr-009-atomic-run-start.md) documents the transaction and migration.
 
 ## 5. Cascades & deletion
 

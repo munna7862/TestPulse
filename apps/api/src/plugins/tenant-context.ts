@@ -76,11 +76,11 @@ export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
 export interface NonTenantRouteEntry {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS";
   url: string;
-  category: "public" | "auth-user";
+  category: "public" | "auth-user" | "api-key";
   optional?: boolean;
 }
 
-/** Explicit registry of all public and authenticated user-level routes outside `/orgs/:orgId` and `/projects/:projectId`. */
+/** Explicit registry of routes outside `/orgs/:orgId` and `/projects/:projectId`, including key-authenticated ingestion. */
 export const NON_TENANT_ROUTES: readonly NonTenantRouteEntry[] = [
   { method: "OPTIONS", url: "*", category: "public" },
   { method: "GET", url: "/health", category: "public" },
@@ -103,6 +103,7 @@ export const NON_TENANT_ROUTES: readonly NonTenantRouteEntry[] = [
   { method: "POST", url: "/api/v1/orgs", category: "auth-user" },
   { method: "GET", url: "/api/v1/orgs", category: "auth-user" },
   { method: "POST", url: "/api/v1/invitations/accept", category: "auth-user" },
+  { method: "POST", url: "/api/v1/ingest/runs", category: "api-key" },
 ];
 
 /** Verifies every registered HTTP route belongs to ORG_ROUTE_POLICY, PROJECT_ROUTE_POLICY, or NON_TENANT_ROUTES with zero gaps or stale entries. */

@@ -13,6 +13,7 @@ import { AuthService, authRoutes } from "./modules/auth";
 import { MemoryRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { OAuthService, oauthRoutes } from "./modules/auth/oauth";
 import { apiKeyRoutes } from "./modules/api-keys";
+import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { orgRoutes } from "./modules/orgs";
 import { projectRoutes } from "./modules/projects";
@@ -20,6 +21,7 @@ import { registerErrorHandling } from "./plugins/error-handler";
 import { createTenantContextHook, registerTenantRouteGuard } from "./plugins/tenant-context";
 import { registerVerifiedProxy } from "./plugins/verified-proxy";
 import type { QueueClient } from "./queues/registry";
+import type { RealtimePublisher } from "./realtime/publisher";
 import { type HealthDependencies, healthRoutes } from "./routes/health";
 
 export interface BuildAppOptions {
@@ -37,6 +39,8 @@ export interface BuildAppOptions {
   rateLimitStore?: RateLimitStore;
   /** Producer queue client for async background jobs (e.g. soft-delete purge). */
   queueClient?: QueueClient;
+  realtimePublisher?: Pick<RealtimePublisher, "emit">;
+  ingestClock?: () => Date;
 }
 
 export async function buildApp({
@@ -49,6 +53,8 @@ export async function buildApp({
   onRoute,
   rateLimitStore = new MemoryRateLimitStore(),
   queueClient,
+  realtimePublisher,
+  ingestClock,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: logger
@@ -163,6 +169,15 @@ export async function buildApp({
     );
     await app.register(projectRoutes({ db: activeDb, ...(queueClient ? { queueClient, onEnqueueError } : {}) }));
     await app.register(apiKeyRoutes({ db: activeDb }));
+    await app.register(
+      ingestRoutes({
+        db: activeDb,
+        rateLimitStore,
+        appUrl: env.APP_URL,
+        ...(realtimePublisher ? { publisher: realtimePublisher } : {}),
+        ...(ingestClock ? { now: ingestClock } : {}),
+      }),
+    );
     await app.register(
       invitationRoutes({
         db: activeDb,

@@ -1,7 +1,7 @@
 # Ingestion API Contract (v1)
 
 > **Sprint:** P01-S03 (design) → implemented in P04-S02/S03/S06, consumed by `@testpulse/reporter` (P04-S05). The design rationale is in [ADR-007](../architecture/adr-007-ingestion-protocol.md). Canonical summary: master plan §4.2.
-> These shapes become Zod schemas in `packages/shared/src/schemas/ingest.ts`. If they differ, the Zod schemas win and this document must be updated in the same PR. The ingestion API is a **public API** from P04-S05 onward: breaking changes require `/api/v2`.
+> The start-run Zod schemas live in `packages/shared/src/api/ingest.ts`. Update the wire contract and its schemas in the same PR. The ingestion API is a **public API** from P04-S05 onward. Breaking changes require `/api/v2`.
 
 ## Common
 
@@ -34,6 +34,10 @@ StartRunBody = {
 StartRunResponse = { runId: string, runNumber: int, created: boolean, dashboardUrl: url }
 ```
 
+Shard indexes, shard totals, and expected test counts use signed 32-bit integers. The summed expected test count must fit that range. `ciJobUrl` accepts HTTP and HTTPS.
+
+The first accepted report for each shard supplies its estimate. `dashboardUrl` uses the organization and project slugs and the run number. See [ADR-009](../architecture/adr-009-atomic-run-start.md) for allocation and quota behavior.
+
 | Case | Status |
 | :--- | :--- |
 | New `externalRunId` | `201`, `created: true`, emits `run:started` |
@@ -41,6 +45,8 @@ StartRunResponse = { runId: string, runNumber: int, created: boolean, dashboardU
 | `shardTotal` differs from the existing run's | `409 SHARD_MISMATCH` |
 | Monthly run quota exhausted (new run only) | `429 QUOTA_EXCEEDED` (`details.resetsAt`) |
 | Run already completed or timed out with this `externalRunId` | `409 RUN_COMPLETED` |
+
+The start route accepts up to 1 MiB of JSON before or after gzip decompression. Invalid payloads return `400 VALIDATION_ERROR`, and bodies above the limit return `413 PAYLOAD_TOO_LARGE`.
 
 ## 2. Send results
 

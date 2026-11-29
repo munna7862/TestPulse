@@ -20,3 +20,15 @@ export function createTenantDb(base: PrismaClient, ctx: TenantContext) {
 }
 
 export type TenantDb = ReturnType<typeof createTenantDb>;
+export type TenantTransaction = Omit<
+  TenantDb,
+  | "$extends"
+  | "$disconnect"
+  | "$connect"
+  | "$transaction"
+  | "$on"
+  | "$queryRaw"
+  | "$queryRawUnsafe"
+  | "$executeRaw"
+  | "$executeRawUnsafe"
+>;
