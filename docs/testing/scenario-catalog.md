@@ -143,6 +143,7 @@
 | SC-RT-007 | The network drops mid-run and reconnects | Rooms re-joined; queries refetched; final counters match the database | E | FR-RT-05 | — |
 | SC-RT-008 | The same `eventId` is delivered twice | Applied once | U | FR-RT-05 | — |
 | SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | CT | FR-RT-06 | — |
+| SC-RT-010 | A producer publishes a run lifecycle event | A valid envelope reaches its project channel once; invalid events are rejected and Redis errors reach the caller | U, C | FR-RT-03 | apps/api/test/realtime/run-publisher.acceptance.test.ts, apps/api/test/realtime/run-publisher.contract.test.ts |
 
 ## DASH — Dashboard UI
 
