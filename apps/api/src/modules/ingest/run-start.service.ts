@@ -1,11 +1,7 @@
-import { createTenantDb, type Organization, type PrismaClient, type TenantDb, type TestRun } from "@testpulse/db";
+import { type PrismaClient, type RunStartLocks, type TenantTransaction, withRunStartLocks } from "@testpulse/db";
 import { checkLimit, ExpectedTestCountSchema, type StartRunBody } from "@testpulse/shared";
 import { ApiError } from "../../lib/api-error";
 import type { ApiKeyRequestContext } from "../../plugins/api-key-auth";
-
-type LockedOrg = Pick<Organization, "slug" | "planTier" | "runQuotaMonth" | "runQuotaCount">;
-type LockedRun = Pick<TestRun, "id" | "runNumber" | "status" | "shardTotal" | "expectedTestCount">;
-type StartTransaction = Omit<TenantDb, "$extends" | "$disconnect" | "$connect" | "$transaction" | "$on">;
 
 export class RunStartService {
   constructor(
@@ -14,18 +10,8 @@ export class RunStartService {
   ) {}
 
   async start(ctx: ApiKeyRequestContext, body: StartRunBody) {
-    return await createTenantDb(this.prisma, ctx).$transaction(async (tx) => {
-      // Lock in org -> project -> run order. The org lock also serializes quota claims across sibling projects.
-      const [org] = await tx.$queryRaw<LockedOrg[]>`
-        SELECT "slug", "planTier", "runQuotaMonth", "runQuotaCount"
-        FROM "Organization" WHERE "id" = ${ctx.orgId} AND "deletedAt" IS NULL FOR UPDATE
-      `;
-      if (!org) throw new ApiError(401, "Missing or invalid API key.", "INVALID_API_KEY");
-
-      const [project] = await tx.$queryRaw<Array<{ slug: string }>>`
-        SELECT "slug" FROM "Project"
-        WHERE "id" = ${ctx.projectId} AND "orgId" = ${ctx.orgId} AND "deletedAt" IS NULL FOR UPDATE
-      `;
+    const started = await withRunStartLocks(this.prisma, ctx, body.externalRunId, async (tx, locks) => {
+      const { org, projectSlug, existing } = locks;
       const now = this.now();
       const key = await tx.apiKey.findFirst({
         where: {
@@ -36,15 +22,11 @@ export class RunStartService {
         },
         select: { id: true },
       });
-      if (!project || !key) throw new ApiError(401, "Missing or invalid API key.", "INVALID_API_KEY");
+      if (!key) throw new ApiError(401, "Missing or invalid API key.", "INVALID_API_KEY");
 
-      const [existing] = await tx.$queryRaw<LockedRun[]>`
-        SELECT "id", "runNumber", "status", "shardTotal", "expectedTestCount"
-        FROM "TestRun" WHERE "projectId" = ${ctx.projectId} AND "externalRunId" = ${body.externalRunId} FOR UPDATE
-      `;
       if (existing) {
         await joinShard(tx, ctx.projectId, existing, body, now);
-        return { run: existing, created: false, orgSlug: org.slug, projectSlug: project.slug } as const;
+        return { run: existing, created: false, orgSlug: org.slug, projectSlug } as const;
       }
 
       await claimMonthlyRun(tx, org, now);
@@ -75,8 +57,10 @@ export class RunStartService {
         },
       });
       await tx.testRunShard.create({ data: shardData(ctx.projectId, run.id, body) });
-      return { run, created: true, orgSlug: org.slug, projectSlug: project.slug } as const;
+      return { run, created: true, orgSlug: org.slug, projectSlug } as const;
     });
+    if (!started) throw new ApiError(401, "Missing or invalid API key.", "INVALID_API_KEY");
+    return started;
   }
 }
 
@@ -85,9 +69,9 @@ function shardData(projectId: string, runId: string, body: StartRunBody) {
 }
 
 async function joinShard(
-  tx: StartTransaction,
+  tx: TenantTransaction,
   projectId: string,
-  run: LockedRun,
+  run: NonNullable<RunStartLocks["existing"]>,
   body: StartRunBody,
   now: Date,
 ): Promise<void> {
@@ -113,7 +97,7 @@ async function joinShard(
   if (updated.count !== 1) throw new ApiError(409, "This run is already final.", "RUN_COMPLETED");
 }
 
-async function claimMonthlyRun(tx: StartTransaction, org: LockedOrg, now: Date): Promise<void> {
+async function claimMonthlyRun(tx: TenantTransaction, org: RunStartLocks["org"], now: Date): Promise<void> {
   const year = now.getUTCFullYear();
   const month = now.getUTCMonth();
   const period = new Date(Date.UTC(year, month, 1));

@@ -10,7 +10,7 @@ CI can start several shards concurrently. A duplicate external ID in a project m
 
 ## Decision
 
-Start runs in a PostgreSQL transaction that locks the organization, the project, and any matching run in that order. The transaction rechecks the API key in its owning project. A new external ID advances the project counter and claims one run from the organization's current UTC month. The quota counter is stored on the organization so retention and project deletion cannot refund it. A new month starts counting at the next successful create.
+Start runs in a PostgreSQL transaction that locks the organization, the project, and any matching run in that order. The database package owns the parameterized locking queries and establishes the tenant context for the transaction. The transaction rechecks the API key in its owning project. A new external ID advances the project counter and claims one run from the organization's current UTC month. The quota counter is stored on the organization so retention and project deletion cannot refund it. A new month starts counting at the next successful create.
 
 Record each distinct shard in `TestRunShard`. Its composite foreign key pins it to the run's project. The first accepted report for a shard supplies its estimate. Compute the total within the transaction and reject sums outside the PostgreSQL integer range.
 

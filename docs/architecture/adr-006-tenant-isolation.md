@@ -65,3 +65,5 @@ All code in `apps/api/src/**/*.ts` outside `createTenantDb(db, ctx)` is audited 
   - `modules/invitations/invitations.service.ts` (`InvitationService.accept` — verifies SHA-256 hash of single-use random 32-byte token and email match before adding `OrgMember` under an `Organization FOR UPDATE` lock; `create`/`resend`/`revoke` use `Organization FOR UPDATE` on `ctx.orgId`).
   - `modules/projects/projects.service.ts` & `modules/api-keys/api-keys.service.ts` (`Organization FOR UPDATE` row locks strictly predicated on `id = ctx.orgId`).
   - `queues/purge.ts` (`sweepSoftDeletedTenants` — job discovery via `systemDb`, delegating every delete to `createTenantDb`).
+
+S-013 keeps the run-start locking queries in `@testpulse/db`. The database operation opens a scoped transaction, locks only rows matching the supplied organization and project, and exposes scoped model operations to the API callback. See [ADR-009](adr-009-atomic-run-start.md).
