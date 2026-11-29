@@ -1,5 +1,7 @@
 import pg from "pg";
 import { expect, it } from "vitest";
+import { createPrismaClient } from "../src/client";
+import { withRunStartLocks } from "../src/run-start-locks";
 import { createFreshTestDatabase, dropTestDatabase } from "./harness";
 
 it("[SC-ING-021] migrates issued numbers and current-month usage and scopes shard references", async () => {
@@ -20,6 +22,7 @@ it("[SC-ING-021] migrates issued numbers and current-month usage and scopes shar
     `);
   });
   const client = new pg.Client({ connectionString: url });
+  const prisma = createPrismaClient(url);
   try {
     await client.connect();
     expect((await client.query('SELECT id, "runCounter" FROM "Project" ORDER BY id')).rows).toEqual([
@@ -37,6 +40,23 @@ it("[SC-ING-021] migrates issued numbers and current-month usage and scopes shar
       { id: "org-b", runQuotaCount: 0, activeMonth: null },
     ]);
     expect((await client.query('SELECT id FROM "TestRun" ORDER BY id')).rowCount).toBe(3);
+
+    const locked = await withRunStartLocks(prisma, { orgId: "org-a", projectId: "a" }, "run-a", async (tx, rows) => ({
+      rows,
+      siblingCount: await tx.testRun.count({ where: { projectId: "sibling" } }),
+    }));
+    expect(locked).toMatchObject({
+      rows: { org: { slug: "a", runQuotaCount: 2 }, projectSlug: "a", existing: { id: "run-a", runNumber: 7 } },
+      siblingCount: 0,
+    });
+    for (const context of [
+      { orgId: "org-missing", projectId: "a" },
+      { orgId: "org-a", projectId: "b" },
+    ]) {
+      await expect(
+        withRunStartLocks(prisma, context, "run-a", () => Promise.reject(new Error("unscoped callback invoked"))),
+      ).resolves.toBeUndefined();
+    }
     const insertShard = (projectId: string, runId: string) =>
       client.query('INSERT INTO "TestRunShard" ("projectId", "runId", "shardIndex") VALUES ($1, $2, 1)', [
         projectId,
@@ -55,6 +75,7 @@ it("[SC-ING-021] migrates issued numbers and current-month usage and scopes shar
     ]);
   } finally {
     await client.end();
+    await prisma.$disconnect();
     await dropTestDatabase(url);
   }
 });
