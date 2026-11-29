@@ -76,15 +76,15 @@
 | SC-KEY-003 | Keys are listed | Name, prefix, creator, `lastUsedAt`, and status only; never the hash or plaintext | I | FR-KEY-02 | packages/shared/src/api/api-keys.test.ts, apps/api/test/api-keys/api-keys.acceptance.test.ts, apps/api/test/api-keys/s008a-review.acceptance.test.ts, apps/web/src/lib/api-keys.acceptance.test.ts, apps/web/src/lib/s008b-review.acceptance.test.ts, apps/web/e2e/api-keys-settings.spec.ts |
 | SC-KEY-004 | A key is revoked, then used | The next ingest request gets 401 immediately (no cache delay) | I | FR-KEY-02 | apps/api/test/api-keys/api-keys.acceptance.test.ts, apps/api/test/api-keys/s008a-review.acceptance.test.ts, apps/web/src/lib/api-keys.acceptance.test.ts, apps/web/e2e/api-keys-settings.spec.ts |
 | SC-KEY-005 | A valid key calls a non-ingest route (e.g. `GET /api/v1/orgs`) | 401 | I | FR-KEY-03 | apps/api/test/api-keys/api-keys.acceptance.test.ts |
-| SC-KEY-006 | Project A's key is used against Project B's run ID | 404; runs started with A's key always belong to A | I | FR-KEY-03 | apps/api/test/api-keys/api-keys.acceptance.test.ts, apps/api/test/api-keys/s008a-review.acceptance.test.ts |
+| SC-KEY-006 | Project A's key is used against Project B's run ID | 404; runs started with A's key always belong to A | I | FR-KEY-03 | apps/api/test/api-keys/api-keys.acceptance.test.ts, apps/api/test/api-keys/s008a-review.acceptance.test.ts, apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
 | SC-KEY-007 | An API key or project exceeds its ingest rate limit | 429 `RATE_LIMITED` with `Retry-After`. Ingest requests continue during a rate-limit store outage | I | FR-KEY-04 | apps/api/test/api-keys/api-keys.acceptance.test.ts, apps/api/test/security/redis-policies.contract.test.ts |
 
 ## ING — Ingestion
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-ING-001 | A run is started with a new `externalRunId` | 201 with `runId` and `runNumber = previous + 1`; `run:started` published once, after commit | I | FR-ING-01 | — |
-| SC-ING-002 | Two start calls with the same `externalRunId` race | Exactly one run; both callers get the same `runId`; `runNumber` allocated once | I | FR-ING-01 | — |
+| SC-ING-001 | A run is started with a new `externalRunId` | 201 with `runId` and `runNumber = previous + 1`; `run:started` published once, after commit | I | FR-ING-01 | apps/api/test/ingest/run-start.acceptance.test.ts |
+| SC-ING-002 | Two start calls with the same `externalRunId` race | Exactly one run; both callers get the same `runId`; `runNumber` allocated once | I | FR-ING-01 | apps/api/test/ingest/run-start.acceptance.test.ts |
 | SC-ING-003 | Shards 1/2 and 2/2 start with the same `externalRunId` and send results | One run containing both shards' results | I | FR-ING-02 | — |
 | SC-ING-004 | A valid batch of 1,000 results is sent | 200; counters updated; `run:progress` published with a lean payload (no stack traces) | I | FR-ING-03 | — |
 | SC-ING-005 | The same batch is retried | No duplicate results; counters unchanged | I | FR-ING-03 | — |
@@ -97,11 +97,13 @@
 | SC-ING-012 | A project has open, closed, and other-project quarantines | `GET /ingest/quarantined-tests` returns only the open ones for the key's project | I | FR-ING-06 | — |
 | SC-ING-013 | A Free org starts its 501st run of the month | 429 `QUOTA_EXCEEDED`; batches for already-started runs are still accepted | I | FR-ING-07 | — |
 | SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | — |
-| SC-ING-015 | A second shard starts with a different `shardTotal`; a start call reuses the `externalRunId` of a completed run | `409 SHARD_MISMATCH`; `409 RUN_COMPLETED` | I | FR-ING-02 | — |
+| SC-ING-015 | A second shard starts with a different `shardTotal`; a start call reuses the `externalRunId` of a completed run | `409 SHARD_MISMATCH`; `409 RUN_COMPLETED` | I | FR-ING-02 | apps/api/test/ingest/run-start.acceptance.test.ts |
 | SC-ING-016 | Migrate a database with Phase 03 identity, project, API-key, and audit rows | The run status enum and indexes are created and the existing rows survive | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts; packages/db/test/run-tenant-client.int.test.ts |
 | SC-ING-017 | Store duplicate run numbers and external IDs and delete a project | Duplicate values fail within a project, remain valid across projects, and only the deleted project's runs cascade | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts |
 | SC-ING-018 | Migrate a database containing existing runs | Existing runs survive and PostgreSQL installs the execution enums and ordered indexes | I | FR-ING-03, FR-ING-05 | packages/db/test/test-result-storage.acceptance.test.ts |
 | SC-ING-019 | Persist duplicate or cross-project execution rows, then hard-delete one project | The database enforces identities and same-project references, and sibling data survives | I | FR-ING-03, FR-ING-05 | packages/db/test/test-result-storage.acceptance.test.ts |
+| SC-ING-020 | A reporter sends invalid, oversized, or valid gzip start requests while Redis is unavailable | Invalid starts return 400, oversized bodies return 413, and a valid request creates a run and logs the publication failure. | I | FR-ING-01 | apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
+| SC-ING-021 | Migrate stored runs before enabling start ingestion | Existing runs and issued numbers survive, current-month usage is initialized, and shard references stay in their project. The first shard estimate replaces a legacy aggregate. | I | FR-ING-01, FR-ING-02, FR-ING-07 | packages/db/test/run-start-migration.int.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
 
 ## REP — Reporter
 

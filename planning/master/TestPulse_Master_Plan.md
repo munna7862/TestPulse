@@ -278,7 +278,7 @@ Every tenant-owned table carries `projectId` and/or `orgId` directly (denormaliz
 | `OAuthAccount` | `id`, `userId`, `provider` [GOOGLE, GITHUB], `providerAccountId`; `@@unique([provider, providerAccountId])` | P03-S02 |
 | `Session` | `id`, `userId`, `familyId`, `refreshTokenHash`, `expiresAt`, `revokedAt?`, `replacedById?`, `userAgent?` | P03-S01 |
 | `VerificationToken` | `id`, `userId`, `type` [EMAIL_VERIFY, PASSWORD_RESET], `tokenHash`, `expiresAt`, `usedAt?` | P03-S01 |
-| `Organization` | `id`, `name`, `slug` (unique), `planTier` [FREE, PRO, ENTERPRISE], `deletedAt?` (soft delete; purged asynchronously) | P03-S03 |
+| `Organization` | `id`, `name`, `slug` (unique), `planTier` [FREE, PRO, ENTERPRISE], `runQuotaMonth?`, `runQuotaCount` (see ADR-009), `deletedAt?` (soft delete; purged asynchronously) | P03-S03 / P04-S02 |
 | `OrgMember` | `id`, `orgId`, `userId`, `role` [OWNER, ADMIN, MEMBER, VIEWER]; `@@unique([orgId, userId])` | P03-S03 |
 | `Invitation` | `id`, `orgId`, `email`, `role`, `tokenHash`, `invitedById`, `expiresAt`, `acceptedAt?`, `revokedAt?` | P03-S04 |
 | `Project` | `id`, `orgId`, `name`, `slug`, `description?`, `defaultBranch`, `runCounter`, settings: `slaDays` (14), `retentionDays` (30), `flakyWindow` (10), `flakyThreshold` (3), `trackedBranches[]` ([`main`]), `deletedAt?` (soft delete; purged asynchronously); `@@unique([orgId, slug])` | P03-S03 |
@@ -292,6 +292,7 @@ Every tenant-owned table carries `projectId` and/or `orgId` directly (denormaliz
 | `TestSuite` | `id`, `projectId`, `filePath` (POSIX-normalized), `name`; `@@unique([projectId, filePath])` | P04-S01 |
 | `TestCase` | `id`, `projectId`, `suiteId`, `identifier` (fingerprint, see P04-S03), `title`, `titlePath[]`, `runnerProject?`, `tags[]` (from runner), `labels[]` (user-applied), `lastStatus`, `lastSeenAt`, `flakyState` [STABLE, SUSPECTED, FLAKY], `flakyScore` (0–100), `lastFlakyAt?`, `isQuarantined` (denormalized, written in the same transaction as quarantine transitions); `@@unique([projectId, identifier])` | P04-S01 / P06-S01 |
 | `TestRun` | `id`, `projectId`, `runNumber`, `externalRunId`, `status` [RUNNING, PASSED, FAILED, CANCELLED, TIMED_OUT], `branch`, `commitSha`, `ciProvider`, `ciJobUrl?`, `environment?`, `runner`, `reporterVersion`, `shardTotal`, `shardsCompleted`, `expectedTestCount?`, `totalCount`, `passedCount`, `failedCount`, `skippedCount`, `flakyCount`, `quarantinedFailedCount`, `quarantineUnblocked`, `startedAt`, `finishedAt?`, `lastActivityAt`, `durationMs?`; `@@unique([projectId, runNumber])`, `@@unique([projectId, externalRunId])` | P04-S01 |
+| `TestRunShard` | `projectId`, `runId`, `shardIndex`, `expectedTestCount?`; `@@id([projectId, runId, shardIndex])` (see ADR-009) | P04-S02 |
 | `TestResult` | `id`, `projectId`, `runId`, `testCaseId`, `status` [PASSED, FAILED, SKIPPED, FLAKY], `retryCount`, `durationMs`, `errorMessage?`, `stackTrace?`, `shardIndex`, `createdAt`; `@@unique([runId, testCaseId])` | P04-S01 |
 
 `TestResult.status = FLAKY` means the test failed at least once and then passed on retry within the same run. A run's final status is `CANCELLED` if any shard was interrupted; otherwise `FAILED` if any result is `FAILED` (failures of quarantined tests count, and are reported separately via `quarantinedFailedCount`; D-16); otherwise `PASSED`. Flaky results do not fail a run.

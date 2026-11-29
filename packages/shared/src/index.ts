@@ -2,6 +2,7 @@ export * from "./api/api-keys";
 export * from "./api/auth";
 export * from "./api/envelope";
 export * from "./api/health";
+export * from "./api/ingest";
 export * from "./api/invitations";
 export * from "./api/oauth";
 export * from "./api/orgs";
