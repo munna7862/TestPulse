@@ -36,8 +36,8 @@ RealtimeEnvelope<T> = {
 
 | Event | Room | Payload | Producer | Client action |
 | :--- | :--- | :--- | :--- | :--- |
-| `run:started` | `project:{id}` | `{ runId, runNumber, branch, commitSha, startedAt, shardTotal, expectedTestCount? }` | Ingest start (create only) | Prepend to the run list; show in "Running now" |
-| `run:progress` | `project:{id}` | `{ runId, counters: RunCounters, expectedTestCount?, results: Array<{ testCaseId, title, status, durationMs, quarantined: boolean }> (≤ 1,000) }` | Each committed batch | Patch the run detail (upsert by `testCaseId`); replace counters (absolute values) |
+| `run:started` | `project:{id}` | `{ runId, runNumber, branch, commitSha, startedAt, shardTotal?, expectedTestCount? }` | Ingest start (create only) | Prepend to the run list; show in "Running now" |
+| `run:progress` | `project:{id}` | `{ runId, counters: RunCounters, expectedTestCount?, results: Array<{ testCaseId, title, status, durationMs, quarantined?: boolean }> (≤ 1,000) }` | Each committed batch | Patch the run detail (upsert by `testCaseId`); replace counters (absolute values) |
 | `run:completed` | `project:{id}` | `{ runId, status, counters, durationMs, quarantineUnblocked?: boolean }` | All shards done / reaper | Finalize the views; invalidate analytics queries |
 | `testcase:flaky-changed` | `project:{id}` | `{ testCaseId, flakyState, flakyScore }` | Flaky analysis (state change only) | Update badges; invalidate the flaky list |
 | `quarantine:changed` | `project:{id}` | `{ quarantineId, testCaseId, status, assigneeId?, markers: { warnedAt?, escalatedAt?, overdueFlaggedAt? } }` | Quarantine API, SLA job | Patch the quarantine row and test detail |
@@ -45,6 +45,8 @@ RealtimeEnvelope<T> = {
 | `notification:new` | `user:{id}` | `{ notificationId, type, title, linkPath }` | Notification router | Increment the badge; prepend to the popover |
 
 Rules:
+
+- Run event schemas are exported by `@testpulse/shared`. They require a project ID, use uppercase run and result statuses, and reject unknown fields.
 - Never include stack traces, comment bodies, emails, or secrets in events.
 - Events are emitted **after** the DB commit. Treat them as hints: if anything seems inconsistent, refetch.
 - Additive payload changes keep `version: 1`. Breaking changes bump `version`, and clients ignore unknown versions.

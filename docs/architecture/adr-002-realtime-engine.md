@@ -8,7 +8,7 @@ TestPulse streams results to many viewers while CI runs, syncs annotations and q
 
 ## Decision
 1. **Socket.IO v4** gateway inside `apps/api` (`server.ts`).
-2. **Fan-out:** producers emit through `RealtimePublisher`, a wrapper around **`@socket.io/redis-emitter`** that Zod-validates the payload and stamps `eventId`, `version`, and `occurredAt`. Gateways use **`@socket.io/redis-adapter`**, so each instance delivers only to its local sockets. Hand-rolled "subscribe and `io.to().emit()`" relays are forbidden (they deliver every event N times).
+2. **Fan-out:** after commit, producers pass `occurredAt` to `RealtimePublisher`, a wrapper around **`@socket.io/redis-emitter`** that stamps `eventId` and `version` and validates the envelope with Zod. Gateways use **`@socket.io/redis-adapter`**, so each instance delivers only to its local sockets. Hand-rolled "subscribe and `io.to().emit()`" relays are forbidden (they deliver every event N times).
 3. **Rooms:** `project:{projectId}` (join via ack-based `join:project` with a membership check) and `user:{userId}` (joined automatically). There are no per-run rooms in v1.
 4. **Auth:** a cookie-authenticated `POST /api/v1/realtime/ticket` returns a 60-second, single-use ticket stored in Redis. The client connects with `auth: { ticket }`, and the gateway redeems it atomically (`GETDEL`). Every reconnect needs a new ticket.
 5. **Transport:** `["websocket"]` in the free profile (single instance). For multiple paid instances, either websocket-only or sticky sessions (decided in P10-S06).
