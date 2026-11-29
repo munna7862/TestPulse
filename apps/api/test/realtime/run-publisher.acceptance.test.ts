@@ -67,15 +67,19 @@ describe("run event publishing", () => {
   it("[SC-RT-010] propagates the Redis error for its own publication during concurrent sends", async () => {
     const failure = new Error("Redis unavailable");
     const publish = vi.fn<(channel: string, packet: Buffer) => Promise<number>>();
-    const first = Promise.withResolvers<number>();
-    const second = Promise.withResolvers<number>();
-    publish.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    let rejectFirst: () => void = () => undefined;
+    const first = new Promise<number>((_resolve, reject) => {
+      rejectFirst = () => reject(failure);
+    });
+    publish.mockReturnValueOnce(first).mockResolvedValueOnce(1);
     const publisher = new RealtimePublisher({ publish });
     const failed = expect(publisher.emit(started)).rejects.toBe(failure);
-    const succeeded = expect(publisher.emit(progress)).resolves.toMatchObject({ type: "run:progress" });
 
-    second.resolve(1);
-    first.reject(failure);
-    await Promise.all([failed, succeeded]);
+    try {
+      await expect(publisher.emit(progress)).resolves.toMatchObject({ type: "run:progress" });
+    } finally {
+      rejectFirst();
+      await failed;
+    }
   });
 });
