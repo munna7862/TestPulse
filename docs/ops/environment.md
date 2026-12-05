@@ -75,7 +75,7 @@ Legend: **W** = apps/web, **A** = apps/api (server and in-process workers), **T*
 | Variable | Notes |
 | :--- | :--- |
 | `TESTPULSE_API_KEY` | Required; store as a CI secret |
-| `TESTPULSE_API_URL` | Defaults to the public API URL |
+| `TESTPULSE_API_URL` | Set the TestPulse API origin for the Playwright reporter until a default public API endpoint is configured |
 | `TESTPULSE_RUN_ID` | Overrides the detected `externalRunId` |
 | `TESTPULSE_DISABLED` | `1` disables the reporter |
 | `TESTPULSE_QUARANTINE_MODE` | `advisory` (default) \| `non-blocking` (Playwright) |
