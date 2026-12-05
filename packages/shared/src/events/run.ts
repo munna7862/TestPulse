@@ -67,3 +67,9 @@ export const RunRealtimeEventSchema = z.discriminatedUnion("type", [
 ]);
 
 export type RunRealtimeEvent = z.infer<typeof RunRealtimeEventSchema>;
+
+export const RunCompletionJobSchema = z.strictObject({
+  orgId: OrgIdSchema,
+  projectId: ProjectIdSchema,
+  runId: RunIdSchema,
+});

@@ -1,6 +1,8 @@
 import type { PrismaClient } from "@testpulse/db";
 import {
   ApiFailureSchema,
+  CompleteRunBodySchema,
+  CompleteRunResponseSchema,
   INGEST_RESULT_BATCH_BYTES,
   IngestRunParamsSchema,
   ResultsBatchBodySchema,
@@ -12,9 +14,12 @@ import type { FastifyBaseLogger } from "fastify";
 import { hasZodFastifySchemaValidationErrors, type FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { ApiError } from "../../lib/api-error";
 import { apiKeyContextOf, createApiKeyAuthHook } from "../../plugins/api-key-auth";
+import type { QueueClient } from "../../queues/registry";
+import { dispatchRunCompletion } from "../../queues/run-completion";
 import type { RealtimePublisher } from "../../realtime/publisher";
 import type { RateLimitStore } from "../auth/rate-limiter";
 import { registerIngestJsonParser } from "./ingest-json";
+import { completeRun } from "./run-complete.service";
 import { ingestResultBatch } from "./run-results.service";
 import { RunStartService } from "./run-start.service";
 
@@ -23,6 +28,7 @@ interface IngestOptions {
   rateLimitStore: RateLimitStore;
   appUrl: string;
   publisher?: Pick<RealtimePublisher, "emit">;
+  queueClient?: Pick<QueueClient, "enqueue">;
   now?: () => Date;
 }
 
@@ -31,6 +37,7 @@ export function ingestRoutes({
   rateLimitStore,
   appUrl,
   publisher,
+  queueClient,
   now = () => new Date(),
 }: IngestOptions): FastifyPluginAsyncZod {
   const service = new RunStartService(db, now);
@@ -115,6 +122,44 @@ export function ingestRoutes({
           });
         }
         return reply.send({ success: true, data: { accepted, counters } });
+      },
+    });
+
+    app.post("/api/v1/ingest/runs/:runId/complete", {
+      schema: {
+        params: IngestRunParamsSchema,
+        body: CompleteRunBodySchema,
+        response: {
+          200: CompleteRunResponseSchema,
+          400: ApiFailureSchema,
+          401: ApiFailureSchema,
+          404: ApiFailureSchema,
+          409: ApiFailureSchema,
+          413: ApiFailureSchema,
+          429: ApiFailureSchema,
+        },
+      },
+      handler: async (request, reply) => {
+        const { orgId, projectId, apiKeyId } = apiKeyContextOf(request);
+        const { runId } = request.params;
+        const { response, event } = await completeRun(db, { orgId, projectId, apiKeyId }, runId, request.body, now);
+        if (event) {
+          await publishRunEvent(publisher, request.log, {
+            type: "run:completed",
+            orgId,
+            projectId,
+            occurredAt: now().toISOString(),
+            payload: event,
+          });
+        }
+        if (queueClient && event) {
+          try {
+            await dispatchRunCompletion(db, queueClient, { orgId, projectId, runId });
+          } catch {
+            request.log.warn({ runId }, "run completion jobs remain pending");
+          }
+        }
+        return reply.send({ success: true, data: response });
       },
     });
   };

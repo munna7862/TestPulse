@@ -69,3 +69,5 @@ All code in `apps/api/src/**/*.ts` outside `createTenantDb(db, ctx)` is audited 
 S-013 keeps the run-start locking queries in `@testpulse/db`. The database operation opens a scoped transaction, locks only rows matching the supplied organization and project, and exposes scoped model operations to the API callback. See [ADR-009](adr-009-atomic-run-start.md).
 
 S-014 uses the same boundary for result batches. The database operation applies parameterized bulk writes only to the locked run and its project. See [ADR-007](adr-007-ingestion-protocol.md).
+
+S-015 shares the run lock for completion and result writes. The run-completion sweep discovers only the IDs of pending work through `@testpulse/db`. Each dispatch or receipt then opens a project-scoped client and checks the organization and active parent records.

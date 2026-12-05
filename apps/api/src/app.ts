@@ -175,6 +175,7 @@ export async function buildApp({
         rateLimitStore,
         appUrl: env.APP_URL,
         ...(realtimePublisher ? { publisher: realtimePublisher } : {}),
+        ...(queueClient ? { queueClient } : {}),
         ...(ingestClock ? { now: ingestClock } : {}),
       }),
     );

@@ -2,15 +2,20 @@ import type { PrismaClient } from "@testpulse/db";
 import { Worker } from "bullmq";
 import type { FastifyBaseLogger } from "fastify";
 import { createRedis, type Redis } from "./lib/redis";
-import { processors as defaultProcessors, type ProcessorDeps, type ProcessorMap } from "./queues/processors";
+import {
+  processors as defaultProcessors,
+  type ProcessedJobName,
+  type ProcessorDeps,
+  type ProcessorMap,
+} from "./queues/processors";
 import {
   createQueueClient,
   HEARTBEAT_SCHEDULER_ID,
   JOBS,
-  type JobName,
   PURGE_SWEEP_INTERVAL_MS,
   PURGE_SWEEP_SCHEDULER_ID,
   QUEUES,
+  RUN_COMPLETION_SWEEP_SCHEDULER_ID,
 } from "./queues/registry";
 
 export interface WorkerHandle {
@@ -28,8 +33,8 @@ export interface StartWorkersOptions {
   signal?: AbortSignal;
 }
 
-function isJobName(name: string): name is JobName {
-  return Object.hasOwn(JOBS, name);
+function isProcessedJobName(name: string): name is ProcessedJobName {
+  return name !== "flaky-analysis" && Object.hasOwn(JOBS, name);
 }
 
 /**
@@ -54,17 +59,17 @@ export async function startWorkers({
   }
 
   const connection: Redis = createRedis(redisUrl, { forWorker: true });
-  const deps: ProcessorDeps = { redis: connection, now, ...(db ? { db } : {}) };
   const client = createQueueClient(connection, prefix, {
     onError: (error) => log.error({ err: error }, "queue error"),
   });
+  const deps: ProcessorDeps = { redis: connection, now, queue: client, ...(db ? { db } : {}) };
 
-  const workers = QUEUES.map(
+  const workers = QUEUES.filter((name) => name !== "flaky-analysis").map(
     (queueName) =>
       new Worker(
         queueName,
         async (job) => {
-          if (!isJobName(job.name)) throw new Error(`Unknown job ${job.name}`);
+          if (!isProcessedJobName(job.name)) throw new Error(`Unknown job ${job.name}`);
           const name = job.name;
           const data: unknown = JOBS[name].schema.parse(job.data);
           // Each processor validates its own data type; the cast is safe after schema.parse above.
@@ -98,6 +103,15 @@ export async function startWorkers({
         { every: PURGE_SWEEP_INTERVAL_MS },
         { name: "system.purge-sweep", data: {} },
       ),
+      ...(db
+        ? [
+            systemQueue.upsertJobScheduler(
+              RUN_COMPLETION_SWEEP_SCHEDULER_ID,
+              { every: 60_000 },
+              { name: "system.run-completion-sweep", data: {} },
+            ),
+          ]
+        : []),
     ]);
   } catch (error) {
     connection.disconnect();

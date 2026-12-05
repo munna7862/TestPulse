@@ -1,9 +1,15 @@
-import { AssignableOrgRoleSchema, OrgIdSchema, OrgRoleSchema, ProjectIdSchema } from "@testpulse/shared";
+import {
+  AssignableOrgRoleSchema,
+  OrgIdSchema,
+  OrgRoleSchema,
+  ProjectIdSchema,
+  RunCompletionJobSchema,
+} from "@testpulse/shared";
 import { Queue, type ConnectionOptions } from "bullmq";
 import { z } from "zod";
 
 /** Queue names. Later sprints add: "ingest", "notifications", "webhooks", ... */
-export const QUEUES = ["system", "domain-events"] as const;
+export const QUEUES = ["system", "domain-events", "flaky-analysis"] as const;
 export type QueueName = (typeof QUEUES)[number];
 
 /**
@@ -27,6 +33,13 @@ export const JOBS = {
     queue: "system",
     schema: z.object({ batchSize: z.number().int().min(1).max(200).default(50) }).strict(),
   },
+  "system.run-completion-sweep": {
+    queue: "system",
+    schema: z.strictObject({}),
+  },
+  "flaky-analysis": { queue: "flaky-analysis", schema: RunCompletionJobSchema },
+  "run.failed": { queue: "domain-events", schema: RunCompletionJobSchema },
+  "run.recovered": { queue: "domain-events", schema: RunCompletionJobSchema },
   "member.access_changed": {
     queue: "domain-events",
     schema: z
@@ -59,6 +72,7 @@ export const HEARTBEAT_KEY = "tp:worker:heartbeat";
 export const HEARTBEAT_SCHEDULER_ID = "system.heartbeat.every-minute";
 export const PURGE_SWEEP_SCHEDULER_ID = "system.purge-sweep.every-15m";
 export const PURGE_SWEEP_INTERVAL_MS = 15 * 60_000;
+export const RUN_COMPLETION_SWEEP_SCHEDULER_ID = "system.run-completion-sweep.every-minute";
 
 export interface QueueClient {
   enqueue<N extends JobName>(name: N, data: JobData<N>, opts?: { jobId?: string; delayMs?: number }): Promise<string>;
@@ -120,10 +134,12 @@ export function createQueueClient(
     async enqueue(name, data, opts) {
       const definition = JOBS[name];
       const parsed = definition.schema.parse(data);
+      const retriedBySweep = name === "run.failed" || name === "run.recovered";
       const job = await withTimeout(
         get(definition.queue).add(name, parsed, {
           ...(opts?.jobId ? { jobId: opts.jobId } : {}),
           ...(opts?.delayMs ? { delay: opts.delayMs } : {}),
+          ...(retriedBySweep ? { removeOnFail: true } : {}),
         }),
         enqueueTimeoutMs,
         `Queue enqueue (${name})`,
