@@ -224,6 +224,7 @@ model TestRun {
   project                Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   testResults            TestResult[]
   shards                 TestRunShard[]
+  resultBatches          TestResultBatch[]
 
   @@unique([projectId, id])
   @@unique([projectId, runNumber])
@@ -242,6 +243,17 @@ model TestRunShard {
   run               TestRun @relation(fields: [projectId, runId], references: [projectId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([projectId, runId, shardIndex])
+}
+
+/// Receipt for a result batch applied to a run.
+model TestResultBatch {
+  projectId String
+  runId     String
+  batchId   String  @db.Uuid
+  accepted  Int
+  run       TestRun @relation(fields: [projectId, runId], references: [projectId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([projectId, runId, batchId])
 }
 
 enum ResultStatus {

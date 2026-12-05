@@ -13,7 +13,7 @@ Accepted (P01-S03, 2026-10). Closes Open Decision Q6. The wire contract is speci
 
 ### Protocol
 1. `POST /api/v1/ingest/runs` once per shard. It is idempotent on `(projectId, externalRunId)`; the first call creates the run, later calls (other shards, retries) join it.
-2. `POST /api/v1/ingest/runs/:runId/results` repeatedly (the reporter flushes every ~1 s or 200 results; max 1,000 items and 5 MB per batch). Results are upserted on `(runId, testCaseId)`: a later report of the same test in the same run replaces the earlier one, and retried batches change nothing.
+2. `POST /api/v1/ingest/runs/:runId/results` repeatedly (the reporter flushes every ~1 s or 200 results, with a maximum of 1,000 items and 5 MB per batch). A later report in a new batch replaces the earlier result on `(runId, testCaseId)`. Retrying a batch with the same `batchId` preserves all later results.
 3. `POST /api/v1/ingest/runs/:runId/complete` once per shard. When `shardsCompleted = shardTotal`, the final status is computed and post-run work is enqueued.
 4. The project comes from the API key. Run IDs belonging to other projects return 404.
 5. A whole batch is rejected on any validation error (per-index details), keeping state simple. The reporter truncates fields beforehand, so a validation error indicates a reporter bug, not user data.
@@ -33,6 +33,14 @@ Identity fields must encode as UTF-8 without replacement and cannot contain NUL.
 
 ### Renames and moves (Q6)
 A renamed or moved test produces a **new** test case; history does not carry over. This is a documented v1 limitation. Manual "merge test cases" is a post-MVP backlog item.
+
+### S-014 implementation
+
+Each result request validates the full batch before writing. Both the encoded and decoded JSON limits are 5,000,000 bytes. The database package locks the active organization, project, and run in that order. Project locking serializes suite and case discovery across runs. The organization lock orders writes against API key revocation, and the transaction rechecks the key before persisting.
+
+Normalized result paths are limited to 2,500 UTF-8 bytes to fit the PostgreSQL suite index, which also stores the project ID.
+
+Missing result rows are inserted in bulk. A parameterized update replaces changed result rows by project, run, and case. Identical results retain their values and the case's last-seen timestamp. A new batch refreshes run activity and writes a receipt keyed by `(projectId, runId, batchId)` in the same transaction. A retry on a running run returns the receipt's accepted count with current run counters. It leaves stored state unchanged and publishes no progress event. Run deletion cascades to receipts.
 
 ## Consequences
 - **Positive:** live streaming, correct shard aggregation, and safe retries without client-side coordination; stable cross-OS identity.

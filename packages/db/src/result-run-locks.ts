@@ -1,0 +1,110 @@
+import type { PrismaClient } from "./client";
+import type { ResultStatus, TestRun } from "./generated/prisma/client";
+import { createTenantDb, type TenantDb, type TenantTransaction } from "./tenant-client";
+import type { TenantContext } from "./tenant-scope";
+
+type ProjectContext = TenantContext & { projectId: string };
+
+export interface ResultWrite {
+  testCaseId: string;
+  status: ResultStatus;
+  retryCount: number;
+  durationMs: number;
+  errorMessage: string | null;
+  stackTrace: string | null;
+  shardIndex: number;
+  tags?: string[];
+}
+
+export interface ResultRunLocks {
+  run: Pick<TestRun, "id" | "status" | "shardTotal" | "expectedTestCount"> | undefined;
+  store: (rows: ResultWrite[], receivedAt: Date) => Promise<void>;
+}
+
+type RawTransaction = Pick<TenantDb, "$executeRaw" | "$queryRaw" | "testResult">;
+
+export async function withResultRunLocks<T>(
+  base: PrismaClient,
+  ctx: ProjectContext,
+  runId: string,
+  operation: (tx: TenantTransaction, locks: ResultRunLocks) => Promise<T>,
+): Promise<T | undefined> {
+  return await createTenantDb(base, ctx).$transaction(async (tx) => {
+    // Shared org lock keeps deletion and key revocation ordered with the write.
+    const [org] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "Organization" WHERE "id" = ${ctx.orgId} AND "deletedAt" IS NULL FOR SHARE
+    `;
+    if (!org) return undefined;
+    // Serializes case discovery and metadata writes across runs in the same project.
+    const [project] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "Project"
+      WHERE "id" = ${ctx.projectId} AND "orgId" = ${ctx.orgId} AND "deletedAt" IS NULL FOR UPDATE
+    `;
+    if (!project) return undefined;
+
+    const [run] = await tx.$queryRaw<Array<NonNullable<ResultRunLocks["run"]>>>`
+      SELECT "id", "status", "shardTotal", "expectedTestCount"
+      FROM "TestRun" WHERE "projectId" = ${ctx.projectId} AND "id" = ${runId} FOR UPDATE
+    `;
+    return await operation(tx, {
+      run,
+      store: async (rows, receivedAt) => {
+        if (!run || run.status !== "RUNNING") throw new Error("Result storage requires an active locked run");
+        await saveResultRows(tx, ctx.projectId, run.id, rows, receivedAt);
+      },
+    });
+  });
+}
+
+async function saveResultRows(
+  tx: RawTransaction,
+  projectId: string,
+  runId: string,
+  rows: ResultWrite[],
+  receivedAt: Date,
+): Promise<void> {
+  if (!rows.length) return;
+  const inserted = await tx.testResult.createManyAndReturn({
+    data: rows.map(({ tags: _tags, ...row }) => ({ ...row, projectId, runId, createdAt: receivedAt })),
+    skipDuplicates: true,
+    select: { testCaseId: true },
+  });
+  const batch = JSON.stringify(rows);
+  const changed = await tx.$queryRaw<Array<{ testCaseId: string }>>`
+    UPDATE "TestResult" AS stored SET
+      "status" = incoming."status", "retryCount" = incoming."retryCount",
+      "durationMs" = incoming."durationMs", "errorMessage" = incoming."errorMessage",
+      "stackTrace" = incoming."stackTrace", "shardIndex" = incoming."shardIndex"
+    FROM jsonb_to_recordset(${batch}::jsonb) AS incoming(
+      "testCaseId" text, "status" "ResultStatus", "retryCount" integer, "durationMs" integer,
+      "errorMessage" text, "stackTrace" text, "shardIndex" integer
+    )
+    WHERE stored."projectId" = ${projectId} AND stored."runId" = ${runId} AND stored."testCaseId" = incoming."testCaseId"
+      AND (
+        stored."status", stored."retryCount", stored."durationMs", stored."errorMessage", stored."stackTrace", stored."shardIndex"
+      ) IS DISTINCT FROM (
+        incoming."status", incoming."retryCount", incoming."durationMs", incoming."errorMessage", incoming."stackTrace", incoming."shardIndex"
+      )
+    RETURNING stored."testCaseId"
+  `;
+  const changedCases = new Set([...inserted, ...changed].map(({ testCaseId }) => testCaseId));
+  const summaries = JSON.stringify(
+    rows.map(({ testCaseId, status, tags }) => ({
+      testCaseId,
+      status,
+      tags,
+      advanceStatus: changedCases.has(testCaseId),
+    })),
+  );
+  await tx.$executeRaw`
+    UPDATE "TestCase" AS stored SET
+      "lastStatus" = CASE WHEN incoming."advanceStatus" THEN incoming."status" ELSE stored."lastStatus" END,
+      "lastSeenAt" = CASE WHEN incoming."advanceStatus" THEN ${receivedAt} ELSE stored."lastSeenAt" END,
+      "updatedAt" = ${receivedAt},
+      "tags" = COALESCE(incoming."tags", stored."tags")
+    FROM jsonb_to_recordset(${summaries}::jsonb)
+      AS incoming("testCaseId" text, "status" "ResultStatus", "tags" text[], "advanceStatus" boolean)
+    WHERE stored."projectId" = ${projectId} AND stored."id" = incoming."testCaseId"
+      AND (incoming."advanceStatus" OR (incoming."tags" IS NOT NULL AND stored."tags" IS DISTINCT FROM incoming."tags"))
+  `;
+}

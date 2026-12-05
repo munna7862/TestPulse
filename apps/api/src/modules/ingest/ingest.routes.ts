@@ -1,10 +1,21 @@
 import type { PrismaClient } from "@testpulse/db";
-import { ApiFailureSchema, StartRunBodySchema, StartRunResponseSchema } from "@testpulse/shared";
-import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import {
+  ApiFailureSchema,
+  INGEST_RESULT_BATCH_BYTES,
+  IngestRunParamsSchema,
+  ResultsBatchBodySchema,
+  ResultsBatchResponseSchema,
+  StartRunBodySchema,
+  StartRunResponseSchema,
+} from "@testpulse/shared";
+import type { FastifyBaseLogger } from "fastify";
+import { hasZodFastifySchemaValidationErrors, type FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { ApiError } from "../../lib/api-error";
 import { apiKeyContextOf, createApiKeyAuthHook } from "../../plugins/api-key-auth";
 import type { RealtimePublisher } from "../../realtime/publisher";
 import type { RateLimitStore } from "../auth/rate-limiter";
 import { registerIngestJsonParser } from "./ingest-json";
+import { ingestResultBatch } from "./run-results.service";
 import { RunStartService } from "./run-start.service";
 
 interface IngestOptions {
@@ -43,26 +54,22 @@ export function ingestRoutes({
       handler: async (request, reply) => {
         const ctx = apiKeyContextOf(request);
         const { run, created, orgSlug, projectSlug } = await service.start(ctx, request.body);
-        if (created && publisher) {
-          try {
-            await publisher.emit({
-              type: "run:started",
-              orgId: ctx.orgId,
-              projectId: ctx.projectId,
-              occurredAt: now().toISOString(),
-              payload: {
-                runId: run.id,
-                runNumber: run.runNumber,
-                branch: run.branch,
-                commitSha: run.commitSha,
-                startedAt: run.startedAt.toISOString(),
-                shardTotal: run.shardTotal,
-                ...(run.expectedTestCount === null ? {} : { expectedTestCount: run.expectedTestCount }),
-              },
-            });
-          } catch {
-            request.log.warn({ runId: run.id }, "failed to publish run:started");
-          }
+        if (created) {
+          await publishRunEvent(publisher, request.log, {
+            type: "run:started",
+            orgId: ctx.orgId,
+            projectId: ctx.projectId,
+            occurredAt: now().toISOString(),
+            payload: {
+              runId: run.id,
+              runNumber: run.runNumber,
+              branch: run.branch,
+              commitSha: run.commitSha,
+              startedAt: run.startedAt.toISOString(),
+              shardTotal: run.shardTotal,
+              ...(run.expectedTestCount === null ? {} : { expectedTestCount: run.expectedTestCount }),
+            },
+          });
         }
 
         const dashboardUrl = new URL(
@@ -75,5 +82,66 @@ export function ingestRoutes({
         });
       },
     });
+
+    app.post("/api/v1/ingest/runs/:runId/results", {
+      bodyLimit: INGEST_RESULT_BATCH_BYTES,
+      attachValidation: true,
+      schema: {
+        params: IngestRunParamsSchema,
+        body: ResultsBatchBodySchema,
+        response: {
+          200: ResultsBatchResponseSchema,
+          400: ApiFailureSchema,
+          401: ApiFailureSchema,
+          404: ApiFailureSchema,
+          409: ApiFailureSchema,
+          413: ApiFailureSchema,
+          429: ApiFailureSchema,
+        },
+      },
+      handler: async (request, reply) => {
+        if (request.validationError) {
+          throw resultBatchValidationError(request.validationError);
+        }
+        const ctx = apiKeyContextOf(request);
+        const { accepted, counters, event } = await ingestResultBatch(db, ctx, request.params.runId, request.body, now);
+        if (event) {
+          await publishRunEvent(publisher, request.log.child({ batchId: request.body.batchId }), {
+            type: "run:progress",
+            orgId: ctx.orgId,
+            projectId: ctx.projectId,
+            occurredAt: now().toISOString(),
+            payload: event,
+          });
+        }
+        return reply.send({ success: true, data: { accepted, counters } });
+      },
+    });
   };
+}
+
+function resultBatchValidationError(error: Error): Error {
+  if (!hasZodFastifySchemaValidationErrors(error)) return error;
+  const issues = error.validation.map((issue) => ({
+    path: issue.instancePath,
+    message: issue.message ?? "Invalid value",
+  }));
+  const items = issues.flatMap(({ path, message }) => {
+    const index = /^\/results\/(\d+)(?:\/|$)/.exec(path)?.[1];
+    return index === undefined ? [] : [{ index: Number(index), path, message }];
+  });
+  return new ApiError(400, "Request validation failed", "VALIDATION_ERROR", { items, issues });
+}
+
+async function publishRunEvent(
+  publisher: IngestOptions["publisher"],
+  log: FastifyBaseLogger,
+  event: Parameters<RealtimePublisher["emit"]>[0],
+) {
+  if (!publisher) return;
+  try {
+    await publisher.emit(event);
+  } catch {
+    log.warn({ runId: event.payload.runId }, `failed to publish ${event.type}`);
+  }
 }

@@ -3,10 +3,10 @@
 Current focus for agent sessions. Keep it under ~40 lines; history lives in git and `task.md`.
 
 ## Now
-- [S-013 start-run ingestion](slices/S-013-start-test-run.md) adds the start endpoint. S-012 event publishing merged in [PR #32](https://github.com/munna7862/TestPulse/pull/32).
+- [S-014 result-batch ingestion](slices/S-014-ingest-result-batches.md) adds the results endpoint. S-013 start-run ingestion merged in [PR #33](https://github.com/munna7862/TestPulse/pull/33).
 
 ## Next
-- Implement result batches, then shard completion, in separate ingestion slices.
+- Implement shard completion, then connect a reporter and live run view.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).
