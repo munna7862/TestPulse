@@ -1,4 +1,4 @@
-import { createTenantDb, type PrismaClient } from "@testpulse/db";
+import { createTenantDb, findPendingRunCompletions, type PrismaClient } from "@testpulse/db";
 import type { JobData, QueueClient } from "./registry";
 
 type RunJob = JobData<"flaky-analysis">;
@@ -24,13 +24,7 @@ export async function dispatchRunCompletion(db: PrismaClient, queue: Enqueue, da
 }
 
 export async function sweepRunCompletions(db: PrismaClient, queue: Enqueue): Promise<void> {
-  // Job discovery only. Each dispatch checks its organization and project through the tenant client.
-  const pending = await db.testRun.findMany({
-    where: { completionDispatchPending: true, project: { deletedAt: null, org: { deletedAt: null } } },
-    select: { id: true, projectId: true, project: { select: { orgId: true } } },
-    orderBy: { id: "asc" },
-    take: 50,
-  });
+  const pending = await findPendingRunCompletions(db);
   for (const { id: runId, projectId, project } of pending) {
     await dispatchRunCompletion(db, queue, { orgId: project.orgId, projectId, runId });
   }
