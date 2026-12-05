@@ -134,10 +134,12 @@ export function createQueueClient(
     async enqueue(name, data, opts) {
       const definition = JOBS[name];
       const parsed = definition.schema.parse(data);
+      const retriedBySweep = name === "run.failed" || name === "run.recovered";
       const job = await withTimeout(
         get(definition.queue).add(name, parsed, {
           ...(opts?.jobId ? { jobId: opts.jobId } : {}),
           ...(opts?.delayMs ? { delay: opts.delayMs } : {}),
+          ...(retriedBySweep ? { removeOnFail: true } : {}),
         }),
         enqueueTimeoutMs,
         `Queue enqueue (${name})`,

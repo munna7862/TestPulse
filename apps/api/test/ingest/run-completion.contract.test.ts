@@ -63,7 +63,9 @@ it("[SC-ING-024] a restarted worker recovers pending completion jobs without que
       expect((await queue.queue("flaky-analysis").getJobs(["waiting"])).map(({ id }) => id)).toEqual([
         `flaky-analysis_${run.id}`,
       ]);
-      expect((await queue.queue("domain-events").getJob(`run.failed_${run.id}`))?.data).toMatchObject(data);
+      const domainJob = await queue.queue("domain-events").getJob(`run.failed_${run.id}`);
+      expect(domainJob?.data).toMatchObject(data);
+      expect(domainJob?.opts.removeOnFail).toBe(true);
     } finally {
       await workers.close();
     }

@@ -44,7 +44,7 @@ Missing result rows are inserted in bulk. A parameterized update replaces change
 
 ### S-015 completion
 
-Completion uses the same organization, project, and run lock order as result batches. Each shard records its first outcome, finish time, and completion ordinal. The ordinal preserves the original response on replay. The final transaction computes counters from stored results and records the outcome and pending job dispatch together. Post-commit dispatch uses stable BullMQ job IDs. A scheduled worker scans pending runs and opens a scoped client for each one. Runs with a domain event stay pending until the worker records receipt on the run, which later notification processors can read without relying on Redis history.
+Completion uses the same organization, project, and run lock order as result batches. Each shard records its first outcome, finish time, and completion ordinal. The ordinal preserves the original response on replay. The final transaction computes counters from stored results and records the outcome and pending job dispatch together. Post-commit dispatch uses stable BullMQ job IDs. A scheduled worker scans pending runs and opens a scoped client for each one. Runs with a domain event stay pending until the worker records receipt on the run, which later notification processors can read without relying on Redis history. Exhausted domain jobs are removed from Redis so the sweep can enqueue the same ID again.
 
 `run:completed` is a best-effort Socket.IO update. The committed run is the source of truth. The flaky-analysis worker is scheduled for Phase 06. It can use finalized runs for catch-up if Redis drops queued analysis jobs before consumption.
 
