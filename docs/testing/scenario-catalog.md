@@ -89,8 +89,8 @@
 | SC-ING-004 | A valid batch of 1,000 results is sent | 200; counters updated; `run:progress` published with a lean payload (no stack traces) | I | FR-ING-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-005 | The same batch is retried | No duplicate results; later results and current counters stay intact | I | FR-ING-03 | apps/api/test/ingest/run-results.acceptance.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
 | SC-ING-006 | A batch with one invalid item; a batch of 1,001 items; a body over 5 MB | 400 with per-index errors; 400; 413. Nothing is persisted in any case | I | FR-ING-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
-| SC-ING-007 | All shards complete | Final status is FAILED if any result failed (FLAKY does not fail it); `run:completed` published; `flaky-analysis` job and `run.failed`/`run.recovered` domain event enqueued | I | FR-ING-04 | — |
-| SC-ING-008 | Shard 1 of 2 completes; later, results arrive after full completion | Run stays RUNNING after the first; late results get 409 | I | FR-ING-02, FR-ING-04 | — |
+| SC-ING-007 | All shards complete, including concurrent completions | Interruption yields CANCELLED; otherwise failed results yield FAILED. Publish one `run:completed` and queue analysis plus applicable domain events | I | FR-ING-04 | apps/api/test/ingest/run-complete.acceptance.test.ts, apps/api/test/ingest/run-complete.int.test.ts |
+| SC-ING-008 | A shard completes or retries, and results arrive concurrently with finalization or after it | Run stays RUNNING after the first shard, replays preserve the initial response, and final runs reject further result writes with 409 | I | FR-ING-02, FR-ING-04 | apps/api/test/ingest/run-complete.acceptance.test.ts |
 | SC-ING-009 | The same test is reported as `tests\a.spec.ts` (Windows) and `tests/a.spec.ts` (Linux) | Same fingerprint | U | FR-ING-05 | packages/shared/src/fingerprint.acceptance.test.ts |
 | SC-ING-010 | The same title runs in two Playwright projects (chromium, firefox) | Distinct fingerprints | U | FR-ING-05 | packages/shared/src/fingerprint.acceptance.test.ts |
 | SC-ING-011 | Two shards insert the same brand-new test case concurrently | One TestCase; no error | I | FR-ING-05 | apps/api/test/ingest/run-results.acceptance.test.ts |
@@ -106,6 +106,7 @@
 | SC-ING-021 | Migrate stored runs before enabling start ingestion | Existing runs and issued numbers survive, current-month usage is initialized, and shard references stay in their project. The first shard estimate replaces a legacy aggregate. | I | FR-ING-01, FR-ING-02, FR-ING-07 | packages/db/test/run-start-migration.int.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
 | SC-ING-022 | Post results to an unknown, foreign, or finalized run | Unknown and foreign runs return 404. An owning key receives 409 after finalization. | I | FR-ING-03, FR-KEY-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-023 | Persist and retry bulk results in adjacent projects | Stored rows and metadata stay within the locked project and run, and identical results preserve case timestamps. | I | FR-ING-03, FR-SEC-02 | packages/db/test/result-run-locks.int.test.ts |
+| SC-ING-024 | The completion dispatcher loses its queue connection between analysis and domain-event enqueue | A restarted worker retries the persisted dispatch, preserves one job per ID and receives the domain event | C | FR-ING-04 | apps/api/test/ingest/run-completion.contract.test.ts |
 
 ## REP — Reporter
 

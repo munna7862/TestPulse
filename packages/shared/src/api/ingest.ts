@@ -90,3 +90,20 @@ export const ResultsBatchResponseSchema = apiSuccess(
 );
 
 export type ResultsBatchBody = z.infer<typeof ResultsBatchBodySchema>;
+
+export const CompleteRunBodySchema = z.strictObject({
+  shardIndex: z.int32().positive(),
+  outcome: z.enum(["passed", "failed", "interrupted"]),
+  finishedAt: z.iso.datetime({ offset: true }),
+});
+
+export const CompleteRunResponseSchema = apiSuccess(
+  z.strictObject({
+    runStatus: z.enum(["RUNNING", "PASSED", "FAILED", "CANCELLED"]),
+    shardsCompleted: z.int32().positive(),
+    shardTotal: z.int32().positive(),
+  }),
+);
+
+export type CompleteRunBody = z.infer<typeof CompleteRunBodySchema>;
+export type CompleteRunResponse = z.infer<typeof CompleteRunResponseSchema>["data"];

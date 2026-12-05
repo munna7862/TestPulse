@@ -42,6 +42,12 @@ Normalized result paths are limited to 2,500 UTF-8 bytes to fit the PostgreSQL s
 
 Missing result rows are inserted in bulk. A parameterized update replaces changed result rows by project, run, and case. Identical results retain their values and the case's last-seen timestamp. A new batch refreshes run activity and writes a receipt keyed by `(projectId, runId, batchId)` in the same transaction. A retry on a running run returns the receipt's accepted count with current run counters. It leaves stored state unchanged and publishes no progress event. Run deletion cascades to receipts.
 
+### S-015 completion
+
+Completion uses the same organization, project, and run lock order as result batches. Each shard records its first outcome, finish time, and completion ordinal. The ordinal preserves the original response on replay. The final transaction computes counters from stored results and records the outcome and pending job dispatch together. Post-commit dispatch uses stable BullMQ job IDs. A scheduled worker scans pending runs and opens a scoped client for each one. Runs with a domain event stay pending until the worker records receipt on the run, which later notification processors can read without relying on Redis history.
+
+`run:completed` is a best-effort Socket.IO update. The committed run is the source of truth. The flaky-analysis worker is scheduled for Phase 06. It can use finalized runs for catch-up if Redis drops queued analysis jobs before consumption.
+
 ## Consequences
 - **Positive:** live streaming, correct shard aggregation, and safe retries without client-side coordination; stable cross-OS identity.
 - **Negative / trade-offs:** more requests per run (about one per second per shard); renames lose history; whole-batch rejection could drop up to 1,000 results if the reporter has a bug.

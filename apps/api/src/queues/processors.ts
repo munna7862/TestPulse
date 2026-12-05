@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@testpulse/db";
 import type { Redis } from "ioredis";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
-import { HEARTBEAT_KEY, type JobData, type JobName } from "./registry";
+import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
+import { receiveRunCompletionEvent, sweepRunCompletions } from "./run-completion";
 
 /** Minimal Redis surface processors may use (keeps them testable with ioredis-mock). */
 export type ProcessorRedis = Pick<Redis, "get" | "set" | "del">;
@@ -10,13 +11,15 @@ export interface ProcessorDeps {
   redis: ProcessorRedis;
   now: () => Date;
   db?: PrismaClient;
+  queue?: Pick<QueueClient, "enqueue">;
 }
 
 export type Processor<N extends JobName> = (data: JobData<N>, deps: ProcessorDeps) => Promise<void>;
-export type ProcessorMap = { [N in JobName]: Processor<N> };
+export type ProcessedJobName = Exclude<JobName, "flaky-analysis">;
+export type ProcessorMap = { [N in ProcessedJobName]: Processor<N> };
 
 function requireDb(deps: ProcessorDeps): PrismaClient {
-  if (!deps.db) throw new Error("Database client is required for purge processors.");
+  if (!deps.db) throw new Error("Database client is required for this processor.");
   return deps.db;
 }
 
@@ -36,6 +39,16 @@ export const processors: ProcessorMap = {
   },
   "system.purge-sweep": async (data, deps) => {
     await sweepSoftDeletedTenants(requireDb(deps), data.batchSize);
+  },
+  "system.run-completion-sweep": async (_data, deps) => {
+    if (!deps.queue) throw new Error("Queue client is required for the run completion sweep.");
+    await sweepRunCompletions(requireDb(deps), deps.queue);
+  },
+  "run.failed": async (data, deps) => {
+    await receiveRunCompletionEvent(requireDb(deps), data, "FAILED", deps.now());
+  },
+  "run.recovered": async (data, deps) => {
+    await receiveRunCompletionEvent(requireDb(deps), data, "RECOVERED", deps.now());
   },
   /** Socket room eviction on membership removal/downgrade attaches in P05-S01. */
   "member.access_changed": async () => undefined,

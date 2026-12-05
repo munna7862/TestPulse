@@ -17,17 +17,44 @@ export interface ResultWrite {
 }
 
 export interface ResultRunLocks {
-  run: Pick<TestRun, "id" | "status" | "shardTotal" | "expectedTestCount"> | undefined;
+  run: LockedIngestRun | undefined;
   store: (rows: ResultWrite[], receivedAt: Date) => Promise<void>;
 }
 
 type RawTransaction = Pick<TenantDb, "$executeRaw" | "$queryRaw" | "testResult">;
+type LockedIngestRun = Pick<TestRun, "id" | "status" | "shardTotal" | "expectedTestCount">;
 
 export async function withResultRunLocks<T>(
   base: PrismaClient,
   ctx: ProjectContext,
   runId: string,
   operation: (tx: TenantTransaction, locks: ResultRunLocks) => Promise<T>,
+): Promise<T | undefined> {
+  return await withIngestRunTransaction(base, ctx, runId, (tx, run) =>
+    operation(tx, {
+      run,
+      store: async (rows, receivedAt) => {
+        if (!run || run.status !== "RUNNING") throw new Error("Result storage requires an active locked run");
+        await saveResultRows(tx, ctx.projectId, run.id, rows, receivedAt);
+      },
+    }),
+  );
+}
+
+export async function withIngestRunLock<T>(
+  base: PrismaClient,
+  ctx: ProjectContext,
+  runId: string,
+  operation: (tx: TenantTransaction, run: LockedIngestRun | undefined) => Promise<T>,
+): Promise<T | undefined> {
+  return await withIngestRunTransaction(base, ctx, runId, operation);
+}
+
+async function withIngestRunTransaction<T>(
+  base: PrismaClient,
+  ctx: ProjectContext,
+  runId: string,
+  operation: (tx: TenantTransaction & RawTransaction, run: LockedIngestRun | undefined) => Promise<T>,
 ): Promise<T | undefined> {
   return await createTenantDb(base, ctx).$transaction(async (tx) => {
     // Shared org lock keeps deletion and key revocation ordered with the write.
@@ -42,17 +69,11 @@ export async function withResultRunLocks<T>(
     `;
     if (!project) return undefined;
 
-    const [run] = await tx.$queryRaw<Array<NonNullable<ResultRunLocks["run"]>>>`
+    const [run] = await tx.$queryRaw<LockedIngestRun[]>`
       SELECT "id", "status", "shardTotal", "expectedTestCount"
       FROM "TestRun" WHERE "projectId" = ${ctx.projectId} AND "id" = ${runId} FOR UPDATE
     `;
-    return await operation(tx, {
-      run,
-      store: async (rows, receivedAt) => {
-        if (!run || run.status !== "RUNNING") throw new Error("Result storage requires an active locked run");
-        await saveResultRows(tx, ctx.projectId, run.id, rows, receivedAt);
-      },
-    });
+    return await operation(tx, run);
   });
 }
 

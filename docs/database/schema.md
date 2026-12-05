@@ -91,6 +91,8 @@ S-011 adds `TestSuite`, `TestCase`, `TestResult`, `ResultStatus`, and `FlakyStat
 
 S-013 adds `TestRunShard` with primary key `(projectId, runId, shardIndex)` and a composite reference to the owning run. Run deletion cascades to its shards. `Organization` stores the active UTC period and the number of accepted run starts so history deletion leaves quota usage intact. [ADR-009](../architecture/adr-009-atomic-run-start.md) documents the transaction and migration.
 
+S-015 stores the first outcome, finish timestamp, and completion ordinal on each completed shard. The run stores the pending dispatch flag and the domain event, when applicable. The worker discovers pending runs through `(completionDispatchPending, id)` and processes each run in a project-scoped client. [ADR-007](../architecture/adr-007-ingestion-protocol.md#s-015-completion) documents the dispatch and receipts.
+
 ## 5. Cascades & deletion
 
 | Action | Behavior |

@@ -97,12 +97,13 @@ CompleteRunBody = { shardIndex: int >= 1, outcome: "passed" | "failed" | "interr
 CompleteRunResponse = { runStatus: "RUNNING" | "PASSED" | "FAILED" | "CANCELLED", shardsCompleted: int, shardTotal: int }
 ```
 
-- Completing the same shard twice is idempotent (`200`, same response).
+- Repeating a shard completion returns HTTP `200` with the original completion response, even after later shards finish. The first accepted outcome and finish time are retained.
+- The owning key must report a positive shard index within the run's configured shard total. Unknown or foreign runs return `404`. A final run rejects new completions with `409`.
 - When all shards are complete:
   - Status is `CANCELLED` if any shard reported `interrupted`.
   - Otherwise `FAILED` if `failed > 0` (quarantined failures included; PRD §6).
   - Otherwise `PASSED`.
-  - Then emit `run:completed`, enqueue `flaky-analysis`, and enqueue the `run.failed` or `run.recovered` domain event (recovered = the previous completed run on the same branch had failed).
+  - The run's timestamp is the latest reported shard finish time. After commit, TestPulse emits `run:completed`, enqueues `flaky-analysis`, and enqueues `run.failed` or `run.recovered` when applicable. A passing run recovers if the preceding completed run by run number on the same branch failed. A pending dispatch survives an enqueue error and is retried by the worker.
 
 ## 4. Quarantined tests (reporter quarantine mode)
 
