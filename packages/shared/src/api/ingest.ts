@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { RunCountersSchema } from "../events/run";
+import { normalizeTestFilePath } from "../fingerprint";
 import { apiSuccess } from "./envelope";
 import { hasNoNul } from "./orgs";
 
@@ -44,3 +46,47 @@ export const StartRunResponseSchema = apiSuccess(
 );
 
 export type StartRunBody = z.infer<typeof StartRunBodySchema>;
+
+const ResultFilePathSchema = DatabaseStringSchema.min(1)
+  .max(1024)
+  .transform(normalizeTestFilePath)
+  .refine(
+    (path) =>
+      !path.startsWith("/") &&
+      !/^[a-z]:/i.test(path) &&
+      path.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
+    "Use a path relative to the repository root.",
+  )
+  // Leave room for the project ID and tuple headers in PostgreSQL's suite index.
+  .refine((path) => new TextEncoder().encode(path).byteLength <= 2500, "Use a path of at most 2500 UTF-8 bytes.");
+
+const ReportedResultSchema = z.strictObject({
+  filePath: ResultFilePathSchema,
+  titlePath: z.array(DatabaseStringSchema.min(1).max(1024)).min(1).max(20),
+  runnerProject: DatabaseStringSchema.max(100).optional(),
+  status: z.enum(["passed", "failed", "skipped", "flaky"]),
+  retryCount: z.int().min(0).max(20),
+  durationMs: z.int32().nonnegative(),
+  errorMessage: DatabaseStringSchema.max(4096).optional(),
+  stackTrace: DatabaseStringSchema.max(32768).optional(),
+  tags: z.array(DatabaseStringSchema.max(100)).max(20).optional(),
+  startedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export const IngestRunParamsSchema = z.object({ runId: z.string().min(1).max(100) });
+export const INGEST_RESULT_BATCH_BYTES = 5_000_000;
+
+export const ResultsBatchBodySchema = z.strictObject({
+  batchId: z.uuid(),
+  shardIndex: z.int32().positive(),
+  results: z.array(ReportedResultSchema).min(1).max(1000),
+});
+
+export const ResultsBatchResponseSchema = apiSuccess(
+  z.strictObject({
+    accepted: z.int().min(1).max(1000),
+    counters: RunCountersSchema,
+  }),
+);
+
+export type ResultsBatchBody = z.infer<typeof ResultsBatchBodySchema>;

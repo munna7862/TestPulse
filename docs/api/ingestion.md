@@ -1,7 +1,7 @@
 # Ingestion API Contract (v1)
 
 > **Sprint:** P01-S03 (design) → implemented in P04-S02/S03/S06, consumed by `@testpulse/reporter` (P04-S05). The design rationale is in [ADR-007](../architecture/adr-007-ingestion-protocol.md). Canonical summary: master plan §4.2.
-> The start-run Zod schemas live in `packages/shared/src/api/ingest.ts`. Update the wire contract and its schemas in the same PR. The ingestion API is a **public API** from P04-S05 onward. Breaking changes require `/api/v2`.
+> The start-run and result-batch Zod schemas live in `packages/shared/src/api/ingest.ts`. Update the wire contract and its schemas in the same PR. The ingestion API is a **public API** from P04-S05 onward. Breaking changes require `/api/v2`.
 
 ## Common
 
@@ -9,7 +9,7 @@
 - **Auth:** `Authorization: Bearer tp_live_<key>` (project-scoped). The key determines the project.
 - **Content type:** `application/json`; gzip request bodies are accepted (`Content-Encoding: gzip`).
 - **Envelope:** `{ "success": true, "data": … }` or `{ "success": false, "error": { "code", "message", "details?" } }`.
-- **Idempotency:** run start is idempotent on `externalRunId`; results are idempotent on `(runId, testCaseId)`.
+- **Idempotency:** each project has one run per `externalRunId`. Each run applies a given `batchId` once and stores one result per test case.
 - **Rate limits:** per key and per project (values set in P04-S06), returned as `429 RATE_LIMITED` with a `Retry-After` header.
 
 ## 1. Start run
@@ -50,11 +50,11 @@ The start route accepts up to 1 MiB of JSON before or after gzip decompression. 
 
 ## 2. Send results
 
-`POST /api/v1/ingest/runs/:runId/results` — max 1,000 results and 5 MB (uncompressed) per request.
+`POST /api/v1/ingest/runs/:runId/results` — max 1,000 results and 5,000,000 bytes per request before or after gzip decompression.
 
 ```ts
 ResultsBatchBody = {
-  batchId: uuid                         // for logs/tracing; idempotency comes from the upsert key
+  batchId: uuid                         // unique per run; reuse the same ID when retrying
   shardIndex: int >= 1
   results: Array<(1..1000) {
     filePath: string(1..1024)           // POSIX, relative to repo root
@@ -74,7 +74,10 @@ RunCounters = { total, passed, failed, skipped, flaky, quarantinedFailed: int }
 ```
 
 - Server side: compute the fingerprint (normalizing defensively), upsert suite and case, upsert the result, update counters and `lastActivityAt` in **one transaction**, then (after commit) emit `run:progress`.
-- A result for a test that is already stored in this run **replaces** it (latest report wins). Counters are recomputed so they stay exact.
+- A result from a new batch replaces the previous result for the same test in this run. Counters are recomputed from stored results.
+- Retrying an accepted batch on a running run returns its original accepted count and the run's current counters. The retry leaves stored results and run activity unchanged and emits no progress event.
+- The API normalizes Windows separators and leading `./`. Result paths must resolve within the repository and fit within 2,500 UTF-8 bytes after normalization. The shard index must be within the run's configured shard total.
+- Item errors use the zero-based index and JSON pointer, such as `/results/1/durationMs`.
 
 | Case | Status |
 | :--- | :--- |

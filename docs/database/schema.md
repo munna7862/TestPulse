@@ -25,6 +25,7 @@ erDiagram
   TestSuite ||--o{ TestCase : contains
   TestRun ||--o{ TestResult : contains
   TestRun ||--o{ TestRunShard : enrolls
+  TestRun ||--o{ TestResultBatch : records
   TestCase ||--o{ TestResult : "results of"
   TestCase ||--o{ QuarantineRecord : quarantined
   TestCase ||--o{ Annotation : discussed
@@ -41,7 +42,7 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | Global (identity) | `User`, `OAuthAccount`, `Session`, `VerificationToken` | — (scoped by `userId`) | `systemDb` inside the auth modules only |
 | Org-scoped | `Organization`¹, `OrgMember`, `Invitation`, `Project`, `AuditEvent`, `Notification`² | `orgId` | `createTenantDb({ orgId })` |
-| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
+| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `TestResultBatch`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
 
 ¹ `Organization` is looked up by membership, never by a raw ID from the client alone.
 ² `Notification` is additionally filtered by `userId = current user`.
@@ -68,6 +69,7 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `TestCase` | `(projectId, identifier)` | `(projectId, flakyState)`, `(projectId, isQuarantined)`, `suiteId`, trigram on `title` (if chosen in P04-S04) | |
 | `TestRun` | `(projectId, runNumber)`, `(projectId, externalRunId)` | `(projectId, createdAt)`, `(projectId, branch, createdAt)`, `(status, lastActivityAt)` | |
 | `TestResult` | `(runId, testCaseId)` | `(runId, status)`, `(testCaseId, createdAt)`, `(projectId, createdAt)` | Highest-volume table |
+| `TestResultBatch` | `(projectId, runId, batchId)` | | Receipt for an accepted batch, deleted with the run |
 | `QuarantineRecord` | partial `(testCaseId) WHERE status IN ('ACTIVE','INVESTIGATING')` | `(projectId, status)`, `(status, slaDueAt)` | Partial index created in raw SQL migration |
 | `QuarantineTransition` | — | `(quarantineId, createdAt)` | Append-only |
 | `Annotation` | — | `(testCaseId, createdAt)` | Soft delete |
@@ -104,4 +106,4 @@ S-013 adds `TestRunShard` with primary key `(projectId, runId, shardIndex)` and 
 
 - `prisma.config.ts` holds the CLI datasource (`DIRECT_URL`) for `migrate deploy` and `migrate dev`. The runtime client is created with `@prisma/adapter-pg` using the pooled `DATABASE_URL`.
 - Partial unique indexes and trigram indexes are written as raw SQL inside Prisma migrations.
-- Bulk upserts on `TestResult` use `INSERT … ON CONFLICT ("runId","testCaseId") DO UPDATE` via `$executeRaw` with tagged-template parameters (never `$executeRawUnsafe`).
+- Bulk result writes insert missing rows with Prisma's conflict-skipping bulk create. The same transaction updates changed rows with a parameterized PostgreSQL recordset scoped to the project and run. It then recomputes counters and commits before publication.

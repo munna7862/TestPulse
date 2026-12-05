@@ -85,17 +85,17 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-ING-001 | A run is started with a new `externalRunId` | 201 with `runId` and `runNumber = previous + 1`; `run:started` published once, after commit | I | FR-ING-01 | apps/api/test/ingest/run-start.acceptance.test.ts |
 | SC-ING-002 | Two start calls with the same `externalRunId` race | Exactly one run; both callers get the same `runId`; `runNumber` allocated once | I | FR-ING-01 | apps/api/test/ingest/run-start.acceptance.test.ts |
-| SC-ING-003 | Shards 1/2 and 2/2 start with the same `externalRunId` and send results | One run containing both shards' results | I | FR-ING-02 | — |
-| SC-ING-004 | A valid batch of 1,000 results is sent | 200; counters updated; `run:progress` published with a lean payload (no stack traces) | I | FR-ING-03 | — |
-| SC-ING-005 | The same batch is retried | No duplicate results; counters unchanged | I | FR-ING-03 | — |
-| SC-ING-006 | A batch with one invalid item; a batch of 1,001 items; a body over 5 MB | 400 with per-index errors; 400; 413. Nothing is persisted in any case | I | FR-ING-03 | — |
+| SC-ING-003 | Shards 1/2 and 2/2 start with the same `externalRunId` and send results | One run containing both shards' results | I | FR-ING-02 | apps/api/test/ingest/run-results.acceptance.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
+| SC-ING-004 | A valid batch of 1,000 results is sent | 200; counters updated; `run:progress` published with a lean payload (no stack traces) | I | FR-ING-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
+| SC-ING-005 | The same batch is retried | No duplicate results; later results and current counters stay intact | I | FR-ING-03 | apps/api/test/ingest/run-results.acceptance.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
+| SC-ING-006 | A batch with one invalid item; a batch of 1,001 items; a body over 5 MB | 400 with per-index errors; 400; 413. Nothing is persisted in any case | I | FR-ING-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-007 | All shards complete | Final status is FAILED if any result failed (FLAKY does not fail it); `run:completed` published; `flaky-analysis` job and `run.failed`/`run.recovered` domain event enqueued | I | FR-ING-04 | — |
 | SC-ING-008 | Shard 1 of 2 completes; later, results arrive after full completion | Run stays RUNNING after the first; late results get 409 | I | FR-ING-02, FR-ING-04 | — |
 | SC-ING-009 | The same test is reported as `tests\a.spec.ts` (Windows) and `tests/a.spec.ts` (Linux) | Same fingerprint | U | FR-ING-05 | packages/shared/src/fingerprint.acceptance.test.ts |
 | SC-ING-010 | The same title runs in two Playwright projects (chromium, firefox) | Distinct fingerprints | U | FR-ING-05 | packages/shared/src/fingerprint.acceptance.test.ts |
-| SC-ING-011 | Two shards insert the same brand-new test case concurrently | One TestCase; no error | I | FR-ING-05 | — |
+| SC-ING-011 | Two shards insert the same brand-new test case concurrently | One TestCase; no error | I | FR-ING-05 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-012 | A project has open, closed, and other-project quarantines | `GET /ingest/quarantined-tests` returns only the open ones for the key's project | I | FR-ING-06 | — |
-| SC-ING-013 | A Free org starts its 501st run of the month | 429 `QUOTA_EXCEEDED`; batches for already-started runs are still accepted | I | FR-ING-07 | — |
+| SC-ING-013 | A Free org starts its 501st run of the month | 429 `QUOTA_EXCEEDED`; batches for already-started runs are still accepted | I | FR-ING-07 | apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | — |
 | SC-ING-015 | A second shard starts with a different `shardTotal`; a start call reuses the `externalRunId` of a completed run | `409 SHARD_MISMATCH`; `409 RUN_COMPLETED` | I | FR-ING-02 | apps/api/test/ingest/run-start.acceptance.test.ts |
 | SC-ING-016 | Migrate a database with Phase 03 identity, project, API-key, and audit rows | The run status enum and indexes are created and the existing rows survive | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts; packages/db/test/run-tenant-client.int.test.ts |
@@ -104,6 +104,8 @@
 | SC-ING-019 | Persist duplicate or cross-project execution rows, then hard-delete one project | The database enforces identities and same-project references, and sibling data survives | I | FR-ING-03, FR-ING-05 | packages/db/test/test-result-storage.acceptance.test.ts |
 | SC-ING-020 | A reporter sends invalid, oversized, or valid gzip start requests while Redis is unavailable | Invalid starts return 400, oversized bodies return 413, and a valid request creates a run and logs the publication failure. | I | FR-ING-01 | apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
 | SC-ING-021 | Migrate stored runs before enabling start ingestion | Existing runs and issued numbers survive, current-month usage is initialized, and shard references stay in their project. The first shard estimate replaces a legacy aggregate. | I | FR-ING-01, FR-ING-02, FR-ING-07 | packages/db/test/run-start-migration.int.test.ts, apps/api/test/ingest/run-start-review.int.test.ts |
+| SC-ING-022 | Post results to an unknown, foreign, or finalized run | Unknown and foreign runs return 404. An owning key receives 409 after finalization. | I | FR-ING-03, FR-KEY-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
+| SC-ING-023 | Persist and retry bulk results in adjacent projects | Stored rows and metadata stay within the locked project and run, and identical results preserve case timestamps. | I | FR-ING-03, FR-SEC-02 | packages/db/test/result-run-locks.int.test.ts |
 
 ## REP — Reporter
 

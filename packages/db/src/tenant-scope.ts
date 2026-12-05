@@ -33,6 +33,7 @@ export const MODEL_SCOPE = {
   TestRun: "project",
   TestRunShard: "project",
   TestResult: "project",
+  TestResultBatch: "project",
   QuarantineRecord: "project",
   QuarantineTransition: "project",
   Annotation: "project",
@@ -79,8 +80,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const EXECUTION_MODELS = new Set(["TestRun", "TestRunShard", "TestSuite", "TestCase", "TestResult"]);
-const EXECUTION_COLLECTIONS = new Set(["testRuns", "shards", "testSuites", "testCases", "testResults"]);
+const EXECUTION_MODELS = new Set(["TestRun", "TestRunShard", "TestSuite", "TestCase", "TestResult", "TestResultBatch"]);
+const EXECUTION_COLLECTIONS = new Set([
+  "testRuns",
+  "shards",
+  "testSuites",
+  "testCases",
+  "testResults",
+  "resultBatches",
+]);
 const EXECUTION_PARENTS = new Set(["project", "projects", "run", "suite", "testCase"]);
 
 // Prisma extensions scope root operations. Use a scoped execution delegate for collection
@@ -124,7 +132,7 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
   const scalarCount = operation === "aggregate" || operation === "groupBy";
   if (usesExecutionRelation(base, model === "Project" || (isExecutionModel && model !== "TestResult"), scalarCount)) {
     throw new TenantScopeError(
-      "Access TestRun, TestRunShard, TestSuite, TestCase, and TestResult through their project-scoped delegates.",
+      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, and TestResultBatch through their project-scoped delegates.",
     );
   }
 

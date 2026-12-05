@@ -2,6 +2,7 @@ import { type PrismaClient, type RunStartLocks, type TenantTransaction, withRunS
 import { checkLimit, ExpectedTestCountSchema, type StartRunBody } from "@testpulse/shared";
 import { ApiError } from "../../lib/api-error";
 import type { ApiKeyRequestContext } from "../../plugins/api-key-auth";
+import { assertIngestKeyActive } from "./ingest-key";
 
 export class RunStartService {
   constructor(
@@ -13,16 +14,7 @@ export class RunStartService {
     const started = await withRunStartLocks(this.prisma, ctx, body.externalRunId, async (tx, locks) => {
       const { org, projectSlug, existing } = locks;
       const now = this.now();
-      const key = await tx.apiKey.findFirst({
-        where: {
-          id: ctx.apiKeyId,
-          orgId: ctx.orgId,
-          revokedAt: null,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-        select: { id: true },
-      });
-      if (!key) throw new ApiError(401, "Missing or invalid API key.", "INVALID_API_KEY");
+      await assertIngestKeyActive(tx, ctx, now);
 
       if (existing) {
         await joinShard(tx, ctx.projectId, existing, body, now);
