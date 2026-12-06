@@ -96,8 +96,8 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `DELETE /projects/:projectId` | Ad | Soft-delete (S-002); async purge job (S-003); slug freed after purge | P03-S03 |
 | `GET/POST /projects/:projectId/api-keys` · `DELETE …/api-keys/:keyId` | Ad | API keys | P03-S05 |
 | `GET /projects/:projectId/runs` | V | Run list (filters) | P04-S04 |
-| `GET /projects/:projectId/runs/:runId` | V | Run summary (also `?runNumber=`) | P04-S04 |
-| `GET /projects/:projectId/runs/:runId/results` | V | Results (no stack traces) | P04-S04 |
+| `GET /projects/:projectId/runs/:runId` | V | Run summary by ID or project-local run number | P04-S04 |
+| `GET /projects/:projectId/runs/:runId/results` | V | Paginated results (no error text or stack traces) | P04-S04 |
 | `GET /projects/:projectId/runs/:runId/results/:resultId` | V | Result detail with stack trace | P04-S04 |
 | `GET /projects/:projectId/runs/:runId/compare` | V | Diff vs. previous run on the same branch | P05-S04 |
 | `GET /projects/:projectId/test-cases` | V | List/search (`q`, `flakyState`, `quarantined`, `label`, `suite`) | P04-S03 |
@@ -123,6 +123,8 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/analytics/export?format=csv\|json&view=…` | V | Export (streamed, capped) | P08-S04 |
 
 The project run list requires a Viewer session. `status` and `branch` are exact filters. `from` and `to` are inclusive ISO 8601 timestamps for run creation with up to three fractional second digits. Combine filters in the same request. Pagination defaults to 25 items and accepts up to 100. Pass `meta.cursor` unchanged with the same filters to continue in descending creation time and ID order. `meta.cursor` is `null` when no more items match. Items include run identity, status, timestamps, shard counts, and counters.
+
+The run summary and result routes accept an opaque run ID or a positive project-local run number in `:runId`. ID lookup takes precedence if both match. When following a dashboard run number, use `GET /projects/:projectId/runs/:runId?runNumber=N` to select by number explicitly, then use the returned ID for result routes. The result list returns failed results first, with descending creation time and ID within each group. It accepts an exact `status` filter and the same pagination envelope as the run list. Refresh from the first page to see changed results in their new positions during ingestion. Fetch a single result for its error message and stack trace. Runs and results must belong to the selected project and run, respectively, to be visible to the caller.
 
 API key behavior (S-008a; schemas in `packages/shared/src/api/api-keys.ts`):
 

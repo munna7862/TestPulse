@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { RunCountersSchema } from "../events/run";
+import { apiSuccess } from "./envelope";
 import { StartRunBodySchema } from "./ingest";
 import { hasNoNul } from "./orgs";
-import { ProjectIdSchema } from "./projects";
+import { ProjectIdSchema, ProjectParamsSchema } from "./projects";
 
 export const RunStatusSchema = z.enum(["RUNNING", "PASSED", "FAILED", "CANCELLED", "TIMED_OUT"]);
 const isoTime = z.iso.datetime({ offset: true }).refine((value) => !/\.\d{4}/u.test(value), {
@@ -10,6 +11,19 @@ const isoTime = z.iso.datetime({ offset: true }).refine((value) => !/\.\d{4}/u.t
 });
 const nonnegative = z.int().nonnegative();
 const runId = z.string().min(1).max(100).refine(hasNoNul);
+const pageLimit = z
+  .string()
+  .regex(/^[1-9]\d{0,2}$/u)
+  .transform(Number)
+  .pipe(z.int().max(100))
+  .default(25);
+const pageCursor = z
+  .string()
+  .min(1)
+  .max(1024)
+  .regex(/^[A-Za-z0-9_-]+$/u)
+  .optional();
+const pageMeta = z.strictObject({ cursor: z.string().nullable(), limit: z.int().min(1).max(100) });
 
 export const ProjectRunListQuerySchema = z
   .strictObject({
@@ -17,18 +31,8 @@ export const ProjectRunListQuerySchema = z
     branch: StartRunBodySchema.shape.branch.optional(),
     from: isoTime.optional(),
     to: isoTime.optional(),
-    limit: z
-      .string()
-      .regex(/^[1-9]\d{0,2}$/u)
-      .transform(Number)
-      .pipe(z.int().max(100))
-      .default(25),
-    cursor: z
-      .string()
-      .min(1)
-      .max(1024)
-      .regex(/^[A-Za-z0-9_-]+$/u)
-      .optional(),
+    limit: pageLimit,
+    cursor: pageCursor,
   })
   .refine(({ from, to }) => !from || !to || Date.parse(from) <= Date.parse(to), {
     path: ["to"],
@@ -59,7 +63,53 @@ export const ProjectRunListItemSchema = z.strictObject({
 export const ProjectRunListResponseSchema = z.strictObject({
   success: z.literal(true),
   data: z.array(ProjectRunListItemSchema),
-  meta: z.strictObject({ cursor: z.string().nullable(), limit: z.int().min(1).max(100) }),
+  meta: pageMeta,
 });
 
 export type ProjectRunListResponse = z.infer<typeof ProjectRunListResponseSchema>;
+
+export const ProjectRunParamsSchema = ProjectParamsSchema.extend({ runId });
+export const ProjectRunResultParamsSchema = ProjectRunParamsSchema.extend({ resultId: runId });
+export const ProjectRunResponseSchema = apiSuccess(ProjectRunListItemSchema);
+export const ProjectRunLookupQuerySchema = z.strictObject({
+  runNumber: z
+    .string()
+    .regex(/^[1-9]\d{0,9}$/u)
+    .transform(Number)
+    .pipe(z.int32().positive())
+    .optional(),
+});
+
+const resultStatus = z.enum(["FAILED", "PASSED", "SKIPPED", "FLAKY"]);
+export const RunResultListQuerySchema = z.strictObject({
+  status: resultStatus.optional(),
+  limit: pageLimit,
+  cursor: pageCursor,
+});
+export const RunResultCursorSchema = ProjectRunListCursorSchema.extend({ group: z.enum(["failed", "other"]) });
+
+const runResultListItem = z.strictObject({
+  id: runId,
+  runId,
+  testCaseId: runId,
+  status: resultStatus,
+  title: z.string(),
+  titlePath: z.array(z.string()),
+  filePath: z.string(),
+  runnerProject: z.string().nullable(),
+  isQuarantined: z.boolean(),
+  retryCount: nonnegative,
+  durationMs: nonnegative,
+  shardIndex: z.int().positive(),
+  createdAt: z.iso.datetime(),
+});
+
+export const RunResultListResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(runResultListItem),
+  meta: pageMeta,
+});
+export const RunResultResponseSchema = apiSuccess(
+  runResultListItem.extend({ errorMessage: z.string().nullable(), stackTrace: z.string().nullable() }),
+);
+export type RunResultListQuery = z.infer<typeof RunResultListQuerySchema>;

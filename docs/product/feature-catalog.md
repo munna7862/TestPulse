@@ -85,7 +85,7 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-QRY-01 | Run list with status/branch/date filters and cursor pagination | P04-S04 | SC-QRY-001, SC-QRY-002 | Done |
-| FR-QRY-02 | Run detail + paginated results (failures first; stack traces only in detail) | P04-S04 | SC-QRY-003 | Planned |
+| FR-QRY-02 | Run detail + paginated results (failures first; stack traces only in detail) | P04-S04 | SC-QRY-003 | Done |
 | FR-QRY-03 | Test case detail + history (last N, branch filter) | P04-S04 | SC-QRY-004 | Planned |
 | FR-QRY-04 | Test case list with filters and title search | P04-S03, P04-S04 | SC-QRY-005 | Planned |
 

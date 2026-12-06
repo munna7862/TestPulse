@@ -16,6 +16,8 @@ Record each distinct shard in `TestRunShard`. Its composite foreign key pins it 
 
 The migration preserves existing rows, advances project counters to cover existing run numbers, and initializes the current quota period from existing runs. A legacy run keeps its original estimate until a shard sends an estimate through the new endpoint. The sum then comes from the recorded shards.
 
+S-018 supports lookup by stored ID, with a project-local run number as the fallback. Dashboard links carry run numbers, so dashboard callers pass the explicit `runNumber` query parameter to select the run even if a legacy numeric ID collides. The summary returns the stable run ID used for result routes.
+
 ## Consequences
 
 Transactions for one organization queue briefly on its quota row. A duplicate request does not use another run or publish another event. The API publishes after commit. If Redis rejects the event, the request still returns the committed run and the API records the delivery failure.
