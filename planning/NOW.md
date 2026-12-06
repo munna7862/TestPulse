@@ -3,10 +3,10 @@
 Current focus for agent sessions. Keep it under ~40 lines; history lives in git and `task.md`.
 
 ## Now
-- [S-015 shard completion](slices/S-015-complete-run.md) finalizes runs and dispatches post-run work. S-014 result-batch ingestion merged in [PR #34](https://github.com/munna7862/TestPulse/pull/34).
+- [S-016 Playwright reporter](slices/S-016-playwright-reporter.md) streams CI results and finishes each shard. S-015 shard completion merged in [PR #35](https://github.com/munna7862/TestPulse/pull/35).
 
 ## Next
-- Connect a reporter and live run view.
+- Connect the live run view and prove the reporter-to-dashboard journey.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

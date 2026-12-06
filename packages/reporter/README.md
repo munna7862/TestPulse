@@ -1,0 +1,21 @@
+# TestPulse Playwright reporter
+
+The reporter streams Playwright results to TestPulse while a suite runs. Build the workspace with `npm run build -w @testpulse/reporter`. The package currently runs from the workspace or a locally packed tarball.
+
+Use Node.js 24 and Playwright 1.63 or a compatible release. Add the reporter alongside your existing reporters.
+
+```ts
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  reporter: [["list"], ["@testpulse/reporter/playwright"]],
+});
+```
+
+Set `TESTPULSE_API_KEY` to a project ingestion key through your CI secret store. Set `TESTPULSE_API_URL` to an HTTPS API origin. For local development, a loopback address such as `http://localhost:4000` also works. The reporter disables itself when either setting is missing or `TESTPULSE_DISABLED=1`.
+
+GitHub Actions runs derive their ID from the run ID and attempt number. Playwright shards in that run share it. For other sharded CI runs, set `TESTPULSE_RUN_ID` to the same unique value on every shard. Independent runs without an ID get a random identifier.
+
+The reporter sends final test outcomes, including flaky tests and retry counts. Test paths are relative to the directory containing the Playwright config file. Set the `repositoryRoot` reporter option to the checkout root if your config lives in a subdirectory.
+
+A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.

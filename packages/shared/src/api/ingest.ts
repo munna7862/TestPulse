@@ -60,7 +60,7 @@ const ResultFilePathSchema = DatabaseStringSchema.min(1)
   // Leave room for the project ID and tuple headers in PostgreSQL's suite index.
   .refine((path) => new TextEncoder().encode(path).byteLength <= 2500, "Use a path of at most 2500 UTF-8 bytes.");
 
-const ReportedResultSchema = z.strictObject({
+export const ReportedResultSchema = z.strictObject({
   filePath: ResultFilePathSchema,
   titlePath: z.array(DatabaseStringSchema.min(1).max(1024)).min(1).max(20),
   runnerProject: DatabaseStringSchema.max(100).optional(),

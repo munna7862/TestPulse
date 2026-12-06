@@ -1,0 +1,77 @@
+import { relative } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from "@playwright/test/reporter";
+import { normalizeTestFilePath, ReportedResultSchema } from "@testpulse/shared";
+import { ingestConfig, playwrightRoot, playwrightRun, type PlaywrightReporterOptions } from "./config";
+import { ReporterSession, warnDelivery } from "./session";
+
+export type { PlaywrightReporterOptions } from "./config";
+
+function clean(value: string, limit: number): string {
+  const text = stripVTControlCharacters(value).replaceAll("\0", "").slice(0, limit).toWellFormed();
+  const bytes = Buffer.from(text);
+  if (bytes.length <= limit) return text;
+  let end = limit;
+  while (((bytes[end] ?? 0) & 0xc0) === 0x80) end -= 1;
+  return bytes.subarray(0, end).toString("utf8");
+}
+
+export default class TestPulseReporter implements Reporter {
+  private session: ReporterSession | undefined;
+  private rootDir = "";
+
+  constructor(private readonly options: PlaywrightReporterOptions = {}) {}
+
+  onBegin(config: FullConfig, suite: Suite): void {
+    try {
+      const settings = ingestConfig(this.options, process.env);
+      if (!settings) {
+        console.info("[TestPulse] Reporter disabled or missing ingestion configuration.");
+        return;
+      }
+      this.rootDir = playwrightRoot(config, this.options.repositoryRoot);
+      this.session = new ReporterSession(
+        settings,
+        playwrightRun(this.options, process.env, config.shard, suite.allTests().length, config.version),
+      );
+    } catch {
+      warnDelivery();
+    }
+  }
+
+  onTestEnd(test: TestCase, result: TestResult): void {
+    const session = this.session;
+    if (!session) return;
+    try {
+      const skipped = result.status === "skipped" || result.status === "interrupted";
+      const expected = result.status === test.expectedStatus;
+      if (!skipped && !expected && result.retry < test.retries) return;
+      const status = skipped ? "skipped" : !expected ? "failed" : result.retry > 0 ? "flaky" : "passed";
+      const project = test.parent.project()?.name;
+      const firstError = status === "failed" ? result.errors[0] : undefined;
+      const parsed = ReportedResultSchema.safeParse({
+        filePath: normalizeTestFilePath(relative(this.rootDir, test.location.file)),
+        titlePath: test
+          .titlePath()
+          .slice(3)
+          .slice(-20)
+          .map((title) => clean(title, 1024)),
+        ...(project ? { runnerProject: clean(project, 100) } : {}),
+        status,
+        retryCount: Math.min(result.retry, 20),
+        durationMs: Math.min(Math.max(0, Math.round(result.duration)), 2_147_483_647),
+        ...(firstError?.message ? { errorMessage: clean(firstError.message, 4096) } : {}),
+        ...(firstError?.stack ? { stackTrace: clean(firstError.stack, 32768) } : {}),
+      });
+      if (parsed.success) session.add(parsed.data);
+      else session.drop();
+    } catch {
+      session.drop();
+    }
+  }
+
+  async onEnd(result: FullResult): Promise<void> {
+    const outcome = result.status === "passed" ? "passed" : result.status === "interrupted" ? "interrupted" : "failed";
+    await this.session?.finish(outcome);
+  }
+}
