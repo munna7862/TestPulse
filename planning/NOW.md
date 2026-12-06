@@ -3,7 +3,7 @@
 Current focus for agent sessions. Keep it under ~40 lines; history lives in git and `task.md`.
 
 ## Now
-- [S-017 project run list](slices/S-017-project-run-list.md) adds the authenticated run collection. S-016 Playwright reporter merged in [PR #36](https://github.com/munna7862/TestPulse/pull/36).
+- [S-018 run details](slices/S-018-run-details.md) adds run summaries, result pages, and result error details. S-017 run listing merged in [PR #37](https://github.com/munna7862/TestPulse/pull/37).
 
 ## Next
 - Connect the live run view and prove the reporter-to-dashboard journey.

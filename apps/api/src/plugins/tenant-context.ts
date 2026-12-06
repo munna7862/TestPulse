@@ -67,6 +67,9 @@ export const ORG_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
 export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
   policyEntry("GET", "/api/v1/projects/:projectId", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/runs", "project.read"),
+  policyEntry("GET", "/api/v1/projects/:projectId/runs/:runId", "project.read"),
+  policyEntry("GET", "/api/v1/projects/:projectId/runs/:runId/results", "project.read"),
+  policyEntry("GET", "/api/v1/projects/:projectId/runs/:runId/results/:resultId", "project.read"),
   policyEntry("PATCH", "/api/v1/projects/:projectId", "project.update"),
   policyEntry("DELETE", "/api/v1/projects/:projectId", "project.delete"),
   policyEntry("GET", "/api/v1/projects/:projectId/api-keys", "apiKey.manage"),
