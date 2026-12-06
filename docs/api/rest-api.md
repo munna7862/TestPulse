@@ -13,7 +13,7 @@
 | Validation | Zod schemas from `@testpulse/shared` via `fastify-type-provider-zod` for params, query, body, **and** responses |
 | Envelope | `{ success: true, data, meta? }` / `{ success: false, error: { code, message, details? } }` |
 | Pagination | Cursor-based: `?limit=1..100&cursor=<opaque>`; response `meta: { cursor: string \| null, limit }`; stable ordering with an `id` tiebreaker |
-| Filtering | Query params named after fields (`status`, `branch`, `from`, `to`, `q`); comma-separated multi-values |
+| Filtering | Query params named after fields (`status`, `branch`, `from`, `to`, `q`). Use comma-separated values for filters documented to accept multiple values |
 | Timestamps | ISO-8601 UTC strings |
 | Errors | `VALIDATION_ERROR` 400 · `INVALID_TOKEN` 400 · `INVITATION_EXPIRED` 400 · `INVITATION_REVOKED` 400 · `UNAUTHENTICATED` 401 · `FORBIDDEN` 403 · `EMAIL_NOT_VERIFIED` 403 · `PLAN_LIMIT_REACHED` 403 · `NOT_FOUND` 404 · `CONFLICT` 409 · `RATE_LIMITED` 429 · `QUOTA_EXCEEDED` 429 · `INTERNAL` 500 |
 | Request ID | Every response carries `x-request-id`; errors include it so users can quote it |
@@ -121,6 +121,8 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET …/webhooks/:id/deliveries` · `POST …/deliveries/:deliveryId/redeliver` | Ad | Delivery log | P07-S05 |
 | `GET /projects/:projectId/analytics/{pass-rate,duration,runs,leaderboards,mttr,branches}` | V | Analytics (pre-computed) | P08 |
 | `GET /projects/:projectId/analytics/export?format=csv\|json&view=…` | V | Export (streamed, capped) | P08-S04 |
+
+The project run list requires a Viewer session. `status` and `branch` are exact filters. `from` and `to` are inclusive ISO 8601 timestamps for run creation with up to three fractional second digits. Combine filters in the same request. Pagination defaults to 25 items and accepts up to 100. Pass `meta.cursor` unchanged with the same filters to continue in descending creation time and ID order. `meta.cursor` is `null` when no more items match. Items include run identity, status, timestamps, shard counts, and counters.
 
 API key behavior (S-008a; schemas in `packages/shared/src/api/api-keys.ts`):
 

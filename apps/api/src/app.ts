@@ -17,6 +17,7 @@ import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { orgRoutes } from "./modules/orgs";
 import { projectRoutes } from "./modules/projects";
+import { runRoutes } from "./modules/runs/runs.routes";
 import { registerErrorHandling } from "./plugins/error-handler";
 import { createTenantContextHook, registerTenantRouteGuard } from "./plugins/tenant-context";
 import { registerVerifiedProxy } from "./plugins/verified-proxy";
@@ -168,6 +169,7 @@ export async function buildApp({
       orgRoutes({ db: activeDb, env, rateLimitStore, ...(queueClient ? { queueClient, onEnqueueError } : {}) }),
     );
     await app.register(projectRoutes({ db: activeDb, ...(queueClient ? { queueClient, onEnqueueError } : {}) }));
+    await app.register(runRoutes(activeDb));
     await app.register(apiKeyRoutes({ db: activeDb }));
     await app.register(
       ingestRoutes({
