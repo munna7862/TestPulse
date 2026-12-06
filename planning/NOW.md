@@ -3,7 +3,7 @@
 Current focus for agent sessions. Keep it under ~40 lines; history lives in git and `task.md`.
 
 ## Now
-- [S-016 Playwright reporter](slices/S-016-playwright-reporter.md) streams CI results and finishes each shard. S-015 shard completion merged in [PR #35](https://github.com/munna7862/TestPulse/pull/35).
+- [S-017 project run list](slices/S-017-project-run-list.md) adds the authenticated run collection. S-016 Playwright reporter merged in [PR #36](https://github.com/munna7862/TestPulse/pull/36).
 
 ## Next
 - Connect the live run view and prove the reporter-to-dashboard journey.

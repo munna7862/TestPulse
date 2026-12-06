@@ -129,8 +129,8 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-QRY-001 | The run list is filtered by status, branch, and date range together | Correct subset, newest first | I | FR-QRY-01 | — |
-| SC-QRY-002 | Paginating with a cursor while new runs are inserted | No duplicates or skipped items | I | FR-QRY-01 | — |
+| SC-QRY-001 | The run list is filtered by status, branch, and date range together | Correct subset, newest first | I | FR-QRY-01 | apps/api/test/runs/project-run-list.acceptance.test.ts, apps/api/test/runs/project-run-list.int.test.ts |
+| SC-QRY-002 | Paginating with a cursor while new runs are inserted | No duplicates or skipped items | I | FR-QRY-01 | apps/api/test/runs/project-run-list.acceptance.test.ts, apps/api/test/runs/project-run-list.int.test.ts |
 | SC-QRY-003 | Run results are listed, then one result's detail is fetched | List omits stack traces with failures first; detail includes the full stack trace | I | FR-QRY-02 | — |
 | SC-QRY-004 | Test case history is requested with and without a branch filter | Last N (default 20, max 100), correctly filtered | I | FR-QRY-03 | — |
 | SC-QRY-005 | Test cases are searched by partial title with flaky/quarantined/label filters | Correct matches, paginated | I | FR-QRY-04 | — |
