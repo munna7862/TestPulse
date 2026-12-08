@@ -24,6 +24,8 @@ import { createTenantContextHook, registerTenantRouteGuard } from "./plugins/ten
 import { registerVerifiedProxy } from "./plugins/verified-proxy";
 import type { QueueClient } from "./queues/registry";
 import type { RealtimePublisher } from "./realtime/publisher";
+import type { RealtimeTicketStore } from "./realtime/ticket-store";
+import { realtimeTicketRoutes } from "./realtime/ticket.routes";
 import { type HealthDependencies, healthRoutes } from "./routes/health";
 
 export interface BuildAppOptions {
@@ -42,6 +44,7 @@ export interface BuildAppOptions {
   /** Producer queue client for async background jobs (e.g. soft-delete purge). */
   queueClient?: QueueClient;
   realtimePublisher?: Pick<RealtimePublisher, "emit">;
+  realtimeTickets?: Pick<RealtimeTicketStore, "issue">;
   ingestClock?: () => Date;
 }
 
@@ -56,6 +59,7 @@ export async function buildApp({
   rateLimitStore = new MemoryRateLimitStore(),
   queueClient,
   realtimePublisher,
+  realtimeTickets,
   ingestClock,
 }: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
@@ -172,6 +176,7 @@ export async function buildApp({
     await app.register(projectRoutes({ db: activeDb, ...(queueClient ? { queueClient, onEnqueueError } : {}) }));
     await app.register(runRoutes(activeDb));
     await app.register(runDetailRoutes(activeDb));
+    await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));
     await app.register(
       ingestRoutes({

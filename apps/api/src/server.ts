@@ -7,6 +7,7 @@ import { checkRedis, createRedis } from "./lib/redis";
 import { RedisRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { createQueueClient } from "./queues/registry";
 import { RealtimePublisher } from "./realtime/publisher";
+import { RealtimeTicketStore } from "./realtime/ticket-store";
 import { startWorkers, type WorkerHandle } from "./worker";
 
 // Local development convenience: load apps/api/.env if present (never in production).
@@ -45,6 +46,7 @@ const app = await buildApp({
   ...(queueClient ? { queueClient } : {}),
   ...(queueRedis ? { realtimePublisher: new RealtimePublisher(queueRedis) } : {}),
   ...(rateLimitStore ? { rateLimitStore } : {}),
+  ...(limiterRedis ? { realtimeTickets: new RealtimeTicketStore(limiterRedis) } : {}),
   health: {
     ...(db ? { database: () => checkDatabase(db) } : {}),
     ...(redis ? { redis: () => checkRedis(redis) } : {}),
