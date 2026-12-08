@@ -86,7 +86,7 @@ export function WorkspaceSwitcher() {
           variant="outline"
           size="sm"
           aria-label="Switch organization or project"
-          className="h-8 gap-2 text-xs font-normal hover:bg-muted"
+          className="h-8 gap-2 text-xs font-normal hover:bg-muted transition-none"
         >
           <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
           <span className="max-w-28 truncate font-semibold text-foreground">

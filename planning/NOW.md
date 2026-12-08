@@ -3,10 +3,10 @@
 Current focus for agent sessions. Keep it under ~40 lines; history lives in git and `task.md`.
 
 ## Now
-- [S-018 run details](slices/S-018-run-details.md) adds run summaries, result pages, and result error details. S-017 run listing merged in [PR #37](https://github.com/munna7862/TestPulse/pull/37).
+- [S-019 dashboard run list](slices/S-019-dashboard-runs.md) uses the project run API in the Runs page. S-018 run details merged in [PR #38](https://github.com/munna7862/TestPulse/pull/38).
 
 ## Next
-- Connect the live run view and prove the reporter-to-dashboard journey.
+- Connect run detail and live updates, then prove the reporter-to-dashboard journey.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

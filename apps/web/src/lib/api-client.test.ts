@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ProjectRunListResponseSchema } from "@testpulse/shared";
 import { z } from "zod";
 import { ApiClientError, createApiClient } from "./api-client";
 
@@ -6,6 +7,18 @@ const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("api client", () => {
+  it("preserves and validates pagination metadata when the caller requests the envelope", async () => {
+    const page = { success: true, data: [], meta: { cursor: "older", limit: 25 } };
+    const request = createApiClient({ fetch: async () => jsonResponse(200, page) });
+    const options = { path: "/api/v1/projects/p1/runs", schema: ProjectRunListResponseSchema, parseEnvelope: true };
+    await expect(request(options)).resolves.toEqual(page);
+
+    const invalid = createApiClient({
+      fetch: async () => jsonResponse(200, { ...page, meta: { cursor: 5, limit: 25 } }),
+    });
+    await expect(invalid(options)).rejects.toMatchObject({ error: { code: "INTERNAL" } });
+  });
+
   it("returns typed data for a success envelope and sends cookies", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, { success: true, data: { id: "p1" } }));
     const request = createApiClient({ fetch: fetchMock });
