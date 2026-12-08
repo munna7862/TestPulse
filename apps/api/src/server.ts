@@ -1,11 +1,13 @@
 import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
+import { createAdapter } from "@socket.io/redis-adapter";
 import { checkDatabase, createPrismaClient } from "@testpulse/db";
 import { buildApp } from "./app";
 import { loadApiEnv } from "./env";
 import { checkRedis, createRedis } from "./lib/redis";
 import { RedisRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { createQueueClient } from "./queues/registry";
+import { registerRealtimeGateway } from "./realtime/gateway";
 import { RealtimePublisher } from "./realtime/publisher";
 import { RealtimeTicketStore } from "./realtime/ticket-store";
 import { startWorkers, type WorkerHandle } from "./worker";
@@ -40,18 +42,35 @@ const rateLimitStore: RateLimitStore | undefined = limiterRedis
     ? { hit: () => Promise.reject(new Error("REDIS_URL is not configured")) }
     : undefined;
 
+const realtimeTickets = limiterRedis ? new RealtimeTicketStore(limiterRedis) : undefined;
+
 const app = await buildApp({
   env,
   ...(db ? { db } : {}),
   ...(queueClient ? { queueClient } : {}),
   ...(queueRedis ? { realtimePublisher: new RealtimePublisher(queueRedis) } : {}),
   ...(rateLimitStore ? { rateLimitStore } : {}),
-  ...(limiterRedis ? { realtimeTickets: new RealtimeTicketStore(limiterRedis) } : {}),
+  ...(realtimeTickets ? { realtimeTickets } : {}),
   health: {
     ...(db ? { database: () => checkDatabase(db) } : {}),
     ...(redis ? { redis: () => checkRedis(redis) } : {}),
   },
 });
+
+// The Socket.IO adapter owns a dedicated Redis pair; neither client runs BullMQ or auth commands.
+const gatewayPub = env.REDIS_URL ? createRedis(env.REDIS_URL) : undefined;
+const gatewaySub = env.REDIS_URL ? createRedis(env.REDIS_URL) : undefined;
+if (gatewayPub && gatewaySub && realtimeTickets) {
+  for (const client of [gatewayPub, gatewaySub]) {
+    client.on("error", () => app.log.warn("Realtime adapter Redis unavailable"));
+    void client.connect().catch(() => app.log.warn("Realtime adapter Redis connection failed"));
+  }
+  registerRealtimeGateway(app, {
+    webOrigin: env.WEB_ORIGIN,
+    tickets: realtimeTickets,
+    adapter: createAdapter(gatewayPub, gatewaySub),
+  });
+}
 
 const workerStartupAbort = new AbortController();
 let workerStartup: Promise<WorkerHandle | undefined> | undefined;
@@ -84,6 +103,8 @@ async function shutdown(signal: string): Promise<void> {
     queueRedis?.disconnect();
     redis?.disconnect();
     limiterRedis?.disconnect();
+    gatewaySub?.disconnect();
+    gatewayPub?.disconnect();
     process.exit(0);
   } catch (error) {
     app.log.error({ err: error }, "error during shutdown");

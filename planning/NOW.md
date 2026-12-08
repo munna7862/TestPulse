@@ -4,10 +4,11 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 
 ## Now
 - [S-020 run details](slices/S-020-run-detail.md) merged in [PR #40](https://github.com/munna7862/TestPulse/pull/40).
-- [S-021 realtime tickets](slices/S-021-realtime-ticket.md) covers issuance and redemption before the gateway.
+- [S-021 realtime tickets](slices/S-021-realtime-ticket.md) merged in [PR #41](https://github.com/munna7862/TestPulse/pull/41).
+- [S-022 realtime gateway](slices/S-022-realtime-gateway.md) enables authenticated WebSocket connections.
 
 ## Next
-- Connect the gateway, enforce project membership, and wire realtime dashboard updates.
+- Authorize project room membership and enforce eviction before wiring realtime dashboard updates.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

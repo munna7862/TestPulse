@@ -139,8 +139,8 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-RT-001 | Connecting with a fresh ticket; then reusing the same ticket | Connected and joined to `user:{id}`; reuse is rejected | I | FR-RT-01 | — |
-| SC-RT-002 | Connecting with no ticket or an expired ticket | `connect_error` unauthorized | I | FR-RT-01 | — |
+| SC-RT-001 | Connecting with a fresh ticket; then reusing the same ticket | Connected and joined to `user:{id}`; reuse is rejected | I | FR-RT-01 | apps/api/test/realtime/gateway.acceptance.test.ts |
+| SC-RT-002 | Connecting with no ticket or an expired ticket | `connect_error` unauthorized | I | FR-RT-01 | apps/api/test/realtime/gateway.acceptance.test.ts |
 | SC-RT-003 | A member joins their project's room | Ack `{ ok: true }`; receives `run:*` events for that project | I | FR-RT-02 | — |
 | SC-RT-004 | A user joins a project room in another org | Ack `NOT_FOUND`; receives nothing | I | FR-RT-02 | — |
 | SC-RT-005 | Two gateway instances and the emitter; one client on each | Each client receives exactly one copy of every event | C | FR-RT-03 | — |
