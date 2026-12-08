@@ -1,0 +1,160 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const orgId = "01950000-0000-7000-8000-000000000001";
+const projectId = "01950000-0000-7000-8000-000000000101";
+const otherId = "01950000-0000-7000-8000-000000000102";
+const createdAt = "2026-12-05T08:00:00.000Z";
+
+function project(id: string, name: string, slug: string) {
+  return {
+    id,
+    orgId,
+    name,
+    slug,
+    description: null,
+    defaultBranch: "main",
+    slaDays: 14,
+    retentionDays: 30,
+    flakyWindow: 10,
+    flakyThreshold: 3,
+    trackedBranches: ["main"],
+    role: "VIEWER",
+    createdAt,
+    updatedAt: createdAt,
+  };
+}
+
+function run(runNumber: number, status: "RUNNING" | "FAILED" | "PASSED") {
+  return {
+    id: `fixture-run-${runNumber}`,
+    projectId,
+    runNumber,
+    status,
+    branch: "main",
+    commitSha: "abcdef0",
+    ciProvider: "github",
+    createdAt,
+    startedAt: createdAt,
+    finishedAt: status === "RUNNING" ? null : createdAt,
+    lastActivityAt: createdAt,
+    durationMs: status === "RUNNING" ? null : 1000,
+    expectedTestCount: 12,
+    shardTotal: 1,
+    shardsCompleted: status === "RUNNING" ? 0 : 1,
+    counters: { total: 8, passed: 7, failed: 1, skipped: 0, flaky: 0, quarantinedFailed: 0 },
+  };
+}
+
+function response(data: ReturnType<typeof run>[], cursor: string | null = null) {
+  return { success: true, data, meta: { cursor, limit: 25 } };
+}
+
+async function mockWorkspace(page: Page) {
+  await page.route("**/api/v1/orgs", (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [{ id: orgId, name: "Example Org", slug: "example", planTier: "FREE", role: "VIEWER", createdAt }],
+      },
+    }),
+  );
+  await page.route(`**/api/v1/orgs/${orgId}/projects`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [project(projectId, "Web App", "web"), project(otherId, "Service API", "api")],
+      },
+    }),
+  );
+}
+
+test("[SC-DASH-003] renders project runs, pages by cursor, and restores filters from the URL", async ({ page }) => {
+  await mockWorkspace(page);
+  const requested: string[] = [];
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      requested.push(query.toString());
+      if (query.get("status") === "FAILED") return route.fulfill({ json: response([run(11, "FAILED")]) });
+      if (query.get("cursor") === "older-page") return route.fulfill({ json: response([run(10, "PASSED")]) });
+      return route.fulfill({ json: response([run(12, "RUNNING")], "older-page") });
+    },
+  );
+  await page.goto("/runs");
+  await expect(page.getByText("Run #12", { exact: true })).toBeVisible();
+  await expect(page.getByText("Running", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Load more runs" }).click();
+  await expect(page.getByText("Run #10", { exact: true })).toBeVisible();
+  await expect(page.getByText("Run #12", { exact: true })).toBeVisible();
+  expect(requested.some((request) => new URLSearchParams(request).get("cursor") === "older-page")).toBe(true);
+
+  await page.getByLabel("Status", { exact: true }).selectOption("failed");
+  await page.getByLabel("Branch", { exact: true }).fill("main");
+  await page.getByLabel("From", { exact: true }).fill("2026-12-01");
+  await page.getByLabel("To", { exact: true }).fill("2026-12-05");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/status=failed.*branch=main.*from=2026-12-01.*to=2026-12-05/u);
+  await expect(page.getByText("Run #11", { exact: true })).toBeVisible();
+  await expect(page.getByText("Run #12", { exact: true })).not.toBeVisible();
+  const filters = requested.map((request) => Object.fromEntries(new URLSearchParams(request)));
+  expect(filters).toContainEqual({
+    status: "FAILED",
+    branch: "main",
+    from: "2026-12-01T00:00:00.000Z",
+    to: "2026-12-05T23:59:59.999Z",
+  });
+
+  await page.reload();
+  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("failed");
+  await expect(page.getByLabel("Branch", { exact: true })).toHaveValue("main");
+  await expect(page.getByText("Run #11", { exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("[SC-UX-004] hides the old project's runs during a switch and lets the user retry the new project", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
+    (route) => route.fulfill({ json: response([run(12, "RUNNING")]) }),
+  );
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${otherId}/runs`,
+    async (route) => {
+      calls += 1;
+      if (calls === 1) {
+        await gate;
+        return await route.fulfill({
+          status: 503,
+          json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Unavailable" } },
+        });
+      }
+      return await route.fulfill({ json: response([]) });
+    },
+  );
+  await page.goto("/runs");
+  await expect(page.getByText("Run #12", { exact: true })).toBeVisible();
+  try {
+    await page.getByRole("button", { name: "Switch organization or project" }).click();
+    await page.getByRole("menuitem", { name: "Service API" }).click();
+    await expect(page.getByRole("status", { name: "Loading test runs" })).toBeVisible();
+    await expect(page.getByText("Run #12", { exact: true })).not.toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText("Runs unavailable", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("No test runs recorded", { exact: true })).toBeVisible();
+  expect(calls).toBe(2);
+});
