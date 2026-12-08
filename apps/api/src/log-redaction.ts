@@ -4,6 +4,7 @@ const SECRET_LOG_FIELDS = [
   "password",
   "passwordHash",
   "token",
+  "ticket",
   "refreshToken",
   "accessToken",
   "tokenHash",
@@ -44,5 +45,6 @@ const OAUTH_PATH_PREFIX = "/api/v1/auth/oauth/";
 export function redactRequestUrl(url: string): string {
   const queryStart = url.indexOf("?");
   if (queryStart === -1) return url;
-  return url.startsWith(OAUTH_PATH_PREFIX) ? `${url.slice(0, queryStart)}?[REDACTED]` : url;
+  const path = url.slice(0, queryStart);
+  return path.startsWith(OAUTH_PATH_PREFIX) || path === "/api/v1/realtime/ticket" ? `${path}?[REDACTED]` : url;
 }

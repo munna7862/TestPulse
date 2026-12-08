@@ -3,10 +3,11 @@
 Current focus for agent sessions. Keep it under ~40 lines; history lives in git and `task.md`.
 
 ## Now
-- [S-019 dashboard run list](slices/S-019-dashboard-runs.md) uses the project run API in the Runs page. S-018 run details merged in [PR #38](https://github.com/munna7862/TestPulse/pull/38).
+- [S-020 run details](slices/S-020-run-detail.md) merged in [PR #40](https://github.com/munna7862/TestPulse/pull/40).
+- [S-021 realtime tickets](slices/S-021-realtime-ticket.md) covers issuance and redemption before the gateway.
 
 ## Next
-- Connect run detail and live updates, then prove the reporter-to-dashboard journey.
+- Connect the gateway, enforce project membership, and wire realtime dashboard updates.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

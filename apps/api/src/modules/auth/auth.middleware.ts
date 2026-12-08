@@ -74,10 +74,10 @@ export function createAuthMiddleware(db: PrismaClient, env: ApiEnv, rateLimitSto
   /**
    * PreHandler authenticating user via tp_access cookie or Authorization Bearer header.
    */
-  async function authenticateSession(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  async function authenticateSession(request: FastifyRequest, reply: FastifyReply, onlyCookie = false): Promise<void> {
     let token: string | undefined = request.cookies[ACCESS_COOKIE_NAME];
 
-    if (!token && request.headers.authorization?.startsWith("Bearer ")) {
+    if (!onlyCookie && !token && request.headers.authorization?.startsWith("Bearer ")) {
       token = request.headers.authorization.slice(7);
     }
 
@@ -92,7 +92,7 @@ export function createAuthMiddleware(db: PrismaClient, env: ApiEnv, rateLimitSto
     }
 
     try {
-      const decoded = await request.jwtVerify<{ sub: string; sid: string }>({ onlyCookie: false });
+      const decoded = await request.jwtVerify<{ sub: string; sid: string }>({ onlyCookie });
       const { sid: sessionId } = decoded;
 
       // Verify that the session is still active in the database
@@ -101,7 +101,12 @@ export function createAuthMiddleware(db: PrismaClient, env: ApiEnv, rateLimitSto
         include: { user: true },
       });
 
-      if (!session || session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) {
+      if (
+        !session ||
+        (onlyCookie && session.user.id !== decoded.sub) ||
+        session.revokedAt !== null ||
+        session.expiresAt.getTime() <= Date.now()
+      ) {
         return reply.code(401).send({
           success: false,
           error: {
@@ -139,6 +144,11 @@ export function createAuthMiddleware(db: PrismaClient, env: ApiEnv, rateLimitSto
     if (!reply.sent) await limitRest?.(request, reply);
   }
 
+  async function authenticateCookieUser(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    await authenticateSession(request, reply, true);
+    if (!reply.sent) await limitRest?.(request, reply);
+  }
+
   /**
    * Guard requiring verified email (SC-AUTH-019; ADR-005 §7).
    */
@@ -166,7 +176,8 @@ export function createAuthMiddleware(db: PrismaClient, env: ApiEnv, rateLimitSto
 
   return {
     validateCsrf,
-    authenticateSession,
+    authenticateSession: (request: FastifyRequest, reply: FastifyReply) => authenticateSession(request, reply),
+    authenticateCookieUser,
     authenticateUser,
     requireVerifiedEmail,
   };
