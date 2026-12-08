@@ -63,9 +63,9 @@ export default function RunsPage() {
         </Card>
       )}
       {showOnboarding && <OnboardingChecklist />}
-      {orgsStatus === "ready" && projectsStatus === "ready" && activeProject && (
+      {orgsStatus === "ready" && projectsStatus === "ready" && activeOrg && activeProject && (
         <Suspense fallback={<RunListLoading />}>
-          <ProjectRunList projectId={activeProject.id} />
+          <ProjectRunList projectId={activeProject.id} orgSlug={activeOrg.slug} projectSlug={activeProject.slug} />
         </Suspense>
       )}
     </div>

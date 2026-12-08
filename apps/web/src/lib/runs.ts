@@ -1,4 +1,10 @@
-import { ProjectRunListResponseSchema, RunStatusSchema } from "@testpulse/shared";
+import {
+  ProjectRunListResponseSchema,
+  ProjectRunResponseSchema,
+  RunResultListResponseSchema,
+  RunResultResponseSchema,
+  RunStatusSchema,
+} from "@testpulse/shared";
 import { z } from "zod";
 import { createApiClient } from "./api-client";
 
@@ -10,7 +16,35 @@ export interface RunFilters {
 }
 
 export type ProjectRun = z.infer<typeof ProjectRunListResponseSchema>["data"][number];
+export type RunResult = z.infer<typeof RunResultListResponseSchema>["data"][number];
 const dateInput = z.iso.date();
+
+const runStatusBadges = {
+  RUNNING: { status: "running" },
+  PASSED: { status: "passed" },
+  FAILED: { status: "failed" },
+  CANCELLED: { status: "skipped", label: "Cancelled" },
+  TIMED_OUT: { status: "skipped", label: "Timed out" },
+} as const;
+
+export function runStatusBadge(status: ProjectRun["status"]) {
+  return runStatusBadges[status];
+}
+
+export function reportedRunCount(run: ProjectRun): string {
+  const { total } = run.counters;
+  return run.status === "RUNNING" && run.expectedTestCount !== null
+    ? `${total} of ${run.expectedTestCount} reported`
+    : `${total} ${total === 1 ? "result" : "results"}`;
+}
+
+export function runDashboardPath(orgSlug: string, projectSlug: string, runNumber: number): string {
+  return `/o/${encodeURIComponent(orgSlug)}/p/${encodeURIComponent(projectSlug)}/runs/${runNumber}`;
+}
+
+function runsApiPath(projectId: string): string {
+  return `/api/v1/projects/${encodeURIComponent(projectId)}/runs`;
+}
 
 export function readRunFilters(search: Pick<URLSearchParams, "get">): RunFilters {
   return {
@@ -42,7 +76,7 @@ export function projectRunsPath(projectId: string, filters: RunFilters, cursor: 
   if (filters.to) search.set("to", `${filters.to}T23:59:59.999Z`);
   if (cursor) search.set("cursor", cursor);
   const query = search.toString();
-  return `/api/v1/projects/${encodeURIComponent(projectId)}/runs${query ? `?${query}` : ""}`;
+  return `${runsApiPath(projectId)}${query ? `?${query}` : ""}`;
 }
 
 const request = createApiClient();
@@ -54,4 +88,32 @@ export function listProjectRuns(projectId: string, filters: RunFilters, cursor: 
     parseEnvelope: true,
     signal,
   });
+}
+
+export function getProjectRun(projectId: string, runNumber: number, signal: AbortSignal) {
+  return request({
+    path: `${runsApiPath(projectId)}/${runNumber}?runNumber=${runNumber}`,
+    schema: ProjectRunResponseSchema,
+    parseEnvelope: true,
+    signal,
+  }).then(({ data }) => data);
+}
+
+export function listRunResults(projectId: string, runId: string, cursor: string | null, signal: AbortSignal) {
+  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  return request({
+    path: `${runsApiPath(projectId)}/${encodeURIComponent(runId)}/results${query}`,
+    schema: RunResultListResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+}
+
+export function getRunResult(projectId: string, runId: string, resultId: string, signal: AbortSignal) {
+  return request({
+    path: `${runsApiPath(projectId)}/${encodeURIComponent(runId)}/results/${encodeURIComponent(resultId)}`,
+    schema: RunResultResponseSchema,
+    parseEnvelope: true,
+    signal,
+  }).then(({ data }) => data);
 }

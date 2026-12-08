@@ -13,6 +13,7 @@ import {
   Skeleton,
   StatusBadge,
 } from "@testpulse/ui";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { ApiClientError } from "../lib/api-client";
@@ -20,7 +21,10 @@ import {
   isReversedRunRange,
   listProjectRuns,
   readRunFilters,
+  reportedRunCount,
+  runDashboardPath,
   runFilterSearch,
+  runStatusBadge,
   type ProjectRun,
   type RunFilters,
 } from "../lib/runs";
@@ -143,34 +147,24 @@ function RunFilterForm({ filters, apply }: { filters: RunFilters; apply: (search
   );
 }
 
-function RunRow({ run }: { run: ProjectRun }) {
-  const status =
-    run.status === "RUNNING"
-      ? "running"
-      : run.status === "PASSED"
-        ? "passed"
-        : run.status === "FAILED"
-          ? "failed"
-          : "skipped";
-  const label = run.status === "CANCELLED" ? "Cancelled" : run.status === "TIMED_OUT" ? "Timed out" : undefined;
-  const reported =
-    run.status === "RUNNING" && run.expectedTestCount !== null
-      ? `${run.counters.total} of ${run.expectedTestCount} reported`
-      : `${run.counters.total} ${run.counters.total === 1 ? "result" : "results"}`;
-
+function RunRow({ run, href }: { run: ProjectRun; href: string }) {
   return (
     <li className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-center">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-semibold">Run #{run.runNumber}</h3>
-          <StatusBadge status={status} label={label} size="sm" />
+          <h3 className="text-sm font-semibold">
+            <Link href={href} className="text-primary-link hover:underline">
+              Run #{run.runNumber}
+            </Link>
+          </h3>
+          <StatusBadge {...runStatusBadge(run.status)} size="sm" />
         </div>
         <p className="mt-1 truncate font-mono text-xs text-muted-foreground" title={run.branch}>
           {run.branch}
         </p>
       </div>
       <div>
-        <p className="text-sm font-medium tabular-nums">{reported}</p>
+        <p className="text-sm font-medium tabular-nums">{reportedRunCount(run)}</p>
         <p className="mt-1 text-xs text-muted-foreground tabular-nums">
           {run.counters.passed} passed · {run.counters.failed} failed · {run.counters.flaky} flaky ·{" "}
           {run.counters.skipped} skipped
@@ -183,7 +177,15 @@ function RunRow({ run }: { run: ProjectRun }) {
   );
 }
 
-export function ProjectRunList({ projectId }: { projectId: string }) {
+export function ProjectRunList({
+  projectId,
+  orgSlug,
+  projectSlug,
+}: {
+  projectId: string;
+  orgSlug: string;
+  projectSlug: string;
+}) {
   const router = useRouter();
   const search = useSearchParams();
   const queryClient = useQueryClient();
@@ -264,7 +266,7 @@ export function ProjectRunList({ projectId }: { projectId: string }) {
           </h2>
           <ul className="divide-y divide-border">
             {items.map((run) => (
-              <RunRow key={run.id} run={run} />
+              <RunRow key={run.id} run={run} href={runDashboardPath(orgSlug, projectSlug, run.runNumber)} />
             ))}
           </ul>
           {runs.hasNextPage && (
