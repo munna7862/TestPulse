@@ -95,7 +95,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
                 href={item.href}
                 onClick={onMobileClose}
                 className={cn(
-                  "group flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  "group flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium",
                   isActive
                     ? "bg-muted text-foreground font-semibold"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -104,7 +104,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
                 <div className="flex items-center gap-3">
                   <Icon
                     className={cn(
-                      "h-4 w-4 shrink-0 transition-colors",
+                      "h-4 w-4 shrink-0",
                       isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
                     )}
                   />
@@ -141,7 +141,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
                   href={item.href}
                   onClick={onMobileClose}
                   className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium",
                     isActive
                       ? "bg-muted text-foreground font-semibold"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
