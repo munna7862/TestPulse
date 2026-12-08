@@ -1,0 +1,331 @@
+"use client";
+
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  Skeleton,
+  StatusBadge,
+} from "@testpulse/ui";
+import Link from "next/link";
+import { useId, useState } from "react";
+import { failureText, isRunAccessError, readRunNumber, resolveRunProject } from "../lib/run-detail";
+import {
+  getProjectRun,
+  getRunResult,
+  listRunResults,
+  reportedRunCount,
+  runStatusBadge,
+  type ProjectRun,
+  type RunResult,
+} from "../lib/runs";
+
+const options = { retry: false, gcTime: 0 } as const;
+
+function Loading({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label}>
+      <Skeleton className="h-24 w-full" />
+    </div>
+  );
+}
+
+function Unavailable({ retry }: { retry?: () => void }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h1" className="text-xl">
+          Run unavailable
+        </CardTitle>
+        <CardDescription>This run could not be loaded. It may not exist or you may not have access.</CardDescription>
+      </CardHeader>
+      {retry && (
+        <CardContent>
+          <Button variant="outline" size="sm" onClick={retry}>
+            Retry
+          </Button>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
+const resultBadges = { FAILED: "failed", PASSED: "passed", SKIPPED: "skipped", FLAKY: "flaky" } as const;
+
+function FailureDetails({
+  scope,
+  projectId,
+  result,
+  onAccessLost,
+}: {
+  scope: string;
+  projectId: string;
+  result: RunResult;
+  onAccessLost: () => void;
+}) {
+  const [copyStatus, setCopyStatus] = useState("");
+  const detail = useQuery({
+    ...options,
+    queryKey: ["run-detail", scope, projectId, result.runId, "failure", result.id],
+    queryFn: async ({ signal }) => {
+      try {
+        const data = await getRunResult(projectId, result.runId, result.id, signal);
+        if (data.id !== result.id || data.runId !== result.runId) throw new Error("Mismatched result");
+        return data;
+      } catch (error) {
+        if (!signal.aborted && isRunAccessError(error)) onAccessLost();
+        throw error;
+      }
+    },
+  });
+
+  if (detail.isPending)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading error details…
+      </p>
+    );
+  if (detail.isError) {
+    return (
+      <div className="space-y-2">
+        <p role="alert" className="text-sm text-destructive">
+          Couldn’t load error details.
+        </p>
+        <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  const { message, stack } = failureText(detail.data.errorMessage, detail.data.stackTrace);
+  const copyText = [message, stack].filter(Boolean).join("\n\n");
+  if (!copyText) return <p className="text-sm text-muted-foreground">No error details recorded.</p>;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(copyText);
+      setCopyStatus("Error details copied.");
+    } catch {
+      setCopyStatus("Couldn’t copy error details. You can select and copy the text.");
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {message && <pre className="whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">{message}</pre>}
+      {stack && <pre className="whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">{stack}</pre>}
+      <Button variant="outline" size="sm" onClick={() => void copy()}>
+        Copy error details
+      </Button>
+      <span role="status" className="ml-2 text-sm text-muted-foreground">
+        {copyStatus}
+      </span>
+    </div>
+  );
+}
+
+function ResultRow({
+  scope,
+  projectId,
+  result,
+  onAccessLost,
+}: {
+  scope: string;
+  projectId: string;
+  result: RunResult;
+  onAccessLost: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
+  return (
+    <li className="space-y-3 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="break-all text-sm font-semibold">{result.title}</p>
+        <StatusBadge status={resultBadges[result.status]} size="sm" />
+        {result.status === "FAILED" && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            aria-label={`${expanded ? "Hide" : "Show"} error for ${result.title}`}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? "Hide error" : "Show error"}
+          </Button>
+        )}
+      </div>
+      <p className="break-all text-xs text-muted-foreground">{result.filePath}</p>
+      {result.status === "FAILED" && (
+        <div id={panelId} hidden={!expanded}>
+          {expanded && (
+            <FailureDetails scope={scope} projectId={projectId} result={result} onAccessLost={onAccessLost} />
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function RunResults({
+  scope,
+  projectId,
+  run,
+  retry,
+}: {
+  scope: string;
+  projectId: string;
+  run: ProjectRun;
+  retry: () => void;
+}) {
+  const [accessLost, setAccessLost] = useState(false);
+  const results = useInfiniteQuery({
+    ...options,
+    queryKey: ["run-detail", scope, projectId, run.id, "results"],
+    queryFn: async ({ pageParam, signal }) => {
+      try {
+        const page = await listRunResults(projectId, run.id, pageParam, signal);
+        if (page.data.some((item) => item.runId !== run.id)) throw new Error("Mismatched run results");
+        return page;
+      } catch (error) {
+        if (!signal.aborted && isRunAccessError(error)) setAccessLost(true);
+        throw error;
+      }
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.meta.cursor,
+  });
+
+  if (accessLost) return <Unavailable retry={retry} />;
+
+  const rows = results.data?.pages.flatMap((page) => page.data) ?? [];
+  return (
+    <>
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">Run #{run.runNumber}</h1>
+          <StatusBadge {...runStatusBadge(run.status)} size="sm" />
+        </div>
+        <p className="break-all text-sm text-muted-foreground">{run.branch}</p>
+        <p className="text-sm font-medium">{reportedRunCount(run)}</p>
+        <p className="text-xs text-muted-foreground">
+          {run.counters.passed} passed · {run.counters.failed} failed · {run.counters.flaky} flaky ·{" "}
+          {run.counters.skipped} skipped
+        </p>
+      </header>
+
+      {results.isPending && <Loading label="Loading test results" />}
+      {results.isError && rows.length === 0 && (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-destructive">
+            Couldn’t load test results.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void results.refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {results.isSuccess && rows.length === 0 && (
+        <EmptyState title="No test results yet" description="Results will appear here once they are reported." />
+      )}
+      {rows.length > 0 && (
+        <section
+          aria-labelledby="run-results-heading"
+          className="overflow-hidden rounded-lg border border-border bg-card"
+        >
+          <h2 id="run-results-heading" className="border-b border-border px-4 py-3 text-sm font-semibold">
+            Test results
+          </h2>
+          <ul className="divide-y divide-border">
+            {rows.map((result) => (
+              <ResultRow
+                key={result.id}
+                scope={scope}
+                projectId={projectId}
+                result={result}
+                onAccessLost={() => setAccessLost(true)}
+              />
+            ))}
+          </ul>
+          {results.isError && (
+            <p role="alert" className="px-4 pt-3 text-sm text-destructive">
+              Couldn’t load results. Try again.
+            </p>
+          )}
+          {results.hasNextPage && (
+            <div className="border-t border-border px-4 py-3">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={results.isFetching}
+                onClick={() => void results.fetchNextPage()}
+              >
+                {results.isFetchingNextPage ? "Loading more results…" : "Load more results"}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+function RunLookup({
+  orgSlug,
+  projectSlug,
+  number,
+  retry,
+}: {
+  orgSlug: string;
+  projectSlug: string;
+  number: number;
+  retry: () => void;
+}) {
+  const scope = useId();
+  const lookup = useQuery({
+    ...options,
+    queryKey: ["run-detail", scope, orgSlug, projectSlug, number],
+    queryFn: async ({ signal }) => {
+      const workspace = await resolveRunProject(orgSlug, projectSlug, signal);
+      if (!workspace) return null;
+      const run = await getProjectRun(workspace.project.id, number, signal);
+      return run.projectId === workspace.project.id && run.runNumber === number
+        ? { run, projectId: workspace.project.id }
+        : null;
+    },
+  });
+  if (lookup.isPending) return <Loading label="Loading test run" />;
+  if (lookup.isError || !lookup.data) return <Unavailable retry={retry} />;
+  return <RunResults key={lookup.data.run.id} scope={scope} {...lookup.data} retry={retry} />;
+}
+
+export function RunDetail({
+  orgSlug,
+  projectSlug,
+  runNumber,
+}: {
+  orgSlug: string;
+  projectSlug: string;
+  runNumber: string;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const number = readRunNumber(runNumber);
+  return (
+    <div className="space-y-4">
+      <Link href="/runs" className="text-sm font-medium text-primary-link hover:underline">
+        Back to test runs
+      </Link>
+      {number === null ? (
+        <Unavailable />
+      ) : (
+        <RunLookup key={attempt} {...{ orgSlug, projectSlug, number }} retry={() => setAttempt((value) => value + 1)} />
+      )}
+    </div>
+  );
+}
