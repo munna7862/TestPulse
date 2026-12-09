@@ -101,8 +101,8 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/runs/:runId/results/:resultId` | V | Result detail with stack trace | P04-S04 |
 | `GET /projects/:projectId/runs/:runId/compare` | V | Diff vs. previous run on the same branch | P05-S04 |
 | `GET /projects/:projectId/test-cases` | V | List/search (`q`, `flakyState`, `quarantined`, `label`, `suite`) | P04-S03 |
-| `GET /projects/:projectId/test-cases/:testCaseId` | V | Detail + flaky reasons | P04-S04, P06-S01 |
-| `GET /projects/:projectId/test-cases/:testCaseId/history` | V | Last N results | P04-S04 |
+| `GET /projects/:projectId/test-cases/:testCaseId` | V | Case metadata and latest failed result reference (no failure text); flaky reasons follow in P06-S01 | P04-S04, P06-S01 |
+| `GET /projects/:projectId/test-cases/:testCaseId/history` | V | Last N results (`limit` defaults to 20, max 100; optional exact `branch`; recording time then result ID, newest first) | P04-S04 |
 | `PUT /projects/:projectId/test-cases/:testCaseId/labels` | M | Set labels | P06-S03 |
 | `GET /projects/:projectId/labels` | V | Label autocomplete | P06-S03 |
 | `GET /projects/:projectId/flaky-tests` | V | Flaky list | P06-S01 |
