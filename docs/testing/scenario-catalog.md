@@ -143,8 +143,8 @@
 | SC-RT-002 | Connecting with no ticket or an expired ticket | `connect_error` unauthorized | I | FR-RT-01 | apps/api/test/realtime/gateway.acceptance.test.ts |
 | SC-RT-003 | A member joins their project's room | Ack `{ ok: true }`; receives `run:*` events for that project | I | FR-RT-02 | apps/api/test/realtime/versioned-rooms.test.ts |
 | SC-RT-004 | A user joins a project room in another org | Ack `NOT_FOUND`; receives nothing | I | FR-RT-02 | apps/api/test/realtime/versioned-rooms.test.ts |
-| SC-RT-005 | Two gateway instances and the emitter; one client on each | Each client receives exactly one copy of every event | C | FR-RT-03 | — |
-| SC-RT-006 | A connected member is removed from the org | Evicted from the org's project rooms; no further events | I | FR-RT-04 | apps/api/test/realtime/versioned-rooms.test.ts |
+| SC-RT-005 | Two gateway instances and the emitter; one client on each | Each client receives exactly one copy of every event | C | FR-RT-03 | apps/api/test/realtime/cross-gateway.contract.test.ts |
+| SC-RT-006 | A connected member is removed from the org | Evicted from the org's project rooms; no further events | I | FR-RT-04 | apps/api/test/realtime/versioned-rooms.test.ts, apps/api/test/realtime/cross-gateway.contract.test.ts |
 | SC-RT-007 | The network drops mid-run and reconnects | Rooms re-joined; queries refetched; final counters match the database | E | FR-RT-05 | — |
 | SC-RT-008 | The same `eventId` is delivered twice | Applied once | U | FR-RT-05 | — |
 | SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | CT | FR-RT-06 | — |
