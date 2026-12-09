@@ -102,20 +102,21 @@ model VerificationToken {
 
 /// Tenant boundary.
 model Organization {
-  id            String       @id @default(uuid(7))
-  name          String
-  slug          String       @unique
-  planTier      PlanTier     @default(FREE)
-  runQuotaMonth DateTime?
-  runQuotaCount Int          @default(0)
-  deletedAt     DateTime?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  members       OrgMember[]
-  invitations   Invitation[]
-  projects      Project[]
-  apiKeys       ApiKey[]
-  auditEvents   AuditEvent[]
+  id                    String       @id @default(uuid(7))
+  name                  String
+  slug                  String       @unique
+  planTier              PlanTier     @default(FREE)
+  runQuotaMonth         DateTime?
+  runQuotaCount         Int          @default(0)
+  realtimeAccessVersion Int          @default(0)
+  deletedAt             DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  members               OrgMember[]
+  invitations           Invitation[]
+  projects              Project[]
+  apiKeys               ApiKey[]
+  auditEvents           AuditEvent[]
 }
 
 /// Org-scoped. Single-use team invitation bound to normalized lowercase email with 7-day expiry.

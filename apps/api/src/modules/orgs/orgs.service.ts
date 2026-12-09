@@ -1,4 +1,4 @@
-import { createTenantDb, type PrismaClient } from "@testpulse/db";
+import { createTenantDb, type PrismaClient, type TenantTransaction } from "@testpulse/db";
 import {
   type AssignableOrgRole,
   type CreateOrgBody,
@@ -42,6 +42,15 @@ function toOrg(org: OrgRow, role: OrgRole): Org {
     role,
     createdAt: org.createdAt.toISOString(),
   };
+}
+
+/** Called under the live organization row lock held by membership mutations. */
+async function bumpRealtimeAccessVersion(tx: Pick<TenantTransaction, "organization">): Promise<void> {
+  const { count } = await tx.organization.updateMany({
+    where: { deletedAt: null },
+    data: { realtimeAccessVersion: { increment: 1 } },
+  });
+  if (count !== 1) throw new OrgError(409, "Organization access changed; try again.");
 }
 
 export class OrgService {
@@ -123,7 +132,7 @@ export class OrgService {
     await createTenantDb(this.db, ctx).$transaction(async (tx) => {
       const { count } = await tx.organization.updateMany({
         where: this.stillAllowed(ctx),
-        data: { deletedAt: new Date() },
+        data: { deletedAt: new Date(), realtimeAccessVersion: { increment: 1 } },
       });
       if (count !== 1) throw await this.refusal(ctx, tx);
       await recordAuditEvent(tx, {
@@ -195,6 +204,7 @@ export class OrgService {
         }
         throw new OrgError(409, "The member's role changed; try again.");
       }
+      await bumpRealtimeAccessVersion(tx);
       await recordAuditEvent(tx, {
         orgId: ctx.orgId,
         actorUserId: ctx.userId,
@@ -270,6 +280,7 @@ export class OrgService {
       });
       if (updated.count !== 1) throw new OrgError(409, "The member's role changed; try again.");
 
+      if (isRoleDowngrade(target.role, newRole)) await bumpRealtimeAccessVersion(tx);
       await recordAuditEvent(tx, {
         orgId: ctx.orgId,
         actorUserId: ctx.userId,
@@ -324,6 +335,7 @@ export class OrgService {
         where: { userId: targetUserId, role: { not: "OWNER" } },
       });
       if (deleted.count !== 1) throw new OrgError(409, "The member's role changed; try again.");
+      await bumpRealtimeAccessVersion(tx);
       await recordAuditEvent(tx, {
         orgId: ctx.orgId,
         actorUserId: ctx.userId,
