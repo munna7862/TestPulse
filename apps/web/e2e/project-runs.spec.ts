@@ -158,3 +158,52 @@ test("[SC-UX-004] hides the old project's runs during a switch and lets the user
   await expect(page.getByText("No test runs recorded", { exact: true })).toBeVisible();
   expect(calls).toBe(2);
 });
+
+test("[SC-RT-007] rejoins with a fresh ticket and catches up after a server disconnect", async ({ page }) => {
+  await mockWorkspace(page);
+  const tickets: string[] = [];
+  await page.route("**/api/v1/realtime/ticket", (route) => {
+    expect(route.request().method()).toBe("POST");
+    const ticket = (tickets.length ? "b" : "a").repeat(43);
+    tickets.push(ticket);
+    return route.fulfill({ json: { success: true, data: { ticket, expiresAt: "2030-01-01T00:00:00.000Z" } } });
+  });
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
+    (route) => route.fulfill({ json: response([run(12, joins.length === 2 ? "PASSED" : "RUNNING")]) }),
+  );
+  const handshakes: string[] = [];
+  const joins: unknown[] = [];
+  let drop: (() => void) | undefined;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    const sid = `peer-${handshakes.length}`;
+    ws.onMessage((message) => {
+      if (typeof message !== "string") return;
+      if (message.startsWith("40")) {
+        const { ticket } = JSON.parse(message.slice(2)) as { ticket: string };
+        handshakes.push(ticket);
+        ws.send(`40${JSON.stringify({ sid })}`);
+      }
+      const packet = /^42(\d+)(\[.*\])$/.exec(message);
+      if (!packet?.[2]) return;
+      joins.push(JSON.parse(packet[2]) as unknown);
+      ws.send(`43${packet[1]}[{"ok":true}]`);
+      drop = () => ws.send("41");
+    });
+    ws.send(
+      `0${JSON.stringify({ sid, upgrades: [], pingInterval: 25_000, pingTimeout: 20_000, maxPayload: 1_000_000 })}`,
+    );
+  });
+
+  await page.goto("/runs");
+  await expect(page.getByText("Running", { exact: true })).toBeVisible();
+  const join = ["join:project", { projectId }];
+  await expect.poll(() => joins).toEqual([join]);
+  // Between connections the only updated data is the REST snapshot; the socket emits no run event.
+  if (!drop) throw new Error("Gateway did not join before disconnect");
+  drop();
+  await expect.poll(() => joins).toEqual([join, join]);
+  expect(handshakes).toEqual(["a".repeat(43), "b".repeat(43)]);
+  expect(tickets).toEqual(handshakes);
+  await expect(page.getByRole("listitem").getByText("Passed", { exact: true })).toBeVisible();
+});

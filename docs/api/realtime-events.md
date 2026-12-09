@@ -7,7 +7,7 @@
 1. The client calls `POST /api/v1/realtime/ticket` (same origin, cookie session) → `{ ticket, expiresAt }`. The ticket is single-use and valid for 60 s. The endpoint requires the configured web Origin and sends `Cache-Control: no-store`.
 2. `io(NEXT_PUBLIC_SOCKET_URL, { transports: ["websocket"], auth: { ticket } })`.
 3. The gateway permits only WebSocket upgrades from the configured web Origin. It redeems the ticket (`GETDEL tp:ticket:<sha256(t)>` → `userId`) and joins `user:{userId}`. Failure → `connect_error` with `data.code` = `TICKET_INVALID`.
-4. Every reconnect obtains a **new** ticket (in the client's `reconnect_attempt` hook).
+4. Every reconnect obtains a **new** ticket before opening the socket, including after a server-initiated disconnect.
 
 If Redis is unavailable, REST remains available. The gateway accepts no upgrades until its Redis subscriptions are confirmed, and closes existing connections when it loses Redis.
 

@@ -145,8 +145,8 @@
 | SC-RT-004 | A user joins a project room in another org | Ack `NOT_FOUND`; receives nothing | I | FR-RT-02 | apps/api/test/realtime/versioned-rooms.test.ts |
 | SC-RT-005 | Two gateway instances and the emitter; one client on each | Each client receives exactly one copy of every event | C | FR-RT-03 | apps/api/test/realtime/cross-gateway.contract.test.ts |
 | SC-RT-006 | A connected member is removed from the org | Evicted from the org's project rooms; no further events | I | FR-RT-04 | apps/api/test/realtime/versioned-rooms.test.ts, apps/api/test/realtime/cross-gateway.contract.test.ts |
-| SC-RT-007 | The network drops mid-run and reconnects | Rooms re-joined; queries refetched; final counters match the database | E | FR-RT-05 | — |
-| SC-RT-008 | The same `eventId` is delivered twice | Applied once | U | FR-RT-05 | — |
+| SC-RT-007 | The network drops mid-run and reconnects | Rooms re-joined; queries refetched; displayed state matches the latest REST snapshot | E | FR-RT-05 | apps/web/e2e/project-runs.spec.ts |
+| SC-RT-008 | The same `eventId` is delivered twice | Applied once | U | FR-RT-05 | apps/web/src/lib/project-realtime.test.ts |
 | SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | CT | FR-RT-06 | — |
 | SC-RT-010 | A producer publishes a run lifecycle event | A valid envelope reaches its project channel once; invalid events are rejected and Redis errors reach the caller | U, C | FR-RT-03 | apps/api/test/realtime/run-publisher.acceptance.test.ts, apps/api/test/realtime/run-publisher.contract.test.ts |
 | SC-RT-011 | An active browser session requests a realtime ticket | Only a permitted origin with an active cookie gets a non-cacheable ticket; an outage fails closed | I | FR-RT-01 | apps/api/test/realtime/ticket.acceptance.test.ts |
