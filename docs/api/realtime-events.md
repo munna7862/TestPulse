@@ -42,7 +42,7 @@ RealtimeEnvelope<T> = {
 | Event | Room | Payload | Producer | Client action |
 | :--- | :--- | :--- | :--- | :--- |
 | `run:started` | `project:{id}` | `{ runId, runNumber, branch, commitSha, startedAt, shardTotal?, expectedTestCount? }` | Ingest start (create only) | Prepend to the run list; show in "Running now" |
-| `run:progress` | `project:{id}` | `{ runId, counters: RunCounters, expectedTestCount?, results: Array<{ testCaseId, title, status, durationMs, quarantined?: boolean }> (≤ 1,000) }` | Each committed batch | Patch the run detail (upsert by `testCaseId`); replace counters (absolute values) |
+| `run:progress` | `project:{id}` | `{ runId, counters: RunCounters, expectedTestCount?, results: Array<{ testCaseId, title, status, durationMs, quarantined?: boolean }> (≤ 1,000) }` | Each committed batch | Refresh the open run snapshot and loaded result pages; counters come from REST |
 | `run:completed` | `project:{id}` | `{ runId, status, counters, durationMs, quarantineUnblocked?: boolean }` | All shards done / reaper | Finalize the views; invalidate analytics queries |
 | `testcase:flaky-changed` | `project:{id}` | `{ testCaseId, flakyState, flakyScore }` | Flaky analysis (state change only) | Update badges; invalidate the flaky list |
 | `quarantine:changed` | `project:{id}` | `{ quarantineId, testCaseId, status, assigneeId?, markers: { warnedAt?, escalatedAt?, overdueFlaggedAt? } }` | Quarantine API, SLA job | Patch the quarantine row and test detail |

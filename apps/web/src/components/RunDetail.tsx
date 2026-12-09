@@ -24,6 +24,7 @@ import {
   type ProjectRun,
   type RunResult,
 } from "../lib/runs";
+import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
 
 const options = { retry: false, gcTime: 0 } as const;
 
@@ -71,7 +72,7 @@ function FailureDetails({
   const [copyStatus, setCopyStatus] = useState("");
   const detail = useQuery({
     ...options,
-    queryKey: ["run-detail", scope, projectId, result.runId, "failure", result.id],
+    queryKey: ["run-detail", scope, "failure", projectId, result.runId, result.id],
     queryFn: async ({ signal }) => {
       try {
         const data = await getRunResult(projectId, result.runId, result.id, signal);
@@ -187,7 +188,7 @@ function RunResults({
   const [accessLost, setAccessLost] = useState(false);
   const results = useInfiniteQuery({
     ...options,
-    queryKey: ["run-detail", scope, projectId, run.id, "results"],
+    queryKey: ["run-detail", scope, "snapshot", "results", projectId, run.id],
     queryFn: async ({ pageParam, signal }) => {
       try {
         const page = await listRunResults(projectId, run.id, pageParam, signal);
@@ -288,9 +289,10 @@ function RunLookup({
   retry: () => void;
 }) {
   const scope = useId();
+  const [target, setTarget] = useState<{ projectId: string; runId: string }>();
   const lookup = useQuery({
     ...options,
-    queryKey: ["run-detail", scope, orgSlug, projectSlug, number],
+    queryKey: ["run-detail", scope, "snapshot", "summary", orgSlug, projectSlug, number],
     queryFn: async ({ signal }) => {
       const workspace = await resolveRunProject(orgSlug, projectSlug, signal);
       if (!workspace) return null;
@@ -300,9 +302,17 @@ function RunLookup({
         : null;
     },
   });
+  const data = lookup.data;
+  const accessLost = lookup.isError && isRunAccessError(lookup.error);
+  // Remember only the subscription identity while revoked data is being cleared and reauthorized.
+  if (data && !accessLost && (data.projectId !== target?.projectId || data.run.id !== target.runId)) {
+    setTarget({ projectId: data.projectId, runId: data.run.id });
+  }
+  const canWatch = !accessLost && data !== null;
+  useProjectRunRealtime(canWatch ? target?.projectId : undefined, scope, target?.runId);
   if (lookup.isPending) return <Loading label="Loading test run" />;
-  if (lookup.isError || !lookup.data) return <Unavailable retry={retry} />;
-  return <RunResults key={lookup.data.run.id} scope={scope} {...lookup.data} retry={retry} />;
+  if (accessLost || !data) return <Unavailable retry={retry} />;
+  return <RunResults key={data.run.id} scope={scope} {...data} retry={retry} />;
 }
 
 export function RunDetail({

@@ -121,3 +121,39 @@ it("clears project access on matching revocation and stops retrying a denied rej
   expect(request).toHaveBeenCalledTimes(2);
   stop();
 });
+
+it("ignores other runs in the same project when watching one run", async () => {
+  vi.useFakeTimers();
+  const socket = peer();
+  createSocket.mockReturnValueOnce(socket);
+  request.mockResolvedValueOnce({ ticket: "a".repeat(43) });
+  const runId = "01950000-0000-7000-8000-000000000112";
+  const catchUp = vi.fn();
+  const stop = watchProjectRuns({
+    endpoint: "https://api.testpulse.test",
+    projectId,
+    runId,
+    catchUp,
+    accessChanged: vi.fn(),
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  await socket.fire("connect");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledOnce();
+  const event = {
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    version: 1,
+    type: "run:started",
+    occurredAt: now,
+    orgId,
+    projectId,
+    payload: { runId: projectId, runNumber: 1, branch: "main", commitSha: "1234567", startedAt: now },
+  };
+  socket.fire("run:started", event);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledOnce();
+  socket.fire("run:started", { ...event, payload: { ...event.payload, runId } });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledTimes(2);
+  stop();
+});

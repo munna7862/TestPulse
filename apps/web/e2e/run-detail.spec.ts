@@ -5,7 +5,7 @@ const orgId = "01950000-0000-7000-8000-000000000001";
 const listProject = "01950000-0000-7000-8000-000000000101";
 const linkedProject = "01950000-0000-7000-8000-000000000102";
 const startedAt = "2026-12-05T08:00:00.000Z";
-const runId = "sample-opaque-run";
+const runId = "01950000-0000-7000-8000-000000000112";
 const runPath = "/o/example/p/service/runs/12";
 const runsApi = "/api/v1/projects/" + linkedProject + "/runs";
 const summaryApi = runsApi + "/12";
@@ -184,4 +184,90 @@ test("[SC-DASH-002] resolves shared URLs independently of the default project an
   await page.goto("/o/example/p/unknown/runs/12");
   await expect(page.getByRole("heading", { name: "Run unavailable" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Run #12" })).toHaveCount(0);
+});
+
+test("[SC-RT-007] refreshes a run in place without reloading failure details and clears it on revocation", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    route.fulfill({ json: ok({ ticket: "r".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" }) }),
+  );
+  let send: ((type: string, body: unknown) => void) | undefined;
+  const subscriptions: unknown[] = [];
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((packet) => {
+      if (typeof packet !== "string") return;
+      if (packet.startsWith("40")) ws.send('40{"sid":"detail"}');
+      const request = /^42(\d+)(\[.*\])$/.exec(packet);
+      if (!request?.[2]) return;
+      subscriptions.push(JSON.parse(request[2]) as unknown);
+      ws.send(`43${request[1]}[{"ok":true}]`);
+      send = (type, body) => ws.send(`42${JSON.stringify([type, body])}`);
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+
+  const failed = result("failed", "Fails during the run", "FAILED");
+  const passed = result("passed", "First passing test", "PASSED");
+  const second = result("second", "Newly reported test", "PASSED");
+  const counters = { ...run.counters, total: 3, passed: 2 };
+  let finished = false;
+  let denied = false;
+  let details = 0;
+  let summaries = 0;
+  const forbidden = { status: 404, json: { success: false, error: { code: "NOT_FOUND", message: "Run not found" } } };
+  await page.route(
+    (url) => url.pathname === summaryApi,
+    (route) => {
+      summaries++;
+      return route.fulfill(denied ? forbidden : { json: ok(finished ? { ...run, counters } : run) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi,
+    (route) => {
+      if (denied) return route.fulfill(forbidden);
+      const more = new URL(route.request().url()).searchParams.has("cursor");
+      return route.fulfill({ json: more ? paged(finished ? [passed, second] : [passed]) : paged([failed], "more") });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi + "/" + failed.id,
+    (route) => {
+      details++;
+      return route.fulfill(denied ? forbidden : { json: ok({ ...failed, errorMessage: message, stackTrace: stack }) });
+    },
+  );
+
+  await page.goto(runPath);
+  await expect(page.getByText("2 results", { exact: true })).toBeVisible();
+  await expect.poll(() => subscriptions).toEqual([["join:project", { projectId: linkedProject }]]);
+  await expect.poll(() => summaries).toBeGreaterThanOrEqual(2);
+  await page.getByRole("button", { name: "Load more results" }).click();
+  await expect(page.getByText(passed.title, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show error for " + failed.title }).click();
+  await expect(page.getByText(stack, { exact: true })).toBeVisible();
+
+  if (!send) throw new Error("Did not join the project's room");
+  finished = true;
+  send("run:progress", {
+    type: "run:progress",
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    version: 1,
+    occurredAt: startedAt,
+    orgId,
+    projectId: linkedProject,
+    payload: { runId, counters: { ...counters, total: 99 }, results: [] },
+  });
+  await expect(page.getByText("3 results", { exact: true })).toBeVisible();
+  await expect(page.getByText(second.title, { exact: true })).toBeVisible();
+  await expect(page.getByText(stack, { exact: true })).toBeVisible();
+  expect(details).toBe(1);
+
+  denied = true;
+  send("access:revoked", { projectId: linkedProject });
+  await expect(page.getByRole("heading", { name: "Run unavailable" })).toBeVisible();
+  await expect(page.getByText(stack, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(second.title, { exact: true })).toHaveCount(0);
 });

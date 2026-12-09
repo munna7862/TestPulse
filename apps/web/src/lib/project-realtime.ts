@@ -26,11 +26,13 @@ function socketOrigin(endpoint: string): string | undefined {
 export function watchProjectRuns({
   endpoint,
   projectId,
+  runId,
   catchUp,
   accessChanged,
 }: {
   endpoint: string;
   projectId: string;
+  runId?: string;
   catchUp: () => void;
   accessChanged: () => void;
 }): () => void {
@@ -129,6 +131,7 @@ export function watchProjectRuns({
           if (!joined || !active()) return;
           const event = RunRealtimeEventSchema.safeParse(value);
           if (!event.success || event.data.type !== type || event.data.projectId !== projectId) return;
+          if (runId !== undefined && event.data.payload.runId !== runId) return;
           const { eventId } = event.data;
           if (seen.delete(eventId)) {
             seen.add(eventId);
