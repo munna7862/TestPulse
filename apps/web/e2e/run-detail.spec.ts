@@ -191,7 +191,7 @@ test("[SC-RT-007] refreshes a run in place without reloading failure details and
 }) => {
   await mockWorkspace(page);
   await page.route("**/api/v1/realtime/ticket", (route) =>
-    route.fulfill({ json: ok({ ticket: "r".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" }) }),
+    route.fulfill({ json: { ticket: "r".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } }),
   );
   let send: ((type: string, body: unknown) => void) | undefined;
   const subscriptions: unknown[] = [];

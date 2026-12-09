@@ -99,6 +99,7 @@ export function watchProjectRuns({
       const { ticket } = await request({
         path: "/api/v1/realtime/ticket",
         schema: RealtimeTicketResponseSchema,
+        rawSuccess: true,
         method: "POST",
         signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(8_000)]),
       });

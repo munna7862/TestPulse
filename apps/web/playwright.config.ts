@@ -4,6 +4,8 @@ const baseURL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 export default defineConfig({
   testDir: "./e2e",
+  // The real-service journey is selected only with a migrated test database and Redis.
+  testIgnore: process.env.TESTPULSE_REPORTER_JOURNEY === "1" ? [] : ["**/reporter-journey.spec.ts"],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

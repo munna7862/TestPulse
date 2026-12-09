@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProjectRunListResponseSchema } from "@testpulse/shared";
+import { ProjectRunListResponseSchema, RealtimeTicketResponseSchema } from "@testpulse/shared";
 import { z } from "zod";
 import { ApiClientError, createApiClient } from "./api-client";
 
@@ -27,6 +27,28 @@ describe("api client", () => {
 
     expect(data).toEqual({ id: "p1" });
     expect(fetchMock).toHaveBeenCalledWith("/api/v1/projects/p1", expect.objectContaining({ credentials: "include" }));
+  });
+
+  it("validates the realtime ticket's documented unwrapped success body without accepting raw errors", async () => {
+    const ticket = { ticket: "a".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" };
+    const request = createApiClient({
+      fetch: vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(200, ticket))
+        .mockResolvedValueOnce(jsonResponse(503, ticket))
+        .mockResolvedValueOnce(jsonResponse(200, { ...ticket, ticket: "invalid" }))
+        .mockResolvedValueOnce(jsonResponse(403, { success: false, error: { code: "FORBIDDEN", message: "Denied" } })),
+    });
+    const options = {
+      path: "/api/v1/realtime/ticket",
+      method: "POST",
+      schema: RealtimeTicketResponseSchema,
+      rawSuccess: true,
+    } as const;
+    await expect(request(options)).resolves.toEqual(ticket);
+    await expect(request(options)).rejects.toMatchObject({ status: 503, error: { code: "INTERNAL" } });
+    await expect(request(options)).rejects.toMatchObject({ status: 200, error: { code: "INTERNAL" } });
+    await expect(request(options)).rejects.toMatchObject({ status: 403, error: { code: "FORBIDDEN" } });
   });
 
   it("throws ApiClientError with the shared error code", async () => {

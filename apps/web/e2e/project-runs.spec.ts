@@ -171,7 +171,7 @@ test("[SC-RT-007] rejoins with a fresh ticket and catches up after a server disc
     expect(route.request().method()).toBe("POST");
     const ticket = (tickets.length ? "b" : "a").repeat(43);
     tickets.push(ticket);
-    return route.fulfill({ json: { success: true, data: { ticket, expiresAt: "2030-01-01T00:00:00.000Z" } } });
+    return route.fulfill({ json: { ticket, expiresAt: "2030-01-01T00:00:00.000Z" } });
   });
   await page.route(
     (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
@@ -222,7 +222,7 @@ test("[SC-RT-009] polls run history during an outage and hides the notice after 
     ticketRequests++;
     return available
       ? route.fulfill({
-          json: { success: true, data: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } },
+          json: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" },
         })
       : route.fulfill({
           status: 503,
@@ -275,7 +275,7 @@ test("[SC-DASH-004] shows bounded active runs and updates the panel in place", a
   await mockWorkspace(page);
   await page.route("**/api/v1/realtime/ticket", (route) =>
     route.fulfill({
-      json: { success: true, data: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } },
+      json: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" },
     }),
   );
 

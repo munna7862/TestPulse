@@ -112,8 +112,8 @@ jobs:
       RUN_WORKERS_IN_PROCESS: "true"
       DEPLOYMENT_PROFILE: "free"
       PORT: "4000"
-      API_INTERNAL_URL: "http://localhost:4000"
-      NEXT_PUBLIC_SOCKET_URL: "http://localhost:4000"
+      API_INTERNAL_URL: "http://127.0.0.1:4000"
+      NEXT_PUBLIC_SOCKET_URL: "http://127.0.0.1:4000"
       NEXT_PUBLIC_APP_URL: "http://localhost:3000"
       WEB_ORIGIN: "http://localhost:3000"
       NODE_ENV: "test"
@@ -140,7 +140,10 @@ jobs:
         run: npm run build
 
       - name: Run E2E smoke suite
-        run: npm run test:e2e
+        # Run the workspace command directly so the test-only service URLs are passed to Playwright.
+        env:
+          TESTPULSE_REPORTER_JOURNEY: "1"
+        run: npm run test:e2e -w @testpulse/web
 
       - name: Upload Playwright traces on failure
         uses: actions/upload-artifact@v4

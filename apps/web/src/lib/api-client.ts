@@ -27,6 +27,8 @@ export interface RequestOptions<T extends z.ZodType> {
   body?: unknown;
   signal?: AbortSignal;
   parseEnvelope?: boolean;
+  /** Opt-in for documented endpoints whose success body is not wrapped. */
+  rawSuccess?: boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function createApiClient({ baseUrl = "", fetch: fetchImpl = fetch }: ApiC
     body,
     signal,
     parseEnvelope = false,
+    rawSuccess = false,
   }: RequestOptions<T>): Promise<z.infer<T>> {
     const response = await fetchImpl(`${baseUrl}${path}`, {
       method,
@@ -70,7 +73,13 @@ export function createApiClient({ baseUrl = "", fetch: fetchImpl = fetch }: ApiC
       throw new ApiClientError(response.status, failure.data.error);
     }
     const envelope = ApiSuccessEnvelopeSchema.safeParse(json);
-    const payload = envelope.success ? schema.safeParse(parseEnvelope ? json : envelope.data.data) : undefined;
+    const payload = rawSuccess
+      ? response.ok
+        ? schema.safeParse(json)
+        : undefined
+      : envelope.success
+        ? schema.safeParse(parseEnvelope ? json : envelope.data.data)
+        : undefined;
     if (!payload?.success) {
       throw new ApiClientError(response.status, {
         code: "INTERNAL",
