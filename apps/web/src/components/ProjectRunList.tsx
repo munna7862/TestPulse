@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { ApiClientError } from "../lib/api-client";
 import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
+import { LivePollingNotice } from "./LivePollingNotice";
 import {
   isReversedRunRange,
   listProjectRuns,
@@ -190,7 +191,6 @@ export function ProjectRunList({
   const router = useRouter();
   const search = useSearchParams();
   const queryClient = useQueryClient();
-  useProjectRunRealtime(projectId);
   const filters = readRunFilters(search);
   const filterKey = runFilterSearch(filters);
   const invalidRange = isReversedRunRange(filters);
@@ -217,6 +217,8 @@ export function ProjectRunList({
     enabled: !invalidRange,
     retry: false,
   });
+  const accessLost = runs.error instanceof ApiClientError && [401, 403, 404].includes(runs.error.status);
+  const polling = useProjectRunRealtime(accessLost || invalidRange ? undefined : projectId);
   const pages = runs.data?.pages ?? [];
   const items = pages.flatMap((page) => page.data);
 
@@ -226,6 +228,7 @@ export function ProjectRunList({
         filters={filters}
         apply={(next) => router.push(next ? `/runs?${next}` : "/runs", { scroll: false })}
       />
+      {polling && <LivePollingNotice />}
       {!invalidRange && runs.isFetching && pages.length === 0 && !runs.isError && <RunListLoading />}
       {runs.isError && pages.length === 0 && (
         <Card>

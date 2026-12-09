@@ -25,6 +25,7 @@ import {
   type RunResult,
 } from "../lib/runs";
 import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
+import { LivePollingNotice } from "./LivePollingNotice";
 
 const options = { retry: false, gcTime: 0 } as const;
 
@@ -178,14 +179,15 @@ function RunResults({
   scope,
   projectId,
   run,
-  retry,
+  polling,
+  onAccessLost,
 }: {
   scope: string;
   projectId: string;
   run: ProjectRun;
-  retry: () => void;
+  polling: boolean;
+  onAccessLost: () => void;
 }) {
-  const [accessLost, setAccessLost] = useState(false);
   const results = useInfiniteQuery({
     ...options,
     queryKey: ["run-detail", scope, "snapshot", "results", projectId, run.id],
@@ -195,15 +197,13 @@ function RunResults({
         if (page.data.some((item) => item.runId !== run.id)) throw new Error("Mismatched run results");
         return page;
       } catch (error) {
-        if (!signal.aborted && isRunAccessError(error)) setAccessLost(true);
+        if (!signal.aborted && isRunAccessError(error)) onAccessLost();
         throw error;
       }
     },
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.meta.cursor,
   });
-
-  if (accessLost) return <Unavailable retry={retry} />;
 
   const rows = results.data?.pages.flatMap((page) => page.data) ?? [];
   return (
@@ -221,6 +221,7 @@ function RunResults({
         </p>
       </header>
 
+      {polling && <LivePollingNotice />}
       {results.isPending && <Loading label="Loading test results" />}
       {results.isError && rows.length === 0 && (
         <div className="space-y-2">
@@ -250,7 +251,7 @@ function RunResults({
                 scope={scope}
                 projectId={projectId}
                 result={result}
-                onAccessLost={() => setAccessLost(true)}
+                onAccessLost={onAccessLost}
               />
             ))}
           </ul>
@@ -290,6 +291,7 @@ function RunLookup({
 }) {
   const scope = useId();
   const [target, setTarget] = useState<{ projectId: string; runId: string }>();
+  const [resultsDenied, setResultsDenied] = useState(false);
   const lookup = useQuery({
     ...options,
     queryKey: ["run-detail", scope, "snapshot", "summary", orgSlug, projectSlug, number],
@@ -303,16 +305,24 @@ function RunLookup({
     },
   });
   const data = lookup.data;
-  const accessLost = lookup.isError && isRunAccessError(lookup.error);
+  const accessLost = resultsDenied || (lookup.isError && isRunAccessError(lookup.error));
   // Remember only the subscription identity while revoked data is being cleared and reauthorized.
   if (data && !accessLost && (data.projectId !== target?.projectId || data.run.id !== target.runId)) {
     setTarget({ projectId: data.projectId, runId: data.run.id });
   }
   const canWatch = !accessLost && data !== null;
-  useProjectRunRealtime(canWatch ? target?.projectId : undefined, scope, target?.runId);
+  const polling = useProjectRunRealtime(canWatch ? target?.projectId : undefined, scope, target?.runId);
   if (lookup.isPending) return <Loading label="Loading test run" />;
   if (accessLost || !data) return <Unavailable retry={retry} />;
-  return <RunResults key={data.run.id} scope={scope} {...data} retry={retry} />;
+  return (
+    <RunResults
+      key={data.run.id}
+      scope={scope}
+      {...data}
+      polling={polling}
+      onAccessLost={() => setResultsDenied(true)}
+    />
+  );
 }
 
 export function RunDetail({

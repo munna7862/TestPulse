@@ -157,3 +157,73 @@ it("ignores other runs in the same project when watching one run", async () => {
   expect(catchUp).toHaveBeenCalledTimes(2);
   stop();
 });
+
+it("[SC-RT-009] polls after 15 seconds, every 5 seconds, and stops on join or cleanup", async () => {
+  vi.useFakeTimers();
+  const first = peer();
+  const next = peer();
+  createSocket.mockReturnValueOnce(first).mockReturnValueOnce(next);
+  request.mockResolvedValueOnce({ ticket: "a".repeat(43) }).mockResolvedValueOnce({ ticket: "b".repeat(43) });
+  const catchUp = vi.fn();
+  const degradedChanged = vi.fn();
+  const stop = watchProjectRuns({
+    endpoint: "https://api.testpulse.test",
+    projectId,
+    catchUp,
+    accessChanged: vi.fn(),
+    degradedChanged,
+  });
+
+  await vi.advanceTimersByTimeAsync(14_999);
+  expect(degradedChanged).not.toHaveBeenCalled();
+  expect(catchUp).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(degradedChanged.mock.calls).toEqual([[true]]);
+  expect(catchUp).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(4_999);
+  expect(catchUp).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(catchUp).toHaveBeenCalledTimes(2);
+
+  await first.fire("connect");
+  await vi.advanceTimersByTimeAsync(150);
+  expect(degradedChanged.mock.calls).toEqual([[true], [false]]);
+  expect(catchUp).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(catchUp).toHaveBeenCalledTimes(3);
+
+  first.fire("disconnect");
+  await vi.advanceTimersByTimeAsync(14_999);
+  expect(catchUp).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(catchUp).toHaveBeenCalledTimes(4);
+  stop();
+  await vi.advanceTimersByTimeAsync(45_000);
+  expect(catchUp).toHaveBeenCalledTimes(4);
+  expect(next.disconnect).toHaveBeenCalledOnce();
+});
+
+it("[SC-RT-009] clears polling on a denied join and leaves reauthorization to REST", async () => {
+  vi.useFakeTimers();
+  const socket = peer({ ok: false, code: "NOT_FOUND" });
+  createSocket.mockReturnValueOnce(socket);
+  request.mockResolvedValueOnce({ ticket: "a".repeat(43) });
+  const catchUp = vi.fn();
+  const accessChanged = vi.fn();
+  const degradedChanged = vi.fn();
+  const stop = watchProjectRuns({
+    endpoint: "https://api.testpulse.test",
+    projectId,
+    catchUp,
+    accessChanged,
+    degradedChanged,
+  });
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(catchUp).toHaveBeenCalledOnce();
+  await socket.fire("connect");
+  expect(degradedChanged.mock.calls).toEqual([[true], [false]]);
+  expect(accessChanged).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(catchUp).toHaveBeenCalledOnce();
+  stop();
+});

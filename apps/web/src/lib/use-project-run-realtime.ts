@@ -1,11 +1,13 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { watchProjectRuns } from "./project-realtime";
 
 export function useProjectRunRealtime(projectId?: string, detailScope?: string, runId?: string) {
   const queryClient = useQueryClient();
+  const [pollingKey, setPollingKey] = useState<string>();
+  const viewKey = JSON.stringify([projectId, detailScope, runId]);
   useEffect(() => {
     if (!projectId) return;
     let active = true;
@@ -35,6 +37,8 @@ export function useProjectRunRealtime(projectId?: string, detailScope?: string, 
       projectId,
       ...(runId !== undefined ? { runId } : {}),
       catchUp: () => void refresh(),
+      degradedChanged: (enabled) =>
+        setPollingKey((current) => (enabled ? viewKey : current === viewKey ? undefined : current)),
       accessChanged: () => {
         // Discard the whole scope, including cached failure text, before REST reauthorizes.
         dirty = false;
@@ -45,5 +49,6 @@ export function useProjectRunRealtime(projectId?: string, detailScope?: string, 
       active = false;
       stop();
     };
-  }, [detailScope, projectId, queryClient, runId]);
+  }, [detailScope, projectId, queryClient, runId, viewKey]);
+  return projectId !== undefined && pollingKey === viewKey;
 }
