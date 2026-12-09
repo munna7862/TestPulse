@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { ApiClientError } from "../lib/api-client";
+import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
 import {
   isReversedRunRange,
   listProjectRuns,
@@ -189,6 +190,7 @@ export function ProjectRunList({
   const router = useRouter();
   const search = useSearchParams();
   const queryClient = useQueryClient();
+  useProjectRunRealtime(projectId);
   const filters = readRunFilters(search);
   const filterKey = runFilterSearch(filters);
   const invalidRange = isReversedRunRange(filters);
