@@ -1,7 +1,8 @@
+import type { ResolveProjectRoomAccess } from "../plugins/tenant-context";
 import { RealtimeHandshakeSchema } from "@testpulse/shared";
 import type { FastifyInstance } from "fastify";
 import { Server } from "socket.io";
-import { registerProjectRooms, type RealtimeServer, type ResolveProjectRoomAccess } from "./project-rooms";
+import { registerProjectRooms, type RealtimeServer } from "./project-rooms";
 import type { RealtimeTicketStore } from "./ticket-store";
 
 interface GatewayOptions {

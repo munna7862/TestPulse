@@ -6,7 +6,7 @@ import { loadApiEnv } from "./env";
 import { checkRedis, createRedis } from "./lib/redis";
 import { RedisRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { createQueueClient } from "./queues/registry";
-import { createProjectRoomAccess } from "./realtime/project-rooms";
+import { createProjectRoomAccess, resolveProjectRoomVersion } from "./plugins/tenant-context";
 import { createVersionedRealtimePublisher } from "./realtime/publisher";
 import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "./realtime/redis-gateway";
 import { RealtimeTicketStore } from "./realtime/ticket-store";
@@ -49,7 +49,11 @@ const app = await buildApp({
   ...(db ? { db } : {}),
   ...(queueClient ? { queueClient } : {}),
   ...(queueRedis && db
-    ? { realtimePublisher: createVersionedRealtimePublisher(queueRedis.publish.bind(queueRedis), db) }
+    ? {
+        realtimePublisher: createVersionedRealtimePublisher(queueRedis.publish.bind(queueRedis), (orgId, projectId) =>
+          resolveProjectRoomVersion(db, orgId, projectId),
+        ),
+      }
     : {}),
   ...(rateLimitStore ? { rateLimitStore } : {}),
   ...(realtimeTickets ? { realtimeTickets } : {}),

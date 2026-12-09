@@ -323,6 +323,46 @@ export async function resolveProjectAccess(
   return decideAccess(membership ? { ...membership, projectId: id.data } : null, action);
 }
 
+export interface ProjectRoomAccess {
+  projectId: string;
+  orgId: string;
+  role: OrgRole;
+  realtimeAccessVersion: number;
+}
+
+export type ResolveProjectRoomAccess = (userId: string, projectId: string) => Promise<ProjectRoomAccess | null>;
+
+/** Membership and room version must come from one snapshot across concurrent revocations (ADR-010). */
+export function createProjectRoomAccess(db: PrismaClient): ResolveProjectRoomAccess {
+  return (userId, projectId) =>
+    db.$transaction(
+      async (tx) => {
+        const decision = await resolveProjectAccess(tx, { projectId }, userId, "project.read");
+        if (decision.kind !== "allowed") return null;
+        const org = await tx.organization.findFirst({
+          where: { id: decision.membership.orgId, deletedAt: null },
+          select: { realtimeAccessVersion: true },
+        });
+        return org ? { ...decision.membership, ...org } : null;
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
+}
+
+/** After commit, resolve only a live project under the event's own organization. */
+export async function resolveProjectRoomVersion(
+  db: PrismaClient,
+  orgId: string,
+  projectId: string,
+): Promise<number | null> {
+  const scoped = createTenantDb(db, { orgId });
+  const project = await scoped.project.findFirst({
+    where: { id: projectId, deletedAt: null, org: { deletedAt: null } },
+    select: { org: { select: { realtimeAccessVersion: true } } },
+  });
+  return project?.org.realtimeAccessVersion ?? null;
+}
+
 /**
  * Resolves the tenant and the caller's role into `request.tenantContext` (master plan §7.2). Outsiders, missing,
  * malformed and soft-deleted tenants all get the same 404; members below the route's minimum role get 403.

@@ -1,4 +1,3 @@
-import type { PrismaClient } from "@testpulse/db";
 import { expect, it, vi } from "vitest";
 import { createVersionedRealtimePublisher } from "../../src/realtime/publisher";
 
@@ -19,23 +18,19 @@ const event = {
 };
 
 it("uses only the live project's current version, never the stale room", async () => {
-  const findFirst = vi
-    .fn()
-    .mockResolvedValueOnce({ org: { realtimeAccessVersion: 1 } })
-    .mockResolvedValueOnce({ org: { realtimeAccessVersion: 2 } })
+  const resolveVersion = vi
+    .fn<(orgId: string, projectId: string) => Promise<number | null>>()
+    .mockResolvedValueOnce(0)
+    .mockResolvedValueOnce(2)
     .mockResolvedValueOnce(null);
-  const db = { project: { findFirst } } as unknown as Pick<PrismaClient, "project">;
   const publish = vi.fn<(channel: string, packet: Buffer) => Promise<number>>().mockResolvedValue(1);
-  const publisher = createVersionedRealtimePublisher(publish, db);
+  const publisher = createVersionedRealtimePublisher(publish, resolveVersion);
   await publisher.emit(event);
   await publisher.emit(event);
   await publisher.emit(event);
   expect(publish.mock.calls.map(([channel]) => channel)).toEqual([
-    `socket.io#/#project:${projectId}:v1#`,
+    `socket.io#/#project:${projectId}:v0#`,
     `socket.io#/#project:${projectId}:v2#`,
   ]);
-  expect(findFirst).toHaveBeenCalledWith({
-    where: { id: projectId, orgId, deletedAt: null, org: { deletedAt: null } },
-    select: { org: { select: { realtimeAccessVersion: true } } },
-  });
+  expect(resolveVersion.mock.calls).toEqual(Array.from({ length: 3 }, () => [orgId, projectId]));
 });

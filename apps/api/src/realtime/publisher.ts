@@ -1,4 +1,3 @@
-import type { PrismaClient } from "@testpulse/db";
 import { Emitter } from "@socket.io/redis-emitter";
 import { RunRealtimeEventSchema, type RunRealtimeEvent } from "@testpulse/shared";
 import { ulid } from "ulid";
@@ -40,13 +39,10 @@ export class RealtimePublisher {
 /** Production routing never sends to an unversioned room or a deleted tenant. */
 export function createVersionedRealtimePublisher(
   publish: RedisPublisher["publish"],
-  db: Pick<PrismaClient, "project">,
+  resolveVersion: (orgId: string, projectId: string) => Promise<number | null>,
 ): RealtimePublisher {
-  return new RealtimePublisher({ publish }, async (event) => {
-    const project = await db.project.findFirst({
-      where: { id: event.projectId, orgId: event.orgId, deletedAt: null, org: { deletedAt: null } },
-      select: { org: { select: { realtimeAccessVersion: true } } },
-    });
-    return project ? projectRoom(event.projectId, project.org.realtimeAccessVersion) : null;
+  return new RealtimePublisher({ publish }, async ({ orgId, projectId }) => {
+    const version = await resolveVersion(orgId, projectId);
+    return version === null ? null : projectRoom(projectId, version);
   });
 }

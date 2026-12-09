@@ -2,7 +2,7 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import type { FastifyInstance } from "fastify";
 import { Redis } from "ioredis";
 import { registerRealtimeGateway } from "./gateway";
-import type { ResolveProjectRoomAccess } from "./project-rooms";
+import type { ResolveProjectRoomAccess } from "../plugins/tenant-context";
 import type { RealtimeTicketStore } from "./ticket-store";
 
 export function createRealtimeAdapterClient(url: string): Redis {

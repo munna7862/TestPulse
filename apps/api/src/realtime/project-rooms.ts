@@ -1,13 +1,11 @@
-import type { PrismaClient } from "@testpulse/db";
 import {
   isRoleDowngrade,
-  type OrgRole,
   RealtimeProjectRequestSchema,
   type RealtimeClientEvents,
   type RealtimeServerEvents,
 } from "@testpulse/shared";
 import type { Server, Socket } from "socket.io";
-import { resolveProjectAccess } from "../plugins/tenant-context";
+import type { ProjectRoomAccess, ResolveProjectRoomAccess } from "../plugins/tenant-context";
 
 type ServerEvents = Record<never, never>;
 interface SocketData {
@@ -15,33 +13,6 @@ interface SocketData {
 }
 export type RealtimeServer = Server<RealtimeClientEvents, RealtimeServerEvents, ServerEvents, SocketData>;
 type ProjectSocket = Socket<RealtimeClientEvents, RealtimeServerEvents, ServerEvents, SocketData>;
-
-interface ProjectAccess {
-  projectId: string;
-  orgId: string;
-  role: OrgRole;
-  realtimeAccessVersion: number;
-}
-
-export type ResolveProjectRoomAccess = (userId: string, projectId: string) => Promise<ProjectAccess | null>;
-
-export function createProjectRoomAccess(db: PrismaClient): ResolveProjectRoomAccess {
-  return (userId, projectId) =>
-    db.$transaction(
-      async (tx) => {
-        const decision = await resolveProjectAccess(tx, { projectId }, userId, "project.read");
-        if (decision.kind !== "allowed") return null;
-        const org = await tx.organization.findFirst({
-          where: { id: decision.membership.orgId, deletedAt: null },
-          select: { realtimeAccessVersion: true },
-        });
-        return org ? { ...decision.membership, ...org } : null;
-      },
-      // The membership and version must come from one snapshot. Two independent statements could
-      // pair an old membership with a new version during a concurrent access revocation.
-      { isolationLevel: "RepeatableRead" },
-    );
-}
 
 export function projectRoom(projectId: string, version: number): string {
   return `project:${projectId}:v${version}`;
@@ -51,7 +22,7 @@ const maxRooms = 16;
 const notFound = { ok: false, code: "NOT_FOUND" } as const;
 
 interface Subscription {
-  access?: ProjectAccess;
+  access?: ProjectRoomAccess;
   room?: string;
 }
 
@@ -132,7 +103,7 @@ export function registerProjectRooms(
         for (const [projectId, subscription] of subscriptions) {
           const previous = subscription.access;
           if (!previous || !socket.connected) continue;
-          let current: ProjectAccess | null;
+          let current: ProjectRoomAccess | null;
           try {
             current = await resolve(socket.data.userId, projectId);
           } catch {
