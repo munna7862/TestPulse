@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import {
   Button,
   Card,
@@ -19,9 +19,11 @@ import { useId, useState, type FormEvent } from "react";
 import { ApiClientError } from "../lib/api-client";
 import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
 import { LivePollingNotice } from "./LivePollingNotice";
+import { RunningNow } from "./RunningNow";
 import {
   isReversedRunRange,
   listProjectRuns,
+  listRunningProjectRuns,
   readRunFilters,
   reportedRunCount,
   runDashboardPath,
@@ -30,6 +32,10 @@ import {
   type ProjectRun,
   type RunFilters,
 } from "../lib/runs";
+
+function isAccessError(error: unknown) {
+  return error instanceof ApiClientError && [401, 403, 404].includes(error.status);
+}
 
 const statusOptions = [
   ["", "All statuses"],
@@ -196,19 +202,41 @@ export function ProjectRunList({
   const invalidRange = isReversedRunRange(filters);
   const projectKey = ["projects", projectId, "runs"];
   const queryKey = [...projectKey, filterKey];
+  const runningKey = [...projectKey, "running-now"];
+  function clearDeniedRuns(error: unknown, signal: AbortSignal, deniedKey: string) {
+    if (signal.aborted || !isAccessError(error)) return;
+    // Drop inactive filters and abort older sibling reads before clearing both visible projections.
+    void queryClient.cancelQueries({ queryKey: projectKey, predicate: (query) => query.queryKey[3] !== deniedKey });
+    queryClient.removeQueries({ queryKey: projectKey, type: "inactive" });
+    queryClient.setQueriesData<InfiniteData<Awaited<ReturnType<typeof listProjectRuns>>>>(
+      { queryKey: projectKey, type: "active", predicate: (query) => query.queryKey[3] !== "running-now" },
+      (cached) => cached && { pages: [], pageParams: [] },
+    );
+    queryClient.setQueryData<Awaited<ReturnType<typeof listRunningProjectRuns>>>(
+      runningKey,
+      (cached) => cached && { ...cached, data: [], meta: { ...cached.meta, cursor: null } },
+    );
+  }
+
+  const running = useQuery({
+    queryKey: runningKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return await listRunningProjectRuns(projectId, signal);
+      } catch (error) {
+        clearDeniedRuns(error, signal, "running-now");
+        throw error;
+      }
+    },
+    retry: false,
+  });
   const runs = useInfiniteQuery({
     queryKey,
     queryFn: async ({ pageParam, signal }) => {
       try {
         return await listProjectRuns(projectId, filters, pageParam, signal);
       } catch (error) {
-        if (!signal.aborted && error instanceof ApiClientError && [401, 403, 404].includes(error.status)) {
-          queryClient.removeQueries({ queryKey: projectKey, type: "inactive" });
-          queryClient.setQueryData<InfiniteData<Awaited<ReturnType<typeof listProjectRuns>>>>(
-            queryKey,
-            (cached) => cached && { pages: [], pageParams: [] },
-          );
-        }
+        clearDeniedRuns(error, signal, filterKey);
         throw error;
       }
     },
@@ -217,20 +245,30 @@ export function ProjectRunList({
     enabled: !invalidRange,
     retry: false,
   });
-  const accessLost = runs.error instanceof ApiClientError && [401, 403, 404].includes(runs.error.status);
-  const polling = useProjectRunRealtime(accessLost || invalidRange ? undefined : projectId);
-  const pages = runs.data?.pages ?? [];
+  const accessLost = isAccessError(runs.error) || isAccessError(running.error);
+  const polling = useProjectRunRealtime(accessLost ? undefined : projectId);
+  const pages = accessLost ? [] : (runs.data?.pages ?? []);
   const items = pages.flatMap((page) => page.data);
 
   return (
     <div className="space-y-4">
+      {polling && <LivePollingNotice />}
+      {!accessLost && (
+        <RunningNow
+          rows={running.isError ? [] : (running.data?.data ?? [])}
+          hasMore={Boolean(running.data?.meta.cursor)}
+          pending={running.isPending}
+          failed={running.isError}
+          refresh={() => void running.refetch()}
+          {...{ orgSlug, projectSlug }}
+        />
+      )}
       <RunFilterForm
         filters={filters}
         apply={(next) => router.push(next ? `/runs?${next}` : "/runs", { scroll: false })}
       />
-      {polling && <LivePollingNotice />}
       {!invalidRange && runs.isFetching && pages.length === 0 && !runs.isError && <RunListLoading />}
-      {runs.isError && pages.length === 0 && (
+      {(accessLost || (runs.isError && pages.length === 0)) && (
         <Card>
           <CardHeader>
             <CardTitle as="h2" className="text-base">
@@ -243,7 +281,8 @@ export function ProjectRunList({
               variant="outline"
               size="sm"
               onClick={() => {
-                void runs.refetch();
+                if (!invalidRange) void runs.refetch();
+                if (accessLost) void running.refetch();
               }}
             >
               Retry

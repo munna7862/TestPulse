@@ -25,7 +25,7 @@ function project(id: string, name: string, slug: string) {
   };
 }
 
-function run(runNumber: number, status: "RUNNING" | "FAILED" | "PASSED") {
+function run(runNumber: number, status: "RUNNING" | "FAILED" | "PASSED", expectedTestCount: number | null = 12) {
   return {
     id: `fixture-run-${runNumber}`,
     projectId,
@@ -39,7 +39,7 @@ function run(runNumber: number, status: "RUNNING" | "FAILED" | "PASSED") {
     finishedAt: status === "RUNNING" ? null : createdAt,
     lastActivityAt: createdAt,
     durationMs: status === "RUNNING" ? null : 1000,
-    expectedTestCount: 12,
+    expectedTestCount,
     shardTotal: 1,
     shardsCompleted: status === "RUNNING" ? 0 : 1,
     counters: { total: 8, passed: 7, failed: 1, skipped: 0, flaky: 0, quarantinedFailed: 0 },
@@ -132,6 +132,10 @@ test("[SC-UX-004] hides the old project's runs during a switch and lets the user
   await page.route(
     (url) => url.pathname === `/api/v1/projects/${otherId}/runs`,
     async (route) => {
+      // The panel has its own small request; the delayed failure below belongs to history.
+      if (new URL(route.request().url()).searchParams.get("limit") === "3") {
+        return route.fulfill({ json: response([]) });
+      }
       calls += 1;
       if (calls === 1) {
         await gate;
@@ -150,6 +154,7 @@ test("[SC-UX-004] hides the old project's runs during a switch and lets the user
     await page.getByRole("menuitem", { name: "Service API" }).click();
     await expect(page.getByRole("status", { name: "Loading test runs" })).toBeVisible();
     await expect(page.getByText("Run #12", { exact: true })).not.toBeVisible();
+    await expect(page.getByRole("region", { name: "Running now" }).getByText("#12", { exact: true })).toHaveCount(0);
   } finally {
     release();
   }
@@ -264,4 +269,95 @@ test("[SC-RT-009] polls run history during an outage and hides the notice after 
   await page.clock.fastForward(31_000);
   await expect.poll(() => joins).toBe(1);
   await expect(notice).toHaveCount(0);
+});
+
+test("[SC-DASH-004] shows bounded active runs and updates the panel in place", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    route.fulfill({
+      json: { success: true, data: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } },
+    }),
+  );
+
+  let emit: ((type: string, payload: unknown) => void) | undefined;
+  let joins = 0;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((packet) => {
+      if (typeof packet !== "string") return;
+      if (packet.startsWith("40")) ws.send('40{"sid":"running"}');
+      const request = /^42(\d+)\[/.exec(packet);
+      if (request?.[1]) {
+        joins++;
+        ws.send(`43${request[1]}[{"ok":true}]`);
+        emit = (type, payload) => ws.send(`42${JSON.stringify([type, payload])}`);
+      }
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+
+  let active = [run(12, "RUNNING"), run(11, "RUNNING"), run(10, "RUNNING")];
+  let history = [run(12, "RUNNING"), run(9, "PASSED")];
+  let denied = false;
+  let limits: (string | null)[] = [];
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("status") === "RUNNING") {
+        limits = [...limits, query.get("limit")];
+        if (denied) {
+          return route.fulfill({
+            status: 403,
+            json: { success: false, error: { code: "FORBIDDEN", message: "Forbidden" } },
+          });
+        }
+        return route.fulfill({ json: response(active, "older-live") });
+      }
+      return route.fulfill({ json: response(history) });
+    },
+  );
+  await page.goto("/runs");
+
+  const running = page.getByRole("region", { name: "Running now" });
+  const recent = page.getByRole("region", { name: "Recent runs" });
+  await expect(running.getByRole("listitem")).toHaveCount(3);
+  await expect(running.getByRole("link", { name: "View all running runs" })).toHaveAttribute(
+    "href",
+    "/runs?status=running",
+  );
+  await expect(running.getByRole("progressbar").first()).toHaveAttribute("value", "8");
+  await expect.poll(() => limits.length).toBeGreaterThanOrEqual(2); // Initial query and first socket catch-up.
+  expect(limits.every((limit) => limit === "3")).toBe(true);
+  expect(joins).toBe(1);
+
+  const next = run(13, "RUNNING", null);
+  active = [next, run(11, "RUNNING"), run(10, "RUNNING")];
+  history = [next, run(12, "PASSED"), run(9, "PASSED")];
+  if (!emit) throw new Error("Gateway did not acknowledge the project room");
+  const runId = "01950000-0000-7000-8000-000000000113";
+  const event = {
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    type: "run:started",
+    version: 1,
+    occurredAt: createdAt,
+    orgId,
+    projectId,
+    payload: { runId, runNumber: 13, branch: "main", commitSha: "abcdef0", startedAt: createdAt },
+  };
+  emit("run:started", event);
+  const first = running.getByRole("listitem").first();
+  await expect(first.getByText("#13", { exact: true })).toBeVisible();
+  await expect(first.getByRole("progressbar")).toHaveCount(0);
+  await expect(first.getByRole("link", { name: "Open live run 13" })).toHaveAttribute(
+    "href",
+    "/o/example/p/web/runs/13",
+  );
+  await expect(running.getByText("#12", { exact: true })).toHaveCount(0);
+  await expect(recent.getByRole("listitem").first().getByRole("link", { name: "Run #13" })).toBeVisible();
+
+  denied = true;
+  emit("run:started", { ...event, eventId: "01KBE2E4C0DB8VTTDRQPTTYZ2K" });
+  await expect(page.getByRole("heading", { name: "Runs unavailable" })).toBeVisible();
+  await expect(running).toHaveCount(0);
+  await expect(recent).toHaveCount(0);
 });

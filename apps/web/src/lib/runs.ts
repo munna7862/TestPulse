@@ -90,6 +90,26 @@ export function listProjectRuns(projectId: string, filters: RunFilters, cursor: 
   });
 }
 
+const runningNowLimit = 3;
+
+export function runningProjectRunsPath(projectId: string): string {
+  return `${runsApiPath(projectId)}?status=RUNNING&limit=${runningNowLimit}`;
+}
+
+export async function listRunningProjectRuns(projectId: string, signal: AbortSignal) {
+  const snapshot = await request({
+    path: runningProjectRunsPath(projectId),
+    schema: ProjectRunListResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+  if (snapshot.data.some((run) => run.projectId !== projectId)) throw new Error("Mismatched run project");
+  return {
+    ...snapshot,
+    data: snapshot.data.filter((run) => run.status === "RUNNING").slice(0, runningNowLimit),
+  };
+}
+
 export function getProjectRun(projectId: string, runNumber: number, signal: AbortSignal) {
   return request({
     path: `${runsApiPath(projectId)}/${runNumber}?runNumber=${runNumber}`,
