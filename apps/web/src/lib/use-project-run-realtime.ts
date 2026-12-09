@@ -4,13 +4,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { watchProjectRuns } from "./project-realtime";
 
-export function useProjectRunRealtime(projectId: string) {
+export function useProjectRunRealtime(projectId?: string, detailScope?: string, runId?: string) {
   const queryClient = useQueryClient();
   useEffect(() => {
+    if (!projectId) return;
     let active = true;
     let refreshing = false;
     let dirty = false;
-    const queryKey = ["projects", projectId, "runs"];
+    const accessKey = detailScope ? ["run-detail", detailScope] : ["projects", projectId, "runs"];
+    // Only the live snapshot changes with progress; failure text remains on-demand.
+    const queryKey = detailScope ? [...accessKey, "snapshot"] : accessKey;
     const refresh = async () => {
       if (refreshing) {
         dirty = true;
@@ -30,15 +33,17 @@ export function useProjectRunRealtime(projectId: string) {
     const stop = watchProjectRuns({
       endpoint: process.env.NEXT_PUBLIC_SOCKET_URL ?? "",
       projectId,
+      ...(runId !== undefined ? { runId } : {}),
       catchUp: () => void refresh(),
       accessChanged: () => {
-        // Reset both active and inactive filters before asking REST to reauthorize.
-        void queryClient.resetQueries({ queryKey });
+        // Discard the whole scope, including cached failure text, before REST reauthorizes.
+        dirty = false;
+        void queryClient.resetQueries({ queryKey: accessKey });
       },
     });
     return () => {
       active = false;
       stop();
     };
-  }, [projectId, queryClient]);
+  }, [detailScope, projectId, queryClient, runId]);
 }
