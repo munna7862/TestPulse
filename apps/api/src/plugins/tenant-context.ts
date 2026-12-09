@@ -288,20 +288,39 @@ async function resolveOrg(db: PrismaClient, params: unknown, userId: string): Pr
   return membership ? { orgId: id.data, role: membership.role } : null;
 }
 
+type AccessDecision<Membership extends ResolvedMembership> =
+  { kind: "not_found" } | { kind: "forbidden" } | { kind: "allowed"; membership: Membership };
+
+function decideAccess<Membership extends ResolvedMembership>(
+  membership: Membership | null,
+  action: PermissionAction,
+): AccessDecision<Membership> {
+  if (!membership) return { kind: "not_found" };
+  return can(membership.role, action) ? { kind: "allowed", membership } : { kind: "forbidden" };
+}
+
 /**
- * `project → org → membership` in one query. The org is unknown until the project is found, so this read uses the
- * system client (ADR-006 amendment 1: membership lookups keyed by the authenticated user); it returns only the
- * caller's own membership row.
+ * `project → org → membership` in one query. The system client lookup is keyed by the
+ * authenticated user and returns only their own membership (ADR-006 amendment 1).
+ * Keeps project access rules independent of HTTP so the gateway can reuse them.
  */
-async function resolveProject(db: PrismaClient, params: unknown, userId: string): Promise<ResolvedMembership | null> {
+export async function resolveProjectAccess(
+  db: Pick<PrismaClient, "orgMember">,
+  params: unknown,
+  authenticatedUserId: string,
+  action: PermissionAction,
+): Promise<AccessDecision<ResolvedMembership & { projectId: string }>> {
   const parsed = ProjectParamsSchema.safeParse(params);
   const id = parsed.success ? ProjectIdSchema.safeParse(parsed.data.projectId) : null;
-  if (!id?.success) return null;
+  if (!id?.success) return { kind: "not_found" };
   const membership = await db.orgMember.findFirst({
-    where: { userId, org: { deletedAt: null, projects: { some: { id: id.data, deletedAt: null } } } },
+    where: {
+      userId: authenticatedUserId,
+      org: { deletedAt: null, projects: { some: { id: id.data, deletedAt: null } } },
+    },
     select: { role: true, orgId: true },
   });
-  return membership ? { orgId: membership.orgId, projectId: id.data, role: membership.role } : null;
+  return decideAccess(membership ? { ...membership, projectId: id.data } : null, action);
 }
 
 /**
@@ -326,23 +345,23 @@ export function createTenantContextHook(
       const user = request.authUser;
       if (!user) throw request.server.httpErrors.unauthorized("Authentication required.");
 
-      const membership = project
-        ? await resolveProject(db, request.params, user.id)
-        : await resolveOrg(db, request.params, user.id);
-      if (!membership) throw request.server.httpErrors.notFound(notFound);
-
       const targetParam = policy.allowSelfParam
         ? (request.params as Record<string, unknown> | undefined)?.[policy.allowSelfParam]
         : undefined;
       const isSelf = typeof targetParam === "string" && targetParam === user.id;
       const requiredAction = isSelf ? "member.leave" : policy.action;
-      if (!can(membership.role, requiredAction)) {
+      const decision = project
+        ? await resolveProjectAccess(db, request.params, user.id, requiredAction)
+        : decideAccess(await resolveOrg(db, request.params, user.id), requiredAction);
+      if (decision.kind === "not_found") throw request.server.httpErrors.notFound(notFound);
+      if (decision.kind === "forbidden") {
         const message = isSelf
           ? "Transfer ownership before leaving the organization."
           : "Your role does not allow this action.";
         throw request.server.httpErrors.forbidden(message);
       }
 
+      const { membership } = decision;
       request.tenantContext = { ...membership, userId: user.id, minRole: minRoleFor(requiredAction) };
       const tenantLog = request.log.child({
         orgId: membership.orgId,
