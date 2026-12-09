@@ -1,14 +1,13 @@
 import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
-import { createAdapter } from "@socket.io/redis-adapter";
 import { checkDatabase, createPrismaClient } from "@testpulse/db";
 import { buildApp } from "./app";
 import { loadApiEnv } from "./env";
 import { checkRedis, createRedis } from "./lib/redis";
 import { RedisRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { createQueueClient } from "./queues/registry";
-import { registerRealtimeGateway } from "./realtime/gateway";
 import { RealtimePublisher } from "./realtime/publisher";
+import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "./realtime/redis-gateway";
 import { RealtimeTicketStore } from "./realtime/ticket-store";
 import { startWorkers, type WorkerHandle } from "./worker";
 
@@ -58,17 +57,12 @@ const app = await buildApp({
 });
 
 // The Socket.IO adapter owns a dedicated Redis pair; neither client runs BullMQ or auth commands.
-const gatewayPub = env.REDIS_URL ? createRedis(env.REDIS_URL) : undefined;
-const gatewaySub = env.REDIS_URL ? createRedis(env.REDIS_URL) : undefined;
-if (gatewayPub && gatewaySub && realtimeTickets) {
-  for (const client of [gatewayPub, gatewaySub]) {
-    client.on("error", () => app.log.warn("Realtime adapter Redis unavailable"));
-    void client.connect().catch(() => app.log.warn("Realtime adapter Redis connection failed"));
-  }
-  registerRealtimeGateway(app, {
+if (env.REDIS_URL && realtimeTickets) {
+  registerRedisRealtimeGateway(app, {
     webOrigin: env.WEB_ORIGIN,
     tickets: realtimeTickets,
-    adapter: createAdapter(gatewayPub, gatewaySub),
+    publisher: createRealtimeAdapterClient(env.REDIS_URL),
+    subscriber: createRealtimeAdapterClient(env.REDIS_URL),
   });
 }
 
@@ -103,8 +97,6 @@ async function shutdown(signal: string): Promise<void> {
     queueRedis?.disconnect();
     redis?.disconnect();
     limiterRedis?.disconnect();
-    gatewaySub?.disconnect();
-    gatewayPub?.disconnect();
     process.exit(0);
   } catch (error) {
     app.log.error({ err: error }, "error during shutdown");

@@ -1,6 +1,6 @@
 import { RealtimeHandshakeSchema, type RealtimeServerEvents } from "@testpulse/shared";
 import type { FastifyInstance } from "fastify";
-import { Server, type ServerOptions } from "socket.io";
+import { Server } from "socket.io";
 import type { RealtimeTicketStore } from "./ticket-store";
 
 interface SocketData {
@@ -10,7 +10,7 @@ interface SocketData {
 interface GatewayOptions {
   webOrigin: string;
   tickets: Pick<RealtimeTicketStore, "redeem">;
-  adapter?: ServerOptions["adapter"];
+  isAvailable?: () => boolean;
 }
 
 function invalidTicket(): Error & { data: { code: "TICKET_INVALID" } } {
@@ -22,14 +22,14 @@ function invalidTicket(): Error & { data: { code: "TICKET_INVALID" } } {
 export function registerRealtimeGateway(app: FastifyInstance, options: GatewayOptions) {
   const origin = new URL(options.webOrigin).origin;
   let closing = false;
+  const isAvailable = () => !closing && (options.isAvailable?.() ?? true);
   const io = new Server<Record<never, never>, RealtimeServerEvents, Record<never, never>, SocketData>(app.server, {
-    ...(options.adapter ? { adapter: options.adapter } : {}),
     transports: ["websocket"],
     connectTimeout: 10_000,
     maxHttpBufferSize: 64 * 1024,
     cors: { origin, credentials: true },
     // CORS by itself does not enforce an Origin check on WebSocket upgrades.
-    allowRequest: (request, callback) => callback(null, !closing && request.headers.origin === origin),
+    allowRequest: (request, callback) => callback(null, isAvailable() && request.headers.origin === origin),
   });
 
   io.use((socket, next) => {
@@ -38,11 +38,11 @@ export function registerRealtimeGateway(app: FastifyInstance, options: GatewayOp
       next(invalidTicket());
     };
     const auth = RealtimeHandshakeSchema.safeParse(socket.handshake.auth);
-    if (!auth.success) return deny();
+    if (!auth.success || !isAvailable()) return deny();
 
     void options.tickets.redeem(auth.data.ticket).then(
       (userId) => {
-        if (!userId || closing) return deny();
+        if (!userId || !isAvailable()) return deny();
         socket.data.userId = userId;
         next();
       },

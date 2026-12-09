@@ -9,6 +9,8 @@
 3. The gateway permits only WebSocket upgrades from the configured web Origin. It redeems the ticket (`GETDEL tp:ticket:<sha256(t)>` → `userId`) and joins `user:{userId}`. Failure → `connect_error` with `data.code` = `TICKET_INVALID`.
 4. Every reconnect obtains a **new** ticket (in the client's `reconnect_attempt` hook).
 
+If Redis is unavailable, REST remains available. The gateway accepts no upgrades until its Redis subscriptions are confirmed, and closes existing connections when it loses Redis.
+
 ## 2. Client → server
 
 | Event | Payload | Ack |
