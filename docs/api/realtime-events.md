@@ -18,7 +18,10 @@ If Redis is unavailable, REST remains available. The gateway accepts no upgrades
 | `join:project` | `{ projectId }` | `{ ok: true }` or `{ ok: false, code: "NOT_FOUND" }` (non-member or unknown project, deliberately indistinguishable) |
 | `leave:project` | `{ projectId }` | `{ ok: true }` |
 
-The client re-sends `join:project` for every active project after each (re)connect.
+The client re-sends `join:project` for every active project after each (re)connect. Room names are internal and versioned
+(`project:{id}:v{version}`, see [ADR-010](../architecture/adr-010-realtime-access-version.md)).
+Joins can also return `BUSY` for the same pending join, `LIMIT_REACHED` at 16 rooms per socket, or `UNAVAILABLE`
+if the server cannot verify access. Leave cancels a pending join and is idempotent for a well-formed project ID.
 
 ## 3. Server → client
 
@@ -56,4 +59,7 @@ Rules:
 
 ## 4. Membership changes
 
-When a member is removed or downgraded, or a project is deleted, the API publishes an internal event. The gateway then makes that user's sockets leave the affected `project:*` rooms (`socketsLeave` via the adapter). The client receives `access:revoked { projectId? }` and navigates away. `access:revoked` is the only control event outside the registry above.
+New publication lookups after revocation no longer address retired rooms. During periodic rechecks, the gateway leaves
+retired rooms and emits `access:revoked { projectId }` when access was removed, the role was downgraded, or the project
+was deleted. An unchanged member affected by a version change reconnects and refetches to catch up.
+`access:revoked` is the only control event outside the registry above.

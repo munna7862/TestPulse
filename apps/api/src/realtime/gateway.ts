@@ -1,16 +1,15 @@
-import { RealtimeHandshakeSchema, type RealtimeServerEvents } from "@testpulse/shared";
+import { RealtimeHandshakeSchema } from "@testpulse/shared";
 import type { FastifyInstance } from "fastify";
 import { Server } from "socket.io";
+import { registerProjectRooms, type RealtimeServer, type ResolveProjectRoomAccess } from "./project-rooms";
 import type { RealtimeTicketStore } from "./ticket-store";
-
-interface SocketData {
-  userId: string;
-}
 
 interface GatewayOptions {
   webOrigin: string;
   tickets: Pick<RealtimeTicketStore, "redeem">;
   isAvailable?: () => boolean;
+  projectAccess?: ResolveProjectRoomAccess;
+  projectRecheckMs?: number;
 }
 
 function invalidTicket(): Error & { data: { code: "TICKET_INVALID" } } {
@@ -23,7 +22,7 @@ export function registerRealtimeGateway(app: FastifyInstance, options: GatewayOp
   const origin = new URL(options.webOrigin).origin;
   let closing = false;
   const isAvailable = () => !closing && (options.isAvailable?.() ?? true);
-  const io = new Server<Record<never, never>, RealtimeServerEvents, Record<never, never>, SocketData>(app.server, {
+  const io: RealtimeServer = new Server(app.server, {
     transports: ["websocket"],
     connectTimeout: 10_000,
     maxHttpBufferSize: 64 * 1024,
@@ -62,9 +61,13 @@ export function registerRealtimeGateway(app: FastifyInstance, options: GatewayOp
     app.log.debug({ clients: io.engine.clientsCount }, "Realtime client connected");
   });
 
+  const stopProjectRooms = options.projectAccess
+    ? registerProjectRooms(io, options.projectAccess, options.projectRecheckMs)
+    : undefined;
   // Close upgraded connections before Fastify waits for the HTTP server, then release adapter resources.
   app.addHook("preClose", async () => {
     closing = true;
+    stopProjectRooms?.();
     io.engine.close();
   });
   app.addHook("onClose", async () => {
