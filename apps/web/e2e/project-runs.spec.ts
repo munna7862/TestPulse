@@ -207,3 +207,61 @@ test("[SC-RT-007] rejoins with a fresh ticket and catches up after a server disc
   expect(tickets).toEqual(handshakes);
   await expect(page.getByRole("listitem").getByText("Passed", { exact: true })).toBeVisible();
 });
+
+test("[SC-RT-009] polls run history during an outage and hides the notice after rejoining", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.clock.install();
+  let available = false;
+  let ticketRequests = 0;
+  await page.route("**/api/v1/realtime/ticket", (route) => {
+    ticketRequests++;
+    return available
+      ? route.fulfill({
+          json: { success: true, data: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } },
+        })
+      : route.fulfill({
+          status: 503,
+          json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Down" } },
+        });
+  });
+  let current = run(12, "RUNNING");
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
+    (route) => {
+      reads++;
+      return route.fulfill({ json: response([current]) });
+    },
+  );
+  let joins = 0;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((packet) => {
+      if (typeof packet !== "string") return;
+      if (packet.startsWith("40")) ws.send('40{"sid":"recover"}');
+      const request = /^42(\d+)\[/.exec(packet);
+      if (request?.[1]) {
+        joins++;
+        ws.send(`43${request[1]}[{"ok":true}]`);
+      }
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+
+  await page.goto("/runs");
+  await expect(page.getByText("Running", { exact: true })).toBeVisible();
+  await expect.poll(() => ticketRequests).toBeGreaterThan(0);
+  const notice = page.getByText("Live connection unavailable. Checking for updates every 5 seconds.");
+  await expect(notice).toHaveCount(0);
+
+  await page.clock.fastForward(15_100);
+  await expect(notice).toBeVisible();
+  await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+  current = run(12, "PASSED");
+  await page.clock.fastForward(5_200);
+  await expect(page.getByRole("listitem").getByText("Passed", { exact: true })).toBeVisible();
+
+  available = true;
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => joins).toBe(1);
+  await expect(notice).toHaveCount(0);
+});

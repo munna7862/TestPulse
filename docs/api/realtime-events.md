@@ -9,7 +9,9 @@
 3. The gateway permits only WebSocket upgrades from the configured web Origin. It redeems the ticket (`GETDEL tp:ticket:<sha256(t)>` → `userId`) and joins `user:{userId}`. Failure → `connect_error` with `data.code` = `TICKET_INVALID`.
 4. Every reconnect obtains a **new** ticket before opening the socket, including after a server-initiated disconnect.
 
-If Redis is unavailable, REST remains available. The gateway accepts no upgrades until its Redis subscriptions are confirmed, and closes existing connections when it loses Redis.
+If Redis is unavailable, REST remains available. The gateway accepts no upgrades until its Redis subscriptions are confirmed, and closes existing connections when it loses Redis. If there is no acknowledged room join for 15 seconds,
+the Runs and run-detail views show a status notice and refresh via REST every five seconds. An acknowledged
+join ends polling and triggers a catch-up fetch. A denied room or REST access failure stops the affected poller.
 
 ## 2. Client → server
 

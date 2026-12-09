@@ -29,15 +29,16 @@ export function watchProjectRuns({
   runId,
   catchUp,
   accessChanged,
+  degradedChanged,
 }: {
   endpoint: string;
   projectId: string;
   runId?: string;
   catchUp: () => void;
   accessChanged: () => void;
+  degradedChanged?: (enabled: boolean) => void;
 }): () => void {
   const origin = socketOrigin(endpoint);
-  if (!origin) return () => undefined;
 
   let stopped = false;
   let current: Client | undefined;
@@ -45,8 +46,30 @@ export function watchProjectRuns({
   let retry: ReturnType<typeof setTimeout> | undefined;
   let update: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
+  let outage: ReturnType<typeof setTimeout> | undefined;
+  let polling: ReturnType<typeof setInterval> | undefined;
   // Bound the history across reconnects without retaining any event payloads.
   const seen = new Set<string>();
+
+  function waitForLive() {
+    if (stopped || outage !== undefined || polling !== undefined) return;
+    outage = setTimeout(() => {
+      outage = undefined;
+      polling = setInterval(catchUp, 5_000);
+      degradedChanged?.(true);
+      catchUp();
+    }, 15_000);
+  }
+
+  function stopPolling() {
+    clearTimeout(outage);
+    outage = undefined;
+    if (polling !== undefined) {
+      clearInterval(polling);
+      polling = undefined;
+      degradedChanged?.(false);
+    }
+  }
 
   function refreshSoon() {
     if (update !== undefined) return;
@@ -69,6 +92,7 @@ export function watchProjectRuns({
   }
 
   async function connect() {
+    if (stopped || !origin) return;
     const attempt = new AbortController();
     pending = attempt;
     try {
@@ -90,11 +114,16 @@ export function watchProjectRuns({
       current = socket;
       let joined = false;
       const active = () => !stopped && current === socket;
-      const close = (tryAgain: boolean) => {
+      const close = (tryAgain: boolean, deferPolling = false) => {
         if (!active()) return;
         current = undefined;
         socket.disconnect();
-        if (tryAgain) reconnect();
+        if (tryAgain) {
+          if (!deferPolling) waitForLive();
+          reconnect();
+        } else {
+          stopPolling();
+        }
       };
       socket.on("connect_error", () => close(true));
       // Explicit server disconnects (including Redis loss) also need a new ticket.
@@ -107,10 +136,13 @@ export function watchProjectRuns({
           if (reply.ok === true) {
             joined = true;
             failures = 0;
+            stopPolling();
             refreshSoon(); // Close the gap before the initial join and every rejoin.
           } else if (reply.ok === false && "code" in reply && reply.code === "NOT_FOUND") {
-            accessChanged();
+            clearTimeout(update);
+            update = undefined;
             close(false);
+            accessChanged();
           } else {
             close(true);
           }
@@ -123,8 +155,9 @@ export function watchProjectRuns({
         if (!active() || !event.success || event.data.projectId !== projectId) return;
         clearTimeout(update);
         update = undefined;
+        stopPolling();
         accessChanged();
-        close(true); // A downgrade may still permit reading after reauthorization.
+        close(true, true); // A downgrade may still permit reading after reauthorization.
       });
       for (const type of ["run:started", "run:progress", "run:completed"] as const) {
         socket.on(type, (value: unknown) => {
@@ -148,16 +181,22 @@ export function watchProjectRuns({
       socket.connect();
     } catch (error) {
       if (stopped || attempt.signal.aborted) return;
-      if (error instanceof ApiClientError && [401, 403].includes(error.status)) return;
+      if (error instanceof ApiClientError && [401, 403].includes(error.status)) {
+        stopPolling();
+        return;
+      }
+      waitForLive();
       reconnect();
     } finally {
       if (pending === attempt) pending = undefined;
     }
   }
 
+  waitForLive();
   void connect();
   return () => {
     stopped = true;
+    stopPolling();
     pending?.abort();
     clearTimeout(retry);
     clearTimeout(update);
