@@ -8,10 +8,10 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 - [S-022 realtime gateway](slices/S-022-realtime-gateway.md) merged in [PR #42](https://github.com/munna7862/TestPulse/pull/42).
 - [S-023 shared project access](slices/S-023-shared-project-access.md) merged in [PR #43](https://github.com/munna7862/TestPulse/pull/43).
 - [S-024 access version](slices/S-024-realtime-access-version.md) merged in [PR #44](https://github.com/munna7862/TestPulse/pull/44).
-- [S-025 versioned project rooms](slices/S-025-versioned-project-rooms.md) connects authorization, publishing, and revocation.
+- [S-025 versioned project rooms](slices/S-025-versioned-project-rooms.md) merged in [PR #45](https://github.com/munna7862/TestPulse/pull/45).
 
 ## Next
-- Verify cross-instance fan-out, then wire browser reconnect and realtime dashboard updates.
+- [S-026 cross-gateway contract](slices/S-026-cross-gateway-redis.md) proves delivery and revocation; browser reconnect and catch-up follow.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).
