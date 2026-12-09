@@ -56,5 +56,10 @@
     "*.{json,css,yml,yaml}": [
       "prettier --write"
     ]
+  },
+  "overrides": {
+    "engine.io-client@6.6.8": {
+      "ws": "8.23.1"
+    }
   }
 }
