@@ -15,7 +15,8 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 - [S-027 dashboard catch-up](slices/S-027-browser-run-catch-up.md) merged in [PR #47](https://github.com/munna7862/TestPulse/pull/47).
 - [S-028 live run detail](slices/S-028-live-run-detail.md) merged in [PR #48](https://github.com/munna7862/TestPulse/pull/48).
 - [S-029 polling fallback](slices/S-029-realtime-polling.md) merged in [PR #49](https://github.com/munna7862/TestPulse/pull/49).
-- [S-030 Running now](slices/S-030-running-now.md) surfaces active runs with progress; the real reporter-to-dashboard journey follows.
+- [S-030 Running now](slices/S-030-running-now.md) merged in [PR #50](https://github.com/munna7862/TestPulse/pull/50).
+- [S-031 reporter journey](slices/S-031-reporter-dashboard-journey.md) proves the new-workspace-to-live-run path in CI; hosted verification follows.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

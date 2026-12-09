@@ -40,7 +40,7 @@ Roles: **A** = any authenticated user · **V** Viewer+ · **M** Member+ · **Ad*
 | `PATCH /me` | A | Profile, theme preference | P03-S01, P09-S02 |
 | `GET /me/sessions` · `DELETE /me/sessions/:sessionId` | A | Manage sessions | P03-S01 |
 | `GET /me/oauth-accounts` · `POST /me/oauth-accounts/:provider/link` · `DELETE /me/oauth-accounts/:id` | A | Linked accounts. List → `{ accounts: [{ id, provider, createdAt }], hasPassword }` (no provider account ids). Link requires a verified email (`403 EMAIL_NOT_VERIFIED`) and returns `{ authorizationUrl }` for the browser to navigate to; unconfigured provider → `503`. Unlink: another user's id → `404`; removing the last sign-in method → `409 CONFLICT` | P03-S02 |
-| `POST /realtime/ticket` | A | Single-use socket ticket (60 s) | P05-S01 |
+| `POST /realtime/ticket` | A | Single-use socket ticket (60 s); unwrapped success body `{ ticket, expiresAt }` | P05-S01 |
 | `GET /notifications` · `POST /notifications/read` · `POST /notifications/read-all` | A (own only) | Notification center | P07-S01 |
 | `GET /me/notification-preferences` · `PUT /me/notification-preferences` | A | Preferences | P07-S03 |
 | `GET /unsubscribe?token=` · `POST /unsubscribe` | public (signed token) | Email unsubscribe | P07-S02 |
