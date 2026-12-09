@@ -20,6 +20,7 @@
     "@fastify/jwt": "^10.2.2",
     "@fastify/rate-limit": "^11.2.0",
     "@fastify/sensible": "^6.0.0",
+    "@socket.io/redis-adapter": "8.3.0",
     "@socket.io/redis-emitter": "5.1.0",
     "@testpulse/db": "*",
     "@testpulse/shared": "*",
@@ -30,6 +31,7 @@
     "fastify-type-provider-zod": "^7.0.0",
     "ioredis": "^5.11.1",
     "pino": "^10.3.1",
+    "socket.io": "4.8.4",
     "ulid": "3.0.2",
     "zod": "^4.6.7"
   },
@@ -40,6 +42,7 @@
     "@vitest/coverage-v8": "^5.1.1",
     "ioredis-mock": "^8.13.1",
     "msw": "^2.15.0",
+    "socket.io-client": "4.8.4",
     "tsup": "^8.5.1",
     "tsx": "^4.20.0",
     "typescript": "~6.0.3",

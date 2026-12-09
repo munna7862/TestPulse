@@ -7,6 +7,7 @@ import { checkRedis, createRedis } from "./lib/redis";
 import { RedisRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { createQueueClient } from "./queues/registry";
 import { RealtimePublisher } from "./realtime/publisher";
+import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "./realtime/redis-gateway";
 import { RealtimeTicketStore } from "./realtime/ticket-store";
 import { startWorkers, type WorkerHandle } from "./worker";
 
@@ -40,18 +41,30 @@ const rateLimitStore: RateLimitStore | undefined = limiterRedis
     ? { hit: () => Promise.reject(new Error("REDIS_URL is not configured")) }
     : undefined;
 
+const realtimeTickets = limiterRedis ? new RealtimeTicketStore(limiterRedis) : undefined;
+
 const app = await buildApp({
   env,
   ...(db ? { db } : {}),
   ...(queueClient ? { queueClient } : {}),
   ...(queueRedis ? { realtimePublisher: new RealtimePublisher(queueRedis) } : {}),
   ...(rateLimitStore ? { rateLimitStore } : {}),
-  ...(limiterRedis ? { realtimeTickets: new RealtimeTicketStore(limiterRedis) } : {}),
+  ...(realtimeTickets ? { realtimeTickets } : {}),
   health: {
     ...(db ? { database: () => checkDatabase(db) } : {}),
     ...(redis ? { redis: () => checkRedis(redis) } : {}),
   },
 });
+
+// The Socket.IO adapter owns a dedicated Redis pair; neither client runs BullMQ or auth commands.
+if (env.REDIS_URL && realtimeTickets) {
+  registerRedisRealtimeGateway(app, {
+    webOrigin: env.WEB_ORIGIN,
+    tickets: realtimeTickets,
+    publisher: createRealtimeAdapterClient(env.REDIS_URL),
+    subscriber: createRealtimeAdapterClient(env.REDIS_URL),
+  });
+}
 
 const workerStartupAbort = new AbortController();
 let workerStartup: Promise<WorkerHandle | undefined> | undefined;
