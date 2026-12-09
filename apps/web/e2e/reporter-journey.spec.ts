@@ -4,20 +4,74 @@ import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const root = new URL("../../../", import.meta.url);
 const repoPath = (relative: string) => fileURLToPath(new URL(relative, root));
 const playwrightCli = createRequire(import.meta.url).resolve("@playwright/test/cli");
 
+async function registerAndSignIn(
+  page: Page,
+  email: string,
+  displayName: string,
+  verificationTokens: Map<string, string>,
+) {
+  const password = randomUUID();
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill(displayName);
+  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect
+    .poll(() => Boolean(verificationTokens.get(email)), { message: "fixture mailbox received verification" })
+    .toBe(true);
+
+  await page.goto("/verify-email");
+  await page.getByLabel("Verification token").fill(verificationTokens.get(email) ?? "");
+  await page.getByRole("button", { name: "Verify email" }).click();
+  await page.getByRole("link", { name: "Continue to Sign in" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((url) => url.pathname !== "/login");
+}
+
+function observeRunSocket(page: Page, host: string) {
+  let joined = false;
+  let progressReceived = false;
+  page.on("websocket", (socket) => {
+    if (new URL(socket.url()).host !== host) return;
+    let joinId: string | undefined;
+    socket.on("framesent", ({ payload }) => {
+      if (typeof payload === "string") joinId = /^42(\d+)\["join:project",/.exec(payload)?.[1] ?? joinId;
+    });
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string") return;
+      if (joinId && payload === `43${joinId}[{"ok":true}]`) joined = true;
+      if (payload.startsWith('42["run:progress",')) progressReceived = true;
+    });
+  });
+  return { joined: () => joined, progress: () => progressReceived };
+}
+
+async function openRunningPanel(page: Page, live: ReturnType<typeof observeRunSocket>) {
+  await page.goto("/runs");
+  const running = page.getByRole("region", { name: "Running now" });
+  await expect(running.getByText("No test runs in progress.")).toBeVisible();
+  await expect.poll(live.joined, { message: "browser joined the real project room" }).toBe(true);
+  return running;
+}
+
 // Don't capture the disposable password, verification token, cookie or ingestion key.
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-test("[SC-E2E-001] a new workspace sees the Playwright reporter stream an example run", async ({
+test("[SC-E2E-001] [SC-E2E-002] a new workspace streams the same Playwright run to two members", async ({
   page,
+  browser,
   baseURL,
 }, info) => {
-  test.setTimeout(75_000);
+  test.setTimeout(95_000);
   const apiUrl = new URL(process.env.API_INTERNAL_URL ?? "invalid");
   const webUrl = new URL(baseURL ?? "invalid");
   const local = (url: URL) =>
@@ -53,22 +107,25 @@ test("[SC-E2E-001] a new workspace sees the Playwright reporter stream an exampl
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   let apiReady = false;
-  let token: string | undefined;
-  const email = `journey-${randomUUID()}@example.test`;
-  const password = randomUUID();
+  const verificationTokens = new Map<string, string>();
+  const invitationTokens = new Map<string, string>();
+  const ownerEmail = `journey-owner-${randomUUID()}@example.test`;
+  const viewerEmail = `journey-viewer-${randomUUID()}@example.test`;
+  const expectedMailRecipients = new Set([ownerEmail, viewerEmail]);
   const orgSuffix = randomUUID().slice(0, 8);
   const orgName = `Reporter Example ${orgSuffix}`;
   api.on("message", (message: unknown) => {
     if (!message || typeof message !== "object" || !("kind" in message)) return;
     if (message.kind === "ready") apiReady = true;
     if (
-      message.kind === "verification" &&
+      (message.kind === "verification" || message.kind === "invitation") &&
       "to" in message &&
-      message.to === email &&
+      typeof message.to === "string" &&
+      expectedMailRecipients.has(message.to) &&
       "token" in message &&
       typeof message.token === "string"
     ) {
-      token = message.token;
+      (message.kind === "verification" ? verificationTokens : invitationTokens).set(message.to, message.token);
     }
   });
   // once installs an error handler; this promise is also consumed on fixture cleanup.
@@ -76,22 +133,7 @@ test("[SC-E2E-001] a new workspace sees the Playwright reporter stream an exampl
   try {
     await expect.poll(() => apiReady || api.exitCode !== null, { timeout: 15_000 }).toBe(true);
     expect(apiReady, "isolated API booted against the migrated test database and Redis").toBe(true);
-    await page.goto("/register");
-    await page.getByLabel("Full name").fill("Sample Maintainer");
-    await page.getByLabel("Work email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-    await expect.poll(() => Boolean(token), { message: "fixture mailbox received verification" }).toBe(true);
-
-    await page.goto("/verify-email");
-    await page.getByLabel("Verification token").fill(token ?? "");
-    await page.getByRole("button", { name: "Verify email" }).click();
-    await page.getByRole("link", { name: "Continue to Sign in" }).click();
-    await page.getByLabel("Email address").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL((url) => url.pathname !== "/login");
+    await registerAndSignIn(page, ownerEmail, "Sample Maintainer", verificationTokens);
     await page.goto("/runs");
 
     const switcher = page.getByRole("button", { name: "Switch organization or project" });
@@ -116,73 +158,104 @@ test("[SC-E2E-001] a new workspace sees the Playwright reporter stream an exampl
     if (!key?.trim()) throw new Error("The key dialog did not reveal a fixture key");
     await page.keyboard.press("Escape");
 
-    let joined = false;
-    let progressReceived = false;
-    page.on("websocket", (socket) => {
-      if (new URL(socket.url()).host !== apiUrl.host) return;
-      let joinId: string | undefined;
-      socket.on("framesent", ({ payload }) => {
-        if (typeof payload === "string") joinId = /^42(\d+)\["join:project",/.exec(payload)?.[1] ?? joinId;
-      });
-      socket.on("framereceived", ({ payload }) => {
-        if (typeof payload !== "string") return;
-        if (joinId && payload === `43${joinId}[{"ok":true}]`) joined = true;
-        if (payload.startsWith('42["run:progress",')) progressReceived = true;
-      });
-    });
-    await page.goto("/runs");
-    const running = page.getByRole("region", { name: "Running now" });
-    await expect(running.getByText("No test runs in progress.")).toBeVisible();
-    await expect.poll(() => joined, { message: "browser joined the real project room" }).toBe(true);
-
-    const gate = info.outputPath("finish-example");
-    await mkdir(info.outputDir, { recursive: true });
-    const reporter = spawn(
-      process.execPath,
-      [playwrightCli, "test", "--config", repoPath("packages/reporter/test/fixtures/journey.config.ts")],
-      {
-        cwd: repoPath("packages/reporter"),
-        env: {
-          ...childEnv,
-          NODE_ENV: "test",
-          TESTPULSE_API_URL: apiUrl.origin,
-          TESTPULSE_API_KEY: key.trim(),
-          REPORTER_FIXTURE_OUTPUT: info.outputPath("reporter"),
-          REPORTER_FIXTURE_GATE: gate,
-        },
-        stdio: ["ignore", "ignore", "pipe"],
-      },
-    );
-    let deliveryWarning = false;
-    reporter.stderr?.on("data", () => {
-      // The fixture's expected test error goes to the list reporter's stdout, not stderr.
-      deliveryWarning = true;
-    });
-    const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null } | null>((resolve) => {
-      reporter.once("close", (code, signal) => resolve({ code, signal }));
-      reporter.once("error", () => resolve(null));
-    });
+    // A separate, verified Viewer watches the same published run with independent cookies.
+    await page.goto("/settings/members");
+    await page.getByRole("button", { name: "Invite member" }).click();
+    const inviteDialog = page.getByRole("dialog", { name: "Invite teammate" });
+    await inviteDialog.getByLabel("Email address").fill(viewerEmail);
+    await inviteDialog.getByRole("combobox", { name: "Invitation role" }).click();
+    await page.getByRole("option", { name: /^Viewer/ }).click();
+    await inviteDialog.getByRole("button", { name: "Send invitation" }).click();
+    await expect
+      .poll(() => invitationTokens.has(viewerEmail), { message: "fixture mailbox received the viewer invitation" })
+      .toBe(true);
+    const viewerContext = await browser.newContext({ baseURL });
     try {
-      await expect(running.getByText("1 / 2 reported · 0 failed")).toBeVisible({ timeout: 12_000 });
-      expect(progressReceived, "the real socket delivered a progress event before the run could finish").toBe(true);
-      const liveLink = running.getByRole("link", { name: "Open live run 1" });
-      const detailPath = await liveLink.getAttribute("href");
-      expect(detailPath).toBe(`/o/reporter-example-${orgSuffix}/p/browser-checks/runs/1`);
-      await writeFile(gate, "");
-      expect(await exit).toEqual({ code: 1, signal: null });
-      expect(deliveryWarning, "the reporter reported no delivery failure").toBe(false);
-      await expect(running.getByText("No test runs in progress.")).toBeVisible();
-      await page.getByRole("link", { name: "Run #1" }).click();
-      await expect(page).toHaveURL(detailPath ?? "");
-      await expect(page.getByText("example success", { exact: true })).toHaveCount(1);
-      await expect(page.getByText("example failure", { exact: true })).toHaveCount(1);
-      await page.getByRole("button", { name: "Show error for example failure" }).click();
-      await expect(
-        page.getByText("Intentional failure from the reporter journey", { exact: false }).first(),
-      ).toBeVisible();
+      const viewer = await viewerContext.newPage();
+      await registerAndSignIn(viewer, viewerEmail, "Sample Viewer", verificationTokens);
+      await viewer.goto("/invitations/accept");
+      await viewer.getByLabel("Invitation token").fill(invitationTokens.get(viewerEmail) ?? "");
+      await viewer.getByRole("button", { name: "Accept invitation" }).click();
+      await expect(viewer.getByRole("heading", { name: "Invitation accepted!" })).toBeVisible();
+      await expect(viewer.getByText("Viewer", { exact: true })).toBeVisible();
+
+      const ownerLive = observeRunSocket(page, apiUrl.host);
+      const viewerLive = observeRunSocket(viewer, apiUrl.host);
+      const [ownerPanel, viewerPanel] = await Promise.all([
+        openRunningPanel(page, ownerLive),
+        openRunningPanel(viewer, viewerLive),
+      ]);
+
+      const gate = info.outputPath("finish-example");
+      await mkdir(info.outputDir, { recursive: true });
+      const reporter = spawn(
+        process.execPath,
+        [playwrightCli, "test", "--config", repoPath("packages/reporter/test/fixtures/journey.config.ts")],
+        {
+          cwd: repoPath("packages/reporter"),
+          env: {
+            ...childEnv,
+            NODE_ENV: "test",
+            TESTPULSE_API_URL: apiUrl.origin,
+            TESTPULSE_API_KEY: key.trim(),
+            REPORTER_FIXTURE_OUTPUT: info.outputPath("reporter"),
+            REPORTER_FIXTURE_GATE: gate,
+          },
+          stdio: ["ignore", "ignore", "pipe"],
+        },
+      );
+      let deliveryWarning = false;
+      reporter.stderr?.on("data", () => {
+        // The fixture's expected test error goes to the list reporter's stdout, not stderr.
+        deliveryWarning = true;
+      });
+      const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null } | null>((resolve) => {
+        reporter.once("close", (code, signal) => resolve({ code, signal }));
+        reporter.once("error", () => resolve(null));
+      });
+      try {
+        const detailPath = `/o/reporter-example-${orgSuffix}/p/browser-checks/runs/1`;
+        await Promise.all(
+          [ownerPanel, viewerPanel].map(async (panel) => {
+            await expect(panel.getByText("1 / 2 reported · 0 failed")).toBeVisible({ timeout: 12_000 });
+            const activeLink = panel.getByRole("link", { name: "Open live run 1" });
+            await expect(activeLink).toHaveCount(1);
+            await expect(activeLink).toHaveAttribute("href", detailPath);
+          }),
+        );
+        expect(
+          ownerLive.progress() && viewerLive.progress(),
+          "both independent sockets received the real progress event",
+        ).toBe(true);
+        await writeFile(gate, "");
+        expect(await exit).toEqual({ code: 1, signal: null });
+        expect(deliveryWarning, "the reporter reported no delivery failure").toBe(false);
+        await Promise.all(
+          (
+            [
+              [page, ownerPanel],
+              [viewer, viewerPanel],
+            ] as const
+          ).map(async ([window, panel]) => {
+            await expect(panel.getByText("No test runs in progress.")).toBeVisible();
+            const historyLink = window.getByRole("link", { name: "Run #1" });
+            await expect(historyLink).toHaveCount(1);
+            await historyLink.click();
+            await expect(window).toHaveURL(detailPath);
+            await expect(window.getByText("example success", { exact: true })).toHaveCount(1);
+            await expect(window.getByText("example failure", { exact: true })).toHaveCount(1);
+            await window.getByRole("button", { name: "Show error for example failure" }).click();
+            await expect(
+              window.getByText("Intentional failure from the reporter journey", { exact: false }).first(),
+            ).toBeVisible();
+          }),
+        );
+      } finally {
+        if (reporter.exitCode === null) reporter.kill("SIGKILL");
+        await exit;
+      }
     } finally {
-      if (reporter.exitCode === null) reporter.kill("SIGKILL");
-      await exit;
+      await viewerContext.close();
     }
   } finally {
     if (api.exitCode === null) api.kill("SIGKILL");

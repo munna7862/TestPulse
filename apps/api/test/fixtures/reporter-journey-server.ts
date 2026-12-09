@@ -51,8 +51,8 @@ const app = await buildApp({
     async sendPasswordResetEmail() {
       throw new Error("Reset mail does not belong to this scenario");
     },
-    async sendInvitationEmail() {
-      throw new Error("Invitation mail does not belong to this scenario");
+    async sendInvitationEmail({ to, token }) {
+      send({ kind: "invitation", to, token });
     },
   },
 });
