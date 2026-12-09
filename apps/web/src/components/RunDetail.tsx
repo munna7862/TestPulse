@@ -24,6 +24,7 @@ import {
   type ProjectRun,
   type RunResult,
 } from "../lib/runs";
+import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
 import { LivePollingNotice } from "./LivePollingNotice";
 
@@ -136,11 +137,13 @@ function ResultRow({
   scope,
   projectId,
   result,
+  testCaseHref,
   onAccessLost,
 }: {
   scope: string;
   projectId: string;
   result: RunResult;
+  testCaseHref: string | null;
   onAccessLost: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -148,7 +151,17 @@ function ResultRow({
   return (
     <li className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <p className="break-all text-sm font-semibold">{result.title}</p>
+        {testCaseHref ? (
+          <Link
+            href={testCaseHref}
+            prefetch={false}
+            className="break-all text-sm font-semibold text-primary-link hover:underline"
+          >
+            {result.title}
+          </Link>
+        ) : (
+          <p className="break-all text-sm font-semibold">{result.title}</p>
+        )}
         <StatusBadge status={resultBadges[result.status]} size="sm" />
         {result.status === "FAILED" && (
           <Button
@@ -176,6 +189,8 @@ function ResultRow({
 }
 
 function RunResults({
+  orgSlug,
+  projectSlug,
   scope,
   projectId,
   run,
@@ -185,6 +200,8 @@ function RunResults({
   scope: string;
   projectId: string;
   run: ProjectRun;
+  orgSlug: string;
+  projectSlug: string;
   polling: boolean;
   onAccessLost: () => void;
 }) {
@@ -251,6 +268,7 @@ function RunResults({
                 scope={scope}
                 projectId={projectId}
                 result={result}
+                testCaseHref={testCaseDashboardPath(orgSlug, projectSlug, result.testCaseId)}
                 onAccessLost={onAccessLost}
               />
             ))}
@@ -318,6 +336,8 @@ function RunLookup({
     <RunResults
       key={data.run.id}
       scope={scope}
+      orgSlug={orgSlug}
+      projectSlug={projectSlug}
       {...data}
       polling={polling}
       onAccessLost={() => setResultsDenied(true)}
