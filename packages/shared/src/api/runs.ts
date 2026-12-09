@@ -80,9 +80,9 @@ export const ProjectRunLookupQuerySchema = z.strictObject({
     .optional(),
 });
 
-const resultStatus = z.enum(["FAILED", "PASSED", "SKIPPED", "FLAKY"]);
+export const ResultStatusSchema = z.enum(["FAILED", "PASSED", "SKIPPED", "FLAKY"]);
 export const RunResultListQuerySchema = z.strictObject({
-  status: resultStatus.optional(),
+  status: ResultStatusSchema.optional(),
   limit: pageLimit,
   cursor: pageCursor,
 });
@@ -92,7 +92,7 @@ const runResultListItem = z.strictObject({
   id: runId,
   runId,
   testCaseId: runId,
-  status: resultStatus,
+  status: ResultStatusSchema,
   title: z.string(),
   titlePath: z.array(z.string()),
   filePath: z.string(),
