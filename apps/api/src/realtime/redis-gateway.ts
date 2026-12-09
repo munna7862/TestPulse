@@ -2,6 +2,7 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import type { FastifyInstance } from "fastify";
 import { Redis } from "ioredis";
 import { registerRealtimeGateway } from "./gateway";
+import type { ResolveProjectRoomAccess } from "../plugins/tenant-context";
 import type { RealtimeTicketStore } from "./ticket-store";
 
 export function createRealtimeAdapterClient(url: string): Redis {
@@ -21,6 +22,7 @@ export function registerRedisRealtimeGateway(
     tickets: Pick<RealtimeTicketStore, "redeem">;
     publisher: Redis;
     subscriber: Redis;
+    projectAccess?: ResolveProjectRoomAccess;
   },
 ): void {
   const { publisher, subscriber } = options;
@@ -30,7 +32,12 @@ export function registerRedisRealtimeGateway(
   let subscribed = false;
   const isAvailable = () => !stopping && subscribed && publisher.status === "ready" && subscriber.status === "ready";
 
-  const io = registerRealtimeGateway(app, { webOrigin: options.webOrigin, tickets: options.tickets, isAvailable });
+  const io = registerRealtimeGateway(app, {
+    webOrigin: options.webOrigin,
+    tickets: options.tickets,
+    isAvailable,
+    ...(options.projectAccess ? { projectAccess: options.projectAccess } : {}),
+  });
   const warn = () => app.log.warn("Realtime adapter Redis command unavailable");
   const observe = <T>(command: Promise<T>): Promise<T> => {
     // The upstream adapter doesn't await subscription, unsubscription or publish promises.

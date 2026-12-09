@@ -7,10 +7,11 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 - [S-021 realtime tickets](slices/S-021-realtime-ticket.md) merged in [PR #41](https://github.com/munna7862/TestPulse/pull/41).
 - [S-022 realtime gateway](slices/S-022-realtime-gateway.md) merged in [PR #42](https://github.com/munna7862/TestPulse/pull/42).
 - [S-023 shared project access](slices/S-023-shared-project-access.md) merged in [PR #43](https://github.com/munna7862/TestPulse/pull/43).
-- [S-024 access version](slices/S-024-realtime-access-version.md) records revocations with the membership change.
+- [S-024 access version](slices/S-024-realtime-access-version.md) merged in [PR #44](https://github.com/munna7862/TestPulse/pull/44).
+- [S-025 versioned project rooms](slices/S-025-versioned-project-rooms.md) connects authorization, publishing, and revocation.
 
 ## Next
-- Wire project room joins and eviction together before wiring realtime dashboard updates.
+- Verify cross-instance fan-out, then wire browser reconnect and realtime dashboard updates.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

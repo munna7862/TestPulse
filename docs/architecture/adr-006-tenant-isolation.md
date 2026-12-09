@@ -36,8 +36,11 @@ Isolation is enforced in **five layers**. PostgreSQL Row-Level Security is **not
 Layer 3 limits `systemDb` to the identity tables, API-key lookup, migrations and job bootstrap. Two reads cannot use
 a tenant client because the tenant is not known until the read returns:
 
-- **Project route resolution** (`resolveProject` in `apps/api/src/plugins/tenant-context.ts`): `project → org →
-  membership` in one `OrgMember` query, before any `orgId` is known.
+- **Project route and room authorization** (`resolveProjectAccess` in `apps/api/src/plugins/tenant-context.ts`): `project → org →
+  membership` in one `OrgMember` query, before any `orgId` is known. The realtime room resolver runs that
+  lookup and reads the authorized organization's room version in one repeatable-read snapshot (see
+  [ADR-010](adr-010-realtime-access-version.md)). Publisher routing uses a tenant-scoped client with the event's
+  organization and the active project ID; it does not use the system lookup.
 - **"My organizations"** (`OrgService.listForUser`, `GET /orgs`): the caller's memberships across orgs.
 
 Both are added to the `systemDb` list, under these conditions:
@@ -59,7 +62,7 @@ All code in `apps/api/src/**/*.ts` outside `createTenantDb(db, ctx)` is audited 
 
 - **Entrypoints & global auth/identity:** `apps/api/src/server.ts`, `worker-main.ts`, `app.ts` (`getSystemDb()` bootstrap), `modules/auth/**` (`User`, `Session`, `VerificationToken`, `OAuthAccount`).
 - **Pre-tenant resolution & tenant bootstrap (explicitly bounded):**
-  - `plugins/tenant-context.ts` (`resolveProject` — `OrgMember` scoped by caller `userId` and active non-deleted org/project).
+  - `plugins/tenant-context.ts` (`resolveProjectAccess` and room snapshot — caller `userId` and active non-deleted org/project).
   - `plugins/api-key-auth.ts` (`ApiKey` lookup by SHA-256 `keyHash` before `orgId`/`projectId` are known).
   - `modules/orgs/orgs.service.ts` (`OrgService.create` — creates new tenant + `OWNER` row; `OrgService.listForUser` — scoped by caller `userId`; plus `Organization FOR UPDATE` row locks on `ctx.orgId` during `transferOwnership`, `changeMemberRole`, and `removeMember`).
   - `modules/invitations/invitations.service.ts` (`InvitationService.accept` — verifies SHA-256 hash of single-use random 32-byte token and email match before adding `OrgMember` under an `Organization FOR UPDATE` lock; `create`/`resend`/`revoke` use `Organization FOR UPDATE` on `ctx.orgId`).
