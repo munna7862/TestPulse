@@ -168,14 +168,14 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-FLK-001 | A test has one FLAKY (retry-pass) result | State becomes SUSPECTED | U | FR-FLK-01 | — |
-| SC-FLK-002 | Two retry flakes within the window | State becomes FLAKY | U | FR-FLK-01 | — |
-| SC-FLK-003 | The same `commitSha` produced PASSED in one run and FAILED in another | State becomes FLAKY | U | FR-FLK-02 | — |
-| SC-FLK-004 | Alternating P/F over 10 runs on the default branch | FLAKY (≥ 5 transitions) | U | FR-FLK-03 | — |
-| SC-FLK-005 | Consistent regression: P,P,P,F,F,F,F | Stays STABLE (not flaky) | U | FR-FLK-03 | — |
-| SC-FLK-006 | One-time fix: F,F,F,P,P,P | Stays STABLE | U | FR-FLK-03 | — |
-| SC-FLK-007 | Fewer than 5 samples, or noisy results only on untracked feature branches | No state change | U | FR-FLK-03 | — |
-| SC-FLK-008 | A FLAKY test then has 20 consecutive clean passes on tracked branches | Returns to STABLE | U | FR-FLK-04 | — |
+| SC-FLK-001 | A test has one FLAKY (retry-pass) result | State becomes SUSPECTED | U | FR-FLK-01 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-002 | Two retry flakes within the window | State becomes FLAKY | U | FR-FLK-01 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-003 | The same `commitSha` produced PASSED in one run and FAILED in another | State becomes FLAKY | U | FR-FLK-02 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-004 | Alternating P/F over 10 runs on the default branch | FLAKY (≥ 5 transitions) | U | FR-FLK-03 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-005 | Consistent regression: P,P,P,F,F,F,F | Stays STABLE (not flaky) | U | FR-FLK-03 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-006 | One-time fix: F,F,F,P,P,P | Stays STABLE | U | FR-FLK-03 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-007 | Fewer than 5 samples, or noisy results only on untracked feature branches | No state change | U | FR-FLK-03 | `packages/shared/src/flaky/score.test.ts` |
+| SC-FLK-008 | A FLAKY test then has 20 consecutive clean passes on tracked branches | Returns to STABLE | U | FR-FLK-04 | `packages/shared/src/flaky/score.test.ts` |
 | SC-FLK-009 | Analysis changes a test's state; a later analysis leaves it unchanged | First: `testcase:flaky-changed` + `test.flaky_detected` once; second: no events | I | FR-FLK-05 | — |
 | SC-FLK-010 | The flaky-tests endpoint is called for a project | Sorted by score; only that project's tests | I | FR-FLK-05 | — |
 | SC-FLK-011 | An Admin changes thresholds or tracked branches; a Member tries to | Admin: next analysis uses the new settings; Member: 403 | I | FR-FLK-06 | — |
