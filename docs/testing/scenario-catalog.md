@@ -176,7 +176,7 @@
 | SC-FLK-006 | One-time fix: F,F,F,P,P,P | Stays STABLE | U | FR-FLK-03 | `packages/shared/src/flaky/score.test.ts` |
 | SC-FLK-007 | Fewer than 5 samples, or noisy results only on untracked feature branches | No state change | U | FR-FLK-03 | `packages/shared/src/flaky/score.test.ts` |
 | SC-FLK-008 | A FLAKY test then has 20 consecutive clean passes on tracked branches | Returns to STABLE | U | FR-FLK-04 | `packages/shared/src/flaky/score.test.ts` |
-| SC-FLK-009 | Analysis changes a test's state; a later analysis leaves it unchanged | First: `testcase:flaky-changed` + `test.flaky_detected` once; second: no events | I | FR-FLK-05 | — |
+| SC-FLK-009 | Analysis changes a test's state; a later analysis leaves it unchanged | First: `testcase:flaky-changed` + `test.flaky_detected` once; second: no events | I | FR-FLK-05 | `apps/api/test/realtime/flaky-state-delivery.contract.test.ts` |
 | SC-FLK-010 | The flaky-tests endpoint is called for a project | Sorted by score; only that project's tests | I | FR-FLK-05 | — |
 | SC-FLK-011 | An Admin changes thresholds or tracked branches; a Member tries to | Admin: next analysis uses the new settings; Member: 403 | I | FR-FLK-06 | — |
 | SC-FLK-012 | A completed-run analysis job arrives or is retried | Only its project cases are rescored from finalized results; stored scores cannot regress to an older snapshot | I | FR-FLK-05 | `apps/api/test/test-cases/flaky-analysis.acceptance.test.ts` |

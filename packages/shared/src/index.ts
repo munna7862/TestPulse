@@ -12,6 +12,7 @@ export * from "./api/runs";
 export * from "./api/test-cases";
 export * from "./api/web-proxy";
 export * from "./env/parse-env";
+export * from "./events/flaky";
 export * from "./events/run";
 export * from "./fingerprint";
 export * from "./permissions";

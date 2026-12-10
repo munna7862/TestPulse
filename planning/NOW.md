@@ -24,7 +24,8 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 - [S-036 flaky scoring](slices/S-036-flaky-score.md) merged in [PR #56](https://github.com/munna7862/TestPulse/pull/56).
 - [S-037 finalized-run scoring](slices/S-037-finalized-run-flaky-analysis.md) merged in [PR #57](https://github.com/munna7862/TestPulse/pull/57).
 - [S-038 scoring recovery](slices/S-038-durable-flaky-analysis.md) merged in [PR #58](https://github.com/munna7862/TestPulse/pull/58).
-- [S-039 flaky state-change outbox](slices/S-039-flaky-state-change-outbox.md) records transitions for after-commit delivery.
+- [S-039 flaky state-change outbox](slices/S-039-flaky-state-change-outbox.md) merged in [PR #59](https://github.com/munna7862/TestPulse/pull/59).
+- [S-040 flaky delivery](slices/S-040-flaky-event-delivery.md) publishes committed events and records internal receipts.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

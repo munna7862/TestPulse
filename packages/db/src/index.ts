@@ -1,5 +1,6 @@
 export { checkDatabase, createPrismaClient, disconnectSystemDb, getSystemDb, type PrismaClient } from "./client";
 export { assessFinalizedRunBatch } from "./flaky-analysis";
+export { findPendingFlakyStateChanges } from "./pending-flaky-state-changes";
 export { findPendingRunCompletions, findPendingFlakyAnalyses } from "./pending-run-completions";
 export { withIngestRunLock, withResultRunLocks, type ResultWrite } from "./result-run-locks";
 export { withRunStartLocks, type RunStartLocks } from "./run-start-locks";
