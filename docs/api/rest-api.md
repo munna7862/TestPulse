@@ -105,7 +105,7 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/test-cases/:testCaseId/history` | V | Last N results (`limit` defaults to 20, max 100; optional exact `branch`; recording time then result ID, newest first) | P04-S04 |
 | `PUT /projects/:projectId/test-cases/:testCaseId/labels` | M | Set labels | P06-S03 |
 | `GET /projects/:projectId/labels` | V | Label autocomplete | P06-S03 |
-| `GET /projects/:projectId/flaky-tests` | V | Flaky list | P06-S01 |
+| `GET /projects/:projectId/flaky-tests` | V | Paginated confirmed/suspected cases, highest score first | P06-S01 |
 | `POST /projects/:projectId/test-cases/:testCaseId/quarantine` | M | Quarantine a test | P06-S02 |
 | `GET /projects/:projectId/quarantines` | V | List (filters) | P06-S04 |
 | `GET /projects/:projectId/quarantines/:quarantineId` | V | Detail + transitions | P06-S02 |
@@ -126,6 +126,11 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 `label` is an exact label and `suite` is the exact suite UUID. `quarantined` accepts `true` or `false`. Filters combine
 with AND. `q` and `label` are trimmed and bounded to 200 characters. Pages are ordered by ascending immutable
 case ID; pass the returned `meta.cursor` with the same filters to continue. `limit` defaults to 25 and caps at 100.
+
+**Flaky test ranking.** Only `FLAKY` and `SUSPECTED` cases in the selected project are listed,
+ordered by score descending and case ID ascending. `limit` defaults to 25 and caps at 100.
+Pass the returned `meta.cursor` unchanged to continue. Scores can change between pages;
+restart at the first page for the current ranking.
 
 The project run list requires a Viewer session. `status` and `branch` are exact filters. `from` and `to` are inclusive ISO 8601 timestamps for run creation with up to three fractional second digits. Combine filters in the same request. Pagination defaults to 25 items and accepts up to 100. Pass `meta.cursor` unchanged with the same filters to continue in descending creation time and ID order. `meta.cursor` is `null` when no more items match. Items include run identity, status, timestamps, shard counts, and counters.
 

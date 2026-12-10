@@ -85,6 +85,20 @@ export const TestCaseListResponseSchema = z.strictObject({
   data: z.array(TestCaseListItemSchema).max(100),
   meta: z.strictObject({ cursor: z.string().nullable(), limit: z.int().min(1).max(100) }),
 });
+export const FlakyTestListQuerySchema = TestCaseListQuerySchema.pick({ limit: true, cursor: true });
+export const FlakyTestListCursorSchema = TestCaseListCursorSchema.extend({
+  flakyScore: TestCaseDetailSchema.shape.flakyScore,
+});
+export const RankedFlakyStateSchema = flakyState.exclude(["STABLE"]);
+const FlakyTestListItemSchema = TestCaseListItemSchema.extend({
+  flakyState: RankedFlakyStateSchema,
+  lastFlakyAt: TestCaseDetailSchema.shape.lastFlakyAt,
+});
+export const FlakyTestListResponseSchema = TestCaseListResponseSchema.extend({
+  data: z.array(FlakyTestListItemSchema).max(100),
+});
+export type FlakyTestListResponse = z.infer<typeof FlakyTestListResponseSchema>;
+
 export type TestCaseListResponse = z.infer<typeof TestCaseListResponseSchema>;
 
 export const TestCaseDetailResponseSchema = apiSuccess(TestCaseDetailSchema);
