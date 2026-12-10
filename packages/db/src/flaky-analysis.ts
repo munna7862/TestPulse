@@ -48,7 +48,16 @@ export async function assessFinalizedRunBatch(
       take: batchSize,
       select: { testCase: { select: { id: true, flakyState: true, flakyScore: true, lastFlakyAt: true } } },
     });
-    if (!cases.length) return undefined;
+    const acknowledge = async () => {
+      await tx.testRun.updateMany({
+        where: { id: run.id, flakyAnalysisPending: true },
+        data: { flakyAnalysisPending: false },
+      });
+    };
+    if (!cases.length) {
+      await acknowledge();
+      return undefined;
+    }
 
     // Keep the union needed by each signal rather than scanning every row in application memory.
     // This fragment is used only under the verified org/project/run ingestion locks.
@@ -93,6 +102,8 @@ export async function assessFinalizedRunBatch(
         continue;
       await tx.testCase.updateMany({ where: { id: testCase.id }, data: next });
     }
-    return cases.length === batchSize ? cases.at(-1)?.testCase.id : undefined;
+    if (cases.length === batchSize) return cases.at(-1)?.testCase.id;
+    await acknowledge();
+    return undefined;
   });
 }

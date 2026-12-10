@@ -110,3 +110,96 @@ it("[SC-ING-024] a restarted worker recovers pending completion jobs without que
     redis.disconnect();
   }
 });
+
+it("[SC-FLK-013] reconstructs a lost acknowledged analysis job without replaying domain events", async () => {
+  const db = database.db;
+  const org = await db.organization.create({ data: { name: "Recovery", slug: "recovery" } });
+  const project = await db.project.create({ data: { orgId: org.id, name: "Project", slug: "project" } });
+  const now = new Date("2026-12-10T00:00:00Z");
+  const run = await db.testRun.create({
+    data: {
+      projectId: project.id,
+      runNumber: 1,
+      externalRunId: "lost-job",
+      branch: "main",
+      commitSha: "abcdef0",
+      ciProvider: "github",
+      runner: "playwright",
+      reporterVersion: "1",
+      shardTotal: 1,
+      shardsCompleted: 1,
+      status: "FAILED",
+      startedAt: now,
+      finishedAt: now,
+      lastActivityAt: now,
+      flakyAnalysisPending: true,
+      completionDomainEvent: "FAILED",
+      completionDomainReceivedAt: now,
+      completionDispatchPending: false,
+    },
+  });
+  const suite = await db.testSuite.create({
+    data: { projectId: project.id, name: "Checkout", filePath: "checkout.spec.ts" },
+  });
+  const testCase = await db.testCase.create({
+    data: {
+      projectId: project.id,
+      suiteId: suite.id,
+      identifier: "checkout",
+      title: "checkout",
+      titlePath: ["checkout"],
+      lastStatus: "FLAKY",
+      lastSeenAt: now,
+    },
+  });
+  await db.testResult.create({
+    data: {
+      projectId: project.id,
+      runId: run.id,
+      testCaseId: testCase.id,
+      status: "FLAKY",
+      retryCount: 1,
+      durationMs: 80,
+      shardIndex: 1,
+    },
+  });
+  const prefix = `tp-analysis-catchup-${crypto.randomUUID()}`;
+  const redis = createRedis(redisUrl);
+  const queue = createQueueClient(redis, prefix);
+  const jobId = `flaky-analysis_${run.id}`;
+  const analysis = queue.queue("flaky-analysis");
+  const saved = () => db.testRun.findUniqueOrThrow({ where: { id: run.id } });
+  try {
+    await queue.enqueue("flaky-analysis", { orgId: org.id, projectId: project.id, runId: run.id }, { jobId });
+    const queued = await analysis.getJob(jobId);
+    if (!queued) throw new Error("Analysis was not queued before simulating its loss");
+    expect(queued.opts.removeOnFail).toBe(true);
+    await queued.remove();
+    expect(await analysis.getJob(jobId)).toBeUndefined();
+    expect((await saved()).flakyAnalysisPending).toBe(true);
+    const workers = await startWorkers({ db, redisUrl, prefix, log: console });
+    try {
+      await queue.enqueue("system.run-completion-sweep", {});
+      await expect.poll(async () => (await analysis.getJob(jobId))?.getState(), { timeout: 15_000 }).toBe("completed");
+      expect((await saved()).flakyAnalysisPending).toBe(false);
+      expect(await db.testCase.findUniqueOrThrow({ where: { id: testCase.id } })).toMatchObject({
+        flakyState: "SUSPECTED",
+        flakyScore: 35,
+      });
+      expect(await queue.queue("domain-events").getJob(`run.failed_${run.id}`)).toBeUndefined();
+      const recovered = await analysis.getJob(jobId);
+      if (!recovered) throw new Error("Recovered analysis job was not retained");
+      await recovered.remove();
+      const swept = await queue.enqueue("system.run-completion-sweep", {});
+      await expect.poll(async () => (await queue.queue("system").getJob(swept))?.getState()).toBe("completed");
+      expect(await analysis.getJob(jobId)).toBeUndefined();
+    } finally {
+      await workers.close();
+    }
+  } finally {
+    await queue.close();
+    const keys = await redis.keys(`${prefix}:*`);
+    if (keys.length > 0) await redis.del(...keys);
+    redis.disconnect();
+  }
+});

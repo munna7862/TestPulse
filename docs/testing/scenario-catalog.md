@@ -180,6 +180,7 @@
 | SC-FLK-010 | The flaky-tests endpoint is called for a project | Sorted by score; only that project's tests | I | FR-FLK-05 | — |
 | SC-FLK-011 | An Admin changes thresholds or tracked branches; a Member tries to | Admin: next analysis uses the new settings; Member: 403 | I | FR-FLK-06 | — |
 | SC-FLK-012 | A completed-run analysis job arrives or is retried | Only its project cases are rescored from finalized results; stored scores cannot regress to an older snapshot | I | FR-FLK-05 | `apps/api/test/test-cases/flaky-analysis.acceptance.test.ts` |
+| SC-FLK-013 | Redis loses an accepted analysis job | Database-backed sweep restores scoring work without replaying domain events | I | FR-FLK-05 | `apps/api/test/ingest/run-completion.contract.test.ts` |
 
 ## QUA — Quarantine
 
