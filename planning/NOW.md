@@ -21,7 +21,8 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 - [S-033 test case history API](slices/S-033-test-case-history-api.md) merged in [PR #53](https://github.com/munna7862/TestPulse/pull/53).
 - [S-034 test case timeline](slices/S-034-test-case-timeline.md) merged in [PR #54](https://github.com/munna7862/TestPulse/pull/54).
 - [S-035 test case search API](slices/S-035-test-case-search-api.md) merged in [PR #55](https://github.com/munna7862/TestPulse/pull/55).
-- [S-036 flaky scoring](slices/S-036-flaky-score.md) adds the pure scoring contract; persistence and events follow.
+- [S-036 flaky scoring](slices/S-036-flaky-score.md) merged in [PR #56](https://github.com/munna7862/TestPulse/pull/56).
+- [S-037 finalized-run scoring](slices/S-037-finalized-run-flaky-analysis.md) persists scores from the analysis queue.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).
