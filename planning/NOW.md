@@ -19,7 +19,8 @@ Current focus for agent sessions. Keep it under ~40 lines; history lives in git 
 - [S-031 reporter journey](slices/S-031-reporter-dashboard-journey.md) merged in [PR #51](https://github.com/munna7862/TestPulse/pull/51).
 - [S-032 live collaboration](slices/S-032-live-collaboration.md) merged in [PR #52](https://github.com/munna7862/TestPulse/pull/52).
 - [S-033 test case history API](slices/S-033-test-case-history-api.md) merged in [PR #53](https://github.com/munna7862/TestPulse/pull/53).
-- [S-034 test case timeline](slices/S-034-test-case-timeline.md) brings the scoped history to the dashboard.
+- [S-034 test case timeline](slices/S-034-test-case-timeline.md) merged in [PR #54](https://github.com/munna7862/TestPulse/pull/54).
+- [S-035 test case search API](slices/S-035-test-case-search-api.md) adds a project-scoped, filterable list.
 
 ## Later
 - Prove the first live run locally, then reproduce it on staging. S-009b merged in [PR #29](https://github.com/munna7862/TestPulse/pull/29).

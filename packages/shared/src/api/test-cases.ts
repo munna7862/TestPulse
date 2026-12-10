@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiSuccess } from "./envelope";
 import { StartRunBodySchema } from "./ingest";
+import { hasNoNul } from "./orgs";
 import { ProjectIdSchema, ProjectParamsSchema } from "./projects";
 import { ProjectRunResultParamsSchema, ResultStatusSchema } from "./runs";
 
@@ -19,6 +20,34 @@ export const TestCaseHistoryQuerySchema = z.strictObject({
     .default(20),
 });
 
+const flakyState = z.enum(["STABLE", "SUSPECTED", "FLAKY"]);
+const searchText = z.string().trim().min(1).max(200).refine(hasNoNul);
+
+export const TestCaseListQuerySchema = z.strictObject({
+  q: searchText.optional(),
+  status: ResultStatusSchema.optional(),
+  flakyState: flakyState.optional(),
+  quarantined: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+  label: searchText.optional(),
+  suite: z.uuid().optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d{0,2}$/u)
+    .transform(Number)
+    .pipe(z.int().max(100))
+    .default(25),
+  cursor: z
+    .string()
+    .min(1)
+    .max(256)
+    .regex(/^[A-Za-z0-9_-]+$/u)
+    .optional(),
+});
+export const TestCaseListCursorSchema = z.strictObject({ id: testCaseId });
+
 export const TestCaseDetailSchema = z.strictObject({
   id: testCaseId,
   projectId: ProjectIdSchema,
@@ -30,7 +59,7 @@ export const TestCaseDetailSchema = z.strictObject({
   labels: z.array(z.string()),
   lastStatus: ResultStatusSchema,
   lastSeenAt: z.iso.datetime(),
-  flakyState: z.enum(["STABLE", "SUSPECTED", "FLAKY"]),
+  flakyState,
   flakyScore: z.int().min(0).max(100),
   lastFlakyAt: z.iso.datetime().nullable(),
   isQuarantined: z.boolean(),
@@ -47,6 +76,16 @@ const TestCaseHistoryItemSchema = z.strictObject({
   durationMs: z.int().nonnegative(),
   createdAt: z.iso.datetime(),
 });
+
+const TestCaseListItemSchema = TestCaseDetailSchema.omit({ latestFailure: true, lastFlakyAt: true }).extend({
+  suite: TestCaseDetailSchema.shape.suite.extend({ id: z.uuid() }),
+});
+export const TestCaseListResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(TestCaseListItemSchema).max(100),
+  meta: z.strictObject({ cursor: z.string().nullable(), limit: z.int().min(1).max(100) }),
+});
+export type TestCaseListResponse = z.infer<typeof TestCaseListResponseSchema>;
 
 export const TestCaseDetailResponseSchema = apiSuccess(TestCaseDetailSchema);
 export const TestCaseHistoryResponseSchema = apiSuccess(z.array(TestCaseHistoryItemSchema).max(100));

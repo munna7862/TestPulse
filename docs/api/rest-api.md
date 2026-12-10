@@ -100,7 +100,7 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/runs/:runId/results` | V | Paginated results (no error text or stack traces) | P04-S04 |
 | `GET /projects/:projectId/runs/:runId/results/:resultId` | V | Result detail with stack trace | P04-S04 |
 | `GET /projects/:projectId/runs/:runId/compare` | V | Diff vs. previous run on the same branch | P05-S04 |
-| `GET /projects/:projectId/test-cases` | V | List/search (`q`, `flakyState`, `quarantined`, `label`, `suite`) | P04-S03 |
+| `GET /projects/:projectId/test-cases` | V | List/search (`q`, `status`, `flakyState`, `quarantined`, `label`, `suite`) | P04-S03 |
 | `GET /projects/:projectId/test-cases/:testCaseId` | V | Case metadata and latest failed result reference (no failure text); flaky reasons follow in P06-S01 | P04-S04, P06-S01 |
 | `GET /projects/:projectId/test-cases/:testCaseId/history` | V | Last N results (`limit` defaults to 20, max 100; optional exact `branch`; recording time then result ID, newest first) | P04-S04 |
 | `PUT /projects/:projectId/test-cases/:testCaseId/labels` | M | Set labels | P06-S03 |
@@ -121,6 +121,11 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET …/webhooks/:id/deliveries` · `POST …/deliveries/:deliveryId/redeliver` | Ad | Delivery log | P07-S05 |
 | `GET /projects/:projectId/analytics/{pass-rate,duration,runs,leaderboards,mttr,branches}` | V | Analytics (pre-computed) | P08 |
 | `GET /projects/:projectId/analytics/export?format=csv\|json&view=…` | V | Export (streamed, capped) | P08-S04 |
+
+**Test case search.** `q` is a case-insensitive literal title substring. `status` matches the latest result status;
+`label` is an exact label and `suite` is the exact suite UUID. `quarantined` accepts `true` or `false`. Filters combine
+with AND. `q` and `label` are trimmed and bounded to 200 characters. Pages are ordered by ascending immutable
+case ID; pass the returned `meta.cursor` with the same filters to continue. `limit` defaults to 25 and caps at 100.
 
 The project run list requires a Viewer session. `status` and `branch` are exact filters. `from` and `to` are inclusive ISO 8601 timestamps for run creation with up to three fractional second digits. Combine filters in the same request. Pagination defaults to 25 items and accepts up to 100. Pass `meta.cursor` unchanged with the same filters to continue in descending creation time and ID order. `meta.cursor` is `null` when no more items match. Items include run identity, status, timestamps, shard counts, and counters.
 
