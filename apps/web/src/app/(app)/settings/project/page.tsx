@@ -25,6 +25,7 @@ import {
   Skeleton,
 } from "@testpulse/ui";
 import * as React from "react";
+import { validateDetectionUpdate } from "../../../../lib/project-detection-settings";
 import {
   canManageProjects,
   formatEffectiveRetentionHint,
@@ -124,7 +125,7 @@ function HeaderBlock() {
     <div>
       <h1 className="text-2xl font-bold tracking-tight text-foreground">Project settings</h1>
       <p className="text-sm text-muted-foreground">
-        Configure defaults, quarantine SLA windows, and data retention for the active project.
+        Configure defaults, flaky detection, quarantine SLA, and retention for the active project.
       </p>
     </div>
   );
@@ -163,6 +164,9 @@ function ProjectSettingsForm({
   const [defaultBranch, setDefaultBranch] = React.useState(project.defaultBranch);
   const [slaDays, setSlaDays] = React.useState(String(project.slaDays));
   const [retentionDays, setRetentionDays] = React.useState(String(project.retentionDays));
+  const [flakyWindow, setFlakyWindow] = React.useState(String(project.flakyWindow));
+  const [flakyThreshold, setFlakyThreshold] = React.useState(String(project.flakyThreshold));
+  const [trackedBranches, setTrackedBranches] = React.useState(project.trackedBranches.join("\n"));
   const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -171,20 +175,28 @@ function ProjectSettingsForm({
 
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || saving) return;
     setError(null);
     setSaved(false);
     const validated = validateUpdateProjectInput({ name, description, defaultBranch, slaDays, retentionDays });
     if (!validated.ok) return setError(validated.error);
+    const detection = validateDetectionUpdate(
+      { window: flakyWindow, threshold: flakyThreshold, branches: trackedBranches },
+      project,
+    );
+    if (!detection.ok) return setError(detection.error);
 
     setSaving(true);
     try {
-      const updated = await workspaceClient.updateProject(project.id, validated.data);
+      const updated = await workspaceClient.updateProject(project.id, { ...validated.data, ...detection.data });
       setName(updated.name);
       setDescription(updated.description ?? "");
       setDefaultBranch(updated.defaultBranch);
       setSlaDays(String(updated.slaDays));
       setRetentionDays(String(updated.retentionDays));
+      setFlakyWindow(String(updated.flakyWindow));
+      setFlakyThreshold(String(updated.flakyThreshold));
+      setTrackedBranches(updated.trackedBranches.join("\n"));
       onUpdated(updated);
       setSaved(true);
     } catch (err) {
@@ -320,6 +332,63 @@ function ProjectSettingsForm({
                 disabled={!canEdit || saving}
               />
             </div>
+            <fieldset className="space-y-3 rounded-md border border-border p-4" disabled={!canEdit || saving}>
+              <legend className="px-1 text-sm font-semibold">Flaky detection</legend>
+              <p className="text-sm text-muted-foreground">
+                Changes apply on the next analysis of a completed run. Saving does not rescore existing cases.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  id="project-flaky-window"
+                  label="Detection window (runs)"
+                  type="number"
+                  min={5}
+                  max={100}
+                  step={1}
+                  value={flakyWindow}
+                  helperText="Number of recent runs to consider (5–100)."
+                  onChange={(event) => {
+                    setFlakyWindow(event.target.value);
+                    setSaved(false);
+                  }}
+                />
+                <Input
+                  id="project-flaky-threshold"
+                  label="Transition threshold"
+                  type="number"
+                  min={2}
+                  max={5}
+                  step={1}
+                  value={flakyThreshold}
+                  helperText="Pass/fail transitions needed to suspect flakiness (2–5, less than the window)."
+                  onChange={(event) => {
+                    setFlakyThreshold(event.target.value);
+                    setSaved(false);
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="project-tracked-branches" className="block text-sm font-medium">
+                  Tracked branches
+                </label>
+                <textarea
+                  id="project-tracked-branches"
+                  aria-describedby="project-tracked-branches-help"
+                  className="block w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  rows={3}
+                  maxLength={20 * 256}
+                  value={trackedBranches}
+                  onChange={(event) => {
+                    setTrackedBranches(event.target.value);
+                    setSaved(false);
+                  }}
+                />
+                <p id="project-tracked-branches-help" className="text-xs text-muted-foreground">
+                  One exact, case-sensitive branch per line, up to 20. Leave it blank to use the project’s default
+                  branch.
+                </p>
+              </div>
+            </fieldset>
           </CardContent>
           {canEdit && (
             <CardFooter>

@@ -475,3 +475,118 @@ test.describe("Project settings page (/settings/project)", () => {
     await expectNoAxeViolations(page);
   });
 });
+
+test("[SC-FLK-011] Admin saves case-sensitive detection settings without changing another project", async ({
+  page,
+}) => {
+  const projects = [
+    buildProject({ role: "ADMIN", trackedBranches: ["main", "Release/v1"] }),
+    buildProject({
+      id: PROJ_2,
+      name: "Mobile API",
+      role: "ADMIN",
+      flakyWindow: 20,
+      flakyThreshold: 4,
+      trackedBranches: [],
+    }),
+  ];
+  const sent: Array<{ id: string; body: unknown }> = [];
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/orgs", (route) => route.fulfill({ json: ok([buildOrg({ role: "ADMIN" })]) }));
+  await page.route(`**/api/v1/orgs/${ORG_1}/projects`, (route) => route.fulfill({ json: ok(projects) }));
+  await page.route("**/api/v1/projects/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const id = new URL(route.request().url()).pathname.split("/").at(-1) ?? "";
+    const body: unknown = route.request().postDataJSON();
+    sent.push({ id, body });
+    await gate;
+    const updated = buildProject({
+      role: "ADMIN",
+      flakyWindow: 16,
+      flakyThreshold: 4,
+      trackedBranches: ["release/v1", "Release/v1"],
+    });
+    projects[0] = updated;
+    return route.fulfill({ json: ok(updated) });
+  });
+  await page.goto("/settings/project");
+  const window = page.getByLabel("Detection window (runs)");
+  const threshold = page.getByLabel("Transition threshold");
+  const branches = page.getByLabel("Tracked branches");
+  const save = page.getByRole("button", { name: "Save changes" });
+  await expect(window).toHaveValue("10");
+  await expect(threshold).toHaveValue("3");
+  await expect(branches).toHaveValue("main\nRelease/v1");
+  await expect(page.getByText(/Changes apply on the next analysis/)).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  await window.fill("5");
+  await threshold.fill("5");
+  await save.click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/Flaky threshold must be less/);
+  expect(sent).toHaveLength(0);
+
+  await window.fill("16");
+  await threshold.fill("4");
+  await branches.fill("release/v1\nRelease/v1");
+  const savingResponse = page.waitForResponse(
+    (response) => response.request().method() === "PATCH" && response.url().endsWith(PROJ_1),
+  );
+  await save.click();
+  try {
+    await expect(page.getByRole("button", { name: "Saving..." })).toBeDisabled();
+    await expect
+      .poll(() => sent)
+      .toEqual([
+        {
+          id: PROJ_1,
+          body: {
+            name: "Checkout Web",
+            description: "Primary browser tests",
+            defaultBranch: "main",
+            slaDays: 14,
+            retentionDays: 30,
+            flakyWindow: 16,
+            flakyThreshold: 4,
+            trackedBranches: ["release/v1", "Release/v1"],
+          },
+        },
+      ]);
+    await page.getByRole("button", { name: "Switch organization or project" }).click();
+    await page.getByRole("menuitem", { name: "Mobile API" }).click();
+    await expect(window).toHaveValue("20");
+    await expect(threshold).toHaveValue("4");
+    await expect(branches).toHaveValue("");
+    await expect(save).toBeEnabled();
+  } finally {
+    release();
+  }
+  await savingResponse;
+  await expect(page.getByText("Project settings saved.")).toHaveCount(0);
+  await expect(window).toHaveValue("20");
+  await page.getByRole("button", { name: "Switch organization or project" }).click();
+  await page.getByRole("menuitem", { name: "Checkout Web" }).click();
+  await expect(window).toHaveValue("16");
+  await expect(branches).toHaveValue("release/v1\nRelease/v1");
+});
+
+test("[SC-FLK-011] Viewer can read but cannot edit detection settings", async ({ page }) => {
+  await page.route("**/api/v1/orgs", (route) => route.fulfill({ json: ok([buildOrg({ role: "VIEWER" })]) }));
+  await page.route(`**/api/v1/orgs/${ORG_1}/projects`, (route) =>
+    route.fulfill({
+      json: ok([buildProject({ role: "VIEWER", flakyWindow: 12, flakyThreshold: 4, trackedBranches: [] })]),
+    }),
+  );
+  await page.goto("/settings/project");
+  const window = page.getByLabel("Detection window (runs)");
+  await expect(window).toHaveValue("12");
+  await expect(window).toBeDisabled();
+  await expect(page.getByLabel("Transition threshold")).toBeDisabled();
+  await expect(page.getByLabel("Tracked branches")).toBeDisabled();
+  await expect(page.getByText(/Leave it blank to use the project’s default branch/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+});
