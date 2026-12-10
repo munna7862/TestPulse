@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 import { failureText, isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { getRunResult, runDashboardPath } from "../lib/runs";
 import { getTestCase, getTestCaseHistory, testCaseDashboardPath } from "../lib/test-case-detail";
+import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 
 const queryOptions = { retry: false, gcTime: 0 } as const;
 const link = "font-medium text-primary-link hover:underline";
@@ -258,12 +259,20 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
   const [copyStatus, setCopyStatus] = useState("");
   const lookup = useQuery({
     ...queryOptions,
-    queryKey: ["test-case", scope, orgSlug, projectSlug, testCaseId],
+    queryKey: ["test-case", scope, "summary", orgSlug, projectSlug, testCaseId],
+    enabled: !accessLost,
     queryFn: async ({ signal }) => {
       const workspace = await resolveRunProject(orgSlug, projectSlug, signal);
       if (!workspace) return null;
       return { workspace, data: await getTestCase(workspace.project.id, testCaseId, signal) };
     },
+  });
+  useProjectFlakyRealtime({
+    projectId: !accessLost && !lookup.isError ? lookup.data?.workspace.project.id : undefined,
+    orgId: lookup.data?.workspace.org.id,
+    scope,
+    testCaseId,
+    onAccessLost: () => setAccessLost(true),
   });
   if (accessLost || lookup.isError) return <Unavailable retry={retry} />;
   if (lookup.isPending) return <p role="status">Loading test case…</p>;

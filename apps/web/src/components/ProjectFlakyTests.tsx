@@ -7,14 +7,24 @@ import { useId, useState } from "react";
 import { listFlakyTests } from "../lib/flaky-tests";
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
+import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 
 const link = "font-medium text-primary-link hover:underline";
 const queryOptions = { retry: false, gcTime: 0 } as const;
 type Slugs = { orgSlug: string; projectSlug: string };
 type Workspace = NonNullable<Awaited<ReturnType<typeof resolveRunProject>>>;
 
-function Unavailable() {
-  return <p role="alert">This project is unavailable or you no longer have access.</p>;
+function Unavailable({ retry }: { retry?: () => void }) {
+  return (
+    <div className="space-y-2">
+      <p role="alert">This project is unavailable or you no longer have access.</p>
+      {retry && (
+        <Button type="button" variant="outline" size="sm" onClick={retry}>
+          Check access again
+        </Button>
+      )}
+    </div>
+  );
 }
 
 function LoadError({ retry }: { retry: () => void }) {
@@ -28,7 +38,7 @@ function LoadError({ retry }: { retry: () => void }) {
   );
 }
 
-function Ranking({ orgSlug, projectSlug, workspace }: Slugs & { workspace: Workspace }) {
+function Ranking({ orgSlug, projectSlug, workspace, retry }: Slugs & { workspace: Workspace; retry: () => void }) {
   const scope = useId();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [denied, setDenied] = useState(false);
@@ -51,7 +61,17 @@ function Ranking({ orgSlug, projectSlug, workspace }: Slugs & { workspace: Works
     },
   });
 
-  if (denied || isRunAccessError(ranking.error)) return <Unavailable />;
+  useProjectFlakyRealtime({
+    projectId: denied ? undefined : projectId,
+    orgId: workspace.org.id,
+    scope,
+    onAccessLost: () => {
+      setCursors([null]);
+      setDenied(true);
+    },
+  });
+
+  if (denied || isRunAccessError(ranking.error)) return <Unavailable retry={retry} />;
   const next = !ranking.isError && ranking.data?.meta.cursor;
   return (
     <>
@@ -131,6 +151,7 @@ function Ranking({ orgSlug, projectSlug, workspace }: Slugs & { workspace: Works
 
 export function ProjectFlakyTests({ orgSlug, projectSlug }: Slugs) {
   const scope = useId();
+  const [attempt, setAttempt] = useState(0);
   const lookup = useQuery({
     ...queryOptions,
     queryKey: ["flaky-tests-workspace", scope, orgSlug, projectSlug],
@@ -149,7 +170,13 @@ export function ProjectFlakyTests({ orgSlug, projectSlug }: Slugs) {
       ) : lookup.isError ? (
         <LoadError retry={() => void lookup.refetch()} />
       ) : lookup.data ? (
-        <Ranking key={lookup.data.project.id} orgSlug={orgSlug} projectSlug={projectSlug} workspace={lookup.data} />
+        <Ranking
+          key={JSON.stringify([lookup.data.project.id, attempt])}
+          orgSlug={orgSlug}
+          projectSlug={projectSlug}
+          workspace={lookup.data}
+          retry={() => setAttempt((value) => value + 1)}
+        />
       ) : (
         <Unavailable />
       )}
