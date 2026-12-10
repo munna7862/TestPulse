@@ -35,6 +35,17 @@ export const SlaDaysSchema = z.union([z.literal(7), z.literal(14), z.literal(30)
 /** Requested retention; the effective value is `min(retentionDays, plan maximum)` (master plan §8). */
 export const RetentionDaysSchema = z.number().int().min(1).max(365);
 
+// The scoring heuristic needs at least five samples; the worker bounds history at 100.
+export const FlakyWindowSchema = z.int().min(5).max(100);
+// Five transitions already produce a confirmed flaky result.
+export const FlakyThresholdSchema = z.int().min(2).max(5);
+export const TrackedBranchesSchema = z
+  .array(BranchNameSchema)
+  .max(20)
+  .refine((branches) => new Set(branches).size === branches.length, { message: "Tracked branches must be unique" });
+
+export const FlakyThresholdWindowMessage = "Flaky threshold must be less than the flaky window.";
+
 export const CreateProjectBodySchema = z.object({
   name: ProjectNameSchema,
   slug: OrgSlugSchema.optional(),
@@ -43,8 +54,8 @@ export const CreateProjectBodySchema = z.object({
 export type CreateProjectBody = z.infer<typeof CreateProjectBodySchema>;
 
 /**
- * Editable settings. Strict: unknown keys (including the flaky settings, editable from P06-S01, and `slug`) are
- * rejected with 400 rather than silently ignored. At least one field is required.
+ * Editable settings. Unknown keys (including `slug`) are rejected rather than silently ignored.
+ * At least one field is required. An empty branch list tracks the project’s default branch.
  */
 export const UpdateProjectBodySchema = z
   .strictObject({
@@ -53,8 +64,16 @@ export const UpdateProjectBodySchema = z
     defaultBranch: BranchNameSchema.optional(),
     slaDays: SlaDaysSchema.optional(),
     retentionDays: RetentionDaysSchema.optional(),
+    flakyWindow: FlakyWindowSchema.optional(),
+    flakyThreshold: FlakyThresholdSchema.optional(),
+    trackedBranches: TrackedBranchesSchema.optional(),
   })
-  .refine((body) => Object.keys(body).length > 0, { message: "Provide at least one field to update" });
+  .refine((body) => Object.keys(body).length > 0, { message: "Provide at least one field to update" })
+  .refine(
+    ({ flakyThreshold, flakyWindow }) =>
+      flakyThreshold === undefined || flakyWindow === undefined || flakyThreshold < flakyWindow,
+    { message: FlakyThresholdWindowMessage, path: ["flakyThreshold"] },
+  );
 export type UpdateProjectBody = z.infer<typeof UpdateProjectBodySchema>;
 
 export const ListProjectsQuerySchema = z.object({ slug: OrgSlugSchema.optional() });

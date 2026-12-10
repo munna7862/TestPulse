@@ -314,7 +314,7 @@ describe("Acceptance S-002 AC5: update project settings", () => {
     expect(partial.json<{ data: ProjectBody }>().data).toMatchObject({ name: "After", description: null, slaDays: 30 });
   });
 
-  it("[SC-ORG-007] invalid values, flaky settings and empty bodies are rejected with 400; nothing changes", async () => {
+  it("[SC-ORG-007] invalid values, unknown settings and empty bodies are rejected with 400; nothing changes", async () => {
     const owner = await createUser(app, testDb.db, "p5-invalid@example.com");
     const orgId = await createOrg(owner, "p5-invalid");
     const project = await createProject(owner, orgId, { name: "Stable" });
@@ -327,8 +327,8 @@ describe("Acceptance S-002 AC5: update project settings", () => {
       { retentionDays: 7.5 },
       { defaultBranch: "" },
       { name: "" },
-      { flakyWindow: 20 },
-      { trackedBranches: ["dev"] },
+      { runCounter: 20 },
+      { labels: ["dev"] },
       { slug: "renamed" },
     ]) {
       const res = await callAs(app, owner, "PATCH", `/api/v1/projects/${project.id}`, payload);

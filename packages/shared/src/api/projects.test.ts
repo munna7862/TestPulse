@@ -40,10 +40,19 @@ describe("project schemas", () => {
 
   it("[SC-ORG-007] update requires at least one known field and rejects unknown ones", () => {
     expect(UpdateProjectBodySchema.safeParse({}).success).toBe(false);
-    expect(UpdateProjectBodySchema.safeParse({ flakyWindow: 20 }).success).toBe(false);
+    expect(UpdateProjectBodySchema.safeParse({ runCounter: 20 }).success).toBe(false);
     expect(UpdateProjectBodySchema.safeParse({ slug: "x" }).success).toBe(false);
     expect(UpdateProjectBodySchema.safeParse({ description: null }).data).toEqual({ description: null });
     expect(UpdateProjectBodySchema.safeParse({ name: "  Trimmed " }).data).toEqual({ name: "Trimmed" });
+  });
+
+  it("[SC-FLK-011] allows bounded detection settings and rejects an unreachable threshold", () => {
+    expect(
+      UpdateProjectBodySchema.safeParse({ flakyWindow: 5, flakyThreshold: 4, trackedBranches: ["main", "Release/v1"] })
+        .success,
+    ).toBe(true);
+    expect(UpdateProjectBodySchema.safeParse({ flakyWindow: 5, flakyThreshold: 5 }).success).toBe(false);
+    expect(UpdateProjectBodySchema.safeParse({ trackedBranches: ["main", "main"] }).success).toBe(false);
   });
 
   it("[SC-ORG-007] create trims the name and caps the description", () => {
