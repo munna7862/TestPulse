@@ -1,5 +1,6 @@
 import { assessFinalizedRunBatch, type PrismaClient } from "@testpulse/db";
 import { scoreFlakiness } from "@testpulse/shared";
+import { ulid } from "ulid";
 import type { JobData } from "./registry";
 
 export async function analyzeCompletedRun(db: PrismaClient, data: JobData<"flaky-analysis">, now: Date) {
@@ -11,6 +12,7 @@ export async function analyzeCompletedRun(db: PrismaClient, data: JobData<"flaky
         flakyState: next.state,
         flakyScore: next.score,
         lastFlakyAt: next.state === "FLAKY" && testCase.flakyState !== "FLAKY" ? now : testCase.lastFlakyAt,
+        ...(next.state === testCase.flakyState ? {} : { transition: { id: ulid(now.getTime()), occurredAt: now } }),
       };
     });
   } while (after !== undefined);

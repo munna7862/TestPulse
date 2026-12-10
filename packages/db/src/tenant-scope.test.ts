@@ -57,10 +57,11 @@ describe("tenant scope rules", () => {
   });
 
   it("classifies every model of master plan §5", () => {
-    // 25 entities in master plan §5 (identity 10, execution 6, triage 3, notifications/integrations/analytics 6).
-    expect(Object.keys(MODEL_SCOPE)).toHaveLength(25);
+    // Master plan §5 plus the flaky state-change delivery record.
+    expect(Object.keys(MODEL_SCOPE)).toHaveLength(26);
     expect(scopeFor("TestRunShard")).toBe("project");
     expect(scopeFor("TestResultBatch")).toBe("project");
+    expect(scopeFor("FlakyStateChange")).toBe("project");
   });
 
   it("scopes shard enrollment through its project delegate", () => {

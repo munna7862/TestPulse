@@ -4,7 +4,9 @@ import { withIngestRunTransaction } from "./result-run-locks";
 import type { TenantContext } from "./tenant-scope";
 
 type CaseState = Pick<TestCase, "id" | "flakyState" | "flakyScore" | "lastFlakyAt">;
-type Assessment = Pick<CaseState, "flakyState" | "flakyScore" | "lastFlakyAt">;
+type Assessment = Pick<CaseState, "flakyState" | "flakyScore" | "lastFlakyAt"> & {
+  transition?: { id: string; occurredAt: Date };
+};
 type Context = TenantContext & { projectId: string; runId: string };
 
 interface Observation {
@@ -93,14 +95,31 @@ export async function assessFinalizedRunBatch(
       byCase.set(observation.testCaseId, group);
     }
     for (const { testCase } of cases) {
-      const next = assess(testCase, byCase.get(testCase.id) ?? [], settings);
+      const { transition, flakyState, flakyScore, lastFlakyAt } = assess(
+        testCase,
+        byCase.get(testCase.id) ?? [],
+        settings,
+      );
       if (
-        next.flakyState === testCase.flakyState &&
-        next.flakyScore === testCase.flakyScore &&
-        next.lastFlakyAt?.getTime() === testCase.lastFlakyAt?.getTime()
+        flakyState === testCase.flakyState &&
+        flakyScore === testCase.flakyScore &&
+        lastFlakyAt?.getTime() === testCase.lastFlakyAt?.getTime()
       )
         continue;
-      await tx.testCase.updateMany({ where: { id: testCase.id }, data: next });
+      await tx.testCase.updateMany({ where: { id: testCase.id }, data: { flakyState, flakyScore, lastFlakyAt } });
+      if (flakyState !== testCase.flakyState) {
+        if (!transition) throw new Error("Missing metadata for a flaky state transition");
+        await tx.flakyStateChange.create({
+          data: {
+            ...transition,
+            projectId: ctx.projectId,
+            testCaseId: testCase.id,
+            previousState: testCase.flakyState,
+            flakyState,
+            flakyScore,
+          },
+        });
+      }
     }
     if (cases.length === batchSize) return cases.at(-1)?.testCase.id;
     await acknowledge();
