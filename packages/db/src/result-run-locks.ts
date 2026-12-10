@@ -22,7 +22,7 @@ export interface ResultRunLocks {
 }
 
 type RawTransaction = Pick<TenantDb, "$executeRaw" | "$queryRaw" | "testResult">;
-type LockedIngestRun = Pick<TestRun, "id" | "status" | "shardTotal" | "expectedTestCount">;
+type LockedIngestRun = Pick<TestRun, "id" | "status" | "finishedAt" | "shardTotal" | "expectedTestCount">;
 
 export async function withResultRunLocks<T>(
   base: PrismaClient,
@@ -50,7 +50,7 @@ export async function withIngestRunLock<T>(
   return await withIngestRunTransaction(base, ctx, runId, operation);
 }
 
-async function withIngestRunTransaction<T>(
+export async function withIngestRunTransaction<T>(
   base: PrismaClient,
   ctx: ProjectContext,
   runId: string,
@@ -70,7 +70,7 @@ async function withIngestRunTransaction<T>(
     if (!project) return undefined;
 
     const [run] = await tx.$queryRaw<LockedIngestRun[]>`
-      SELECT "id", "status", "shardTotal", "expectedTestCount"
+      SELECT "id", "status", "finishedAt", "shardTotal", "expectedTestCount"
       FROM "TestRun" WHERE "projectId" = ${ctx.projectId} AND "id" = ${runId} FOR UPDATE
     `;
     return await operation(tx, run);

@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@testpulse/db";
 import type { Redis } from "ioredis";
+import { analyzeCompletedRun } from "./flaky-analysis";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepRunCompletions } from "./run-completion";
@@ -15,7 +16,7 @@ export interface ProcessorDeps {
 }
 
 export type Processor<N extends JobName> = (data: JobData<N>, deps: ProcessorDeps) => Promise<void>;
-export type ProcessedJobName = Exclude<JobName, "flaky-analysis">;
+export type ProcessedJobName = JobName;
 export type ProcessorMap = { [N in ProcessedJobName]: Processor<N> };
 
 function requireDb(deps: ProcessorDeps): PrismaClient {
@@ -43,6 +44,9 @@ export const processors: ProcessorMap = {
   "system.run-completion-sweep": async (_data, deps) => {
     if (!deps.queue) throw new Error("Queue client is required for the run completion sweep.");
     await sweepRunCompletions(requireDb(deps), deps.queue);
+  },
+  "flaky-analysis": async (data, deps) => {
+    await analyzeCompletedRun(requireDb(deps), data, deps.now());
   },
   "run.failed": async (data, deps) => {
     await receiveRunCompletionEvent(requireDb(deps), data, "FAILED", deps.now());

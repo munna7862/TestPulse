@@ -32,6 +32,31 @@ it("[SC-ING-024] a restarted worker recovers pending completion jobs without que
       completionDomainEvent: "FAILED",
     },
   });
+  const suite = await database.db.testSuite.create({
+    data: { projectId: project.id, name: "checkout", filePath: "checkout.spec.ts" },
+  });
+  const testCase = await database.db.testCase.create({
+    data: {
+      projectId: project.id,
+      suiteId: suite.id,
+      identifier: "checkout",
+      title: "checkout",
+      titlePath: ["checkout"],
+      lastStatus: "FLAKY",
+      lastSeenAt: finishedAt,
+    },
+  });
+  await database.db.testResult.create({
+    data: {
+      projectId: project.id,
+      runId: run.id,
+      testCaseId: testCase.id,
+      status: "FLAKY",
+      retryCount: 1,
+      durationMs: 80,
+      shardIndex: 1,
+    },
+  });
   const prefix = `tp-completion-contract-${crypto.randomUUID()}`;
   const redis = createRedis(redisUrl);
   const queue = createQueueClient(redis, prefix);
@@ -60,9 +85,18 @@ it("[SC-ING-024] a restarted worker recovers pending completion jobs without que
       expect(await queue.queue("system").getJobScheduler(RUN_COMPLETION_SWEEP_SCHEDULER_ID)).toBeDefined();
       await expect.poll(async () => (await saved()).completionDispatchPending, { timeout: 15_000 }).toBe(false);
       await expect.poll(async () => (await saved()).completionDomainReceivedAt).not.toBeNull();
-      expect((await queue.queue("flaky-analysis").getJobs(["waiting"])).map(({ id }) => id)).toEqual([
-        `flaky-analysis_${run.id}`,
+      const analysisQueue = queue.queue("flaky-analysis");
+      const analysisId = `flaky-analysis_${run.id}`;
+      await expect
+        .poll(async () => (await analysisQueue.getJob(analysisId))?.getState(), { timeout: 15_000 })
+        .toBe("completed");
+      expect((await analysisQueue.getJobs(["waiting", "active", "completed"])).map(({ id }) => id)).toEqual([
+        analysisId,
       ]);
+      expect(await database.db.testCase.findUniqueOrThrow({ where: { id: testCase.id } })).toMatchObject({
+        flakyState: "SUSPECTED",
+        flakyScore: 35,
+      });
       const domainJob = await queue.queue("domain-events").getJob(`run.failed_${run.id}`);
       expect(domainJob?.data).toMatchObject(data);
       expect(domainJob?.opts.removeOnFail).toBe(true);

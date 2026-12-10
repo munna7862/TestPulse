@@ -34,7 +34,7 @@ export interface StartWorkersOptions {
 }
 
 function isProcessedJobName(name: string): name is ProcessedJobName {
-  return name !== "flaky-analysis" && Object.hasOwn(JOBS, name);
+  return Object.hasOwn(JOBS, name);
 }
 
 /**
@@ -64,7 +64,7 @@ export async function startWorkers({
   });
   const deps: ProcessorDeps = { redis: connection, now, queue: client, ...(db ? { db } : {}) };
 
-  const workers = QUEUES.filter((name) => name !== "flaky-analysis").map(
+  const workers = QUEUES.map(
     (queueName) =>
       new Worker(
         queueName,
