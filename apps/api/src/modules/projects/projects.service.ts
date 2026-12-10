@@ -2,6 +2,7 @@ import { createTenantDb, type PrismaClient } from "@testpulse/db";
 import {
   checkLimit,
   type CreateProjectBody,
+  FlakyThresholdWindowMessage,
   type OrgRole,
   type Project,
   rolesAtLeast,
@@ -127,17 +128,36 @@ export class ProjectService {
   }
 
   async update(ctx: TenantRequestContext, body: UpdateProjectBody): Promise<Project> {
-    const { count } = await createTenantDb(this.db, ctx).project.updateMany({
-      where: this.stillAllowed(ctx),
+    const tenant = createTenantDb(this.db, ctx);
+    const allowed = this.stillAllowed(ctx);
+    const { flakyWindow, flakyThreshold, trackedBranches } = body;
+    // The schema checks the pair when both are submitted. For a partial PATCH, check the
+    // counterpart in the UPDATE itself so overlapping writes cannot leave an unreachable threshold.
+    const currentSettingsGuard =
+      flakyWindow !== undefined && flakyThreshold === undefined
+        ? { flakyThreshold: { lt: flakyWindow } }
+        : flakyThreshold !== undefined && flakyWindow === undefined
+          ? { flakyWindow: { gt: flakyThreshold } }
+          : undefined;
+    const { count } = await tenant.project.updateMany({
+      where: { ...allowed, ...currentSettingsGuard },
       data: {
         ...(body.name === undefined ? {} : { name: body.name }),
         ...(body.description === undefined ? {} : { description: body.description }),
         ...(body.defaultBranch === undefined ? {} : { defaultBranch: body.defaultBranch }),
         ...(body.slaDays === undefined ? {} : { slaDays: body.slaDays }),
         ...(body.retentionDays === undefined ? {} : { retentionDays: body.retentionDays }),
+        ...(flakyWindow === undefined ? {} : { flakyWindow }),
+        ...(flakyThreshold === undefined ? {} : { flakyThreshold }),
+        ...(trackedBranches === undefined ? {} : { trackedBranches }),
       },
     });
-    if (count !== 1) throw await this.refusal(ctx);
+    if (count !== 1) {
+      if (currentSettingsGuard && (await tenant.project.count({ where: allowed })) === 1) {
+        throw new ApiError(400, FlakyThresholdWindowMessage);
+      }
+      throw await this.refusal(ctx, tenant);
+    }
     return this.get(ctx);
   }
 

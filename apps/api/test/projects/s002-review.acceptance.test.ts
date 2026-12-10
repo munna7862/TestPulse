@@ -171,7 +171,7 @@ describe("Acceptance S-002-review: contract details", () => {
     const orgId = await createOrg(owner, "rv2-mixed");
     const project = await createProject(owner, orgId, { name: "Stable" });
     for (const payload of [
-      { name: "x", flakyWindow: 20 },
+      { name: "x", runCounter: 20 },
       { name: "x", slug: "y" },
       { name: "x", orgId },
     ]) {
