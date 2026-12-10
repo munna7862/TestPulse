@@ -103,7 +103,7 @@ CompleteRunResponse = { runStatus: "RUNNING" | "PASSED" | "FAILED" | "CANCELLED"
   - Status is `CANCELLED` if any shard reported `interrupted`.
   - Otherwise `FAILED` if `failed > 0` (quarantined failures included; PRD §6).
   - Otherwise `PASSED`.
-  - The run's timestamp is the latest reported shard finish time. After commit, TestPulse emits `run:completed`, enqueues `flaky-analysis`, and enqueues `run.failed` or `run.recovered` when applicable. A passing run recovers if the preceding completed run by run number on the same branch failed. A pending dispatch survives an enqueue error and is retried by the worker.
+  - The run's timestamp is the latest reported shard finish time. After commit, TestPulse emits `run:completed`, enqueues `flaky-analysis`, and enqueues `run.failed` or `run.recovered` when applicable. A passing run recovers if the preceding completed run by run number on the same branch failed. A pending dispatch survives an enqueue error and is retried by the worker. For passed or failed runs, a separate pending analysis marker survives Redis job loss and clears only when scoring finishes.
 
 ## 4. Quarantined tests (reporter quarantine mode)
 

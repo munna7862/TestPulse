@@ -3,7 +3,7 @@ import type { Redis } from "ioredis";
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
-import { receiveRunCompletionEvent, sweepRunCompletions } from "./run-completion";
+import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
 
 /** Minimal Redis surface processors may use (keeps them testable with ioredis-mock). */
 export type ProcessorRedis = Pick<Redis, "get" | "set" | "del">;
@@ -43,7 +43,8 @@ export const processors: ProcessorMap = {
   },
   "system.run-completion-sweep": async (_data, deps) => {
     if (!deps.queue) throw new Error("Queue client is required for the run completion sweep.");
-    await sweepRunCompletions(requireDb(deps), deps.queue);
+    const db = requireDb(deps);
+    await Promise.all([sweepRunCompletions(db, deps.queue), sweepFlakyAnalyses(db, deps.queue)]);
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());

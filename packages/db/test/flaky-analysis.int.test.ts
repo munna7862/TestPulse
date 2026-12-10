@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { assessFinalizedRunBatch } from "../src/flaky-analysis";
+import { findPendingFlakyAnalyses, findPendingRunCompletions } from "../src/pending-run-completions";
 import { useTestDatabase } from "./harness";
 
 const database = useTestDatabase();
@@ -119,4 +120,85 @@ it("[SC-FLK-012] bounds database history per signal and persists only changed ca
   await assessFinalizedRunBatch(db, ctx, undefined, assess);
   if (cursor) await assessFinalizedRunBatch(db, ctx, cursor, assess);
   expect(await db.testCase.findUniqueOrThrow({ where: { id: withHistory.id } })).toEqual(saved);
+});
+
+it("[SC-FLK-013] keeps pending analysis through a partial batch and clears it only on committed completion", async () => {
+  const db = database.db;
+  const org = await db.organization.create({ data: { name: "Recover", slug: "recover" } });
+  const project = await db.project.create({ data: { orgId: org.id, name: "Active", slug: "active" } });
+  const deleted = await db.project.create({
+    data: { orgId: org.id, name: "Deleted", slug: "deleted", deletedAt: finishedAt },
+  });
+  const makeRun = (id: string, projectId = project.id, status: "PASSED" | "RUNNING" = "PASSED") =>
+    db.testRun.create({
+      data: {
+        id,
+        projectId,
+        runNumber: Number(id.at(-1)),
+        externalRunId: id,
+        branch: "main",
+        commitSha: "abcdef0",
+        ciProvider: "local",
+        runner: "playwright",
+        reporterVersion: "1",
+        shardTotal: 1,
+        status,
+        startedAt: finishedAt,
+        lastActivityAt: finishedAt,
+        finishedAt: status === "PASSED" ? finishedAt : null,
+        flakyAnalysisPending: true,
+      },
+    });
+  const run = await makeRun("pending-1");
+  const empty = await makeRun("pending-2");
+  await makeRun("pending-3", project.id, "RUNNING");
+  await makeRun("pending-4", deleted.id);
+  const suite = await db.testSuite.create({
+    data: { projectId: project.id, filePath: "tests/suite.spec.ts", name: "Suite" },
+  });
+  const cases = await db.testCase.createManyAndReturn({
+    data: Array.from({ length: 26 }, (_, i) => ({
+      projectId: project.id,
+      suiteId: suite.id,
+      identifier: String(i),
+      title: "Test",
+      titlePath: ["Test"],
+      lastStatus: "PASSED" as const,
+      lastSeenAt: finishedAt,
+    })),
+    select: { id: true },
+  });
+  await db.testResult.createMany({
+    data: cases.map(({ id: testCaseId }) => ({
+      projectId: project.id,
+      runId: run.id,
+      testCaseId,
+      status: "PASSED",
+      durationMs: 10,
+      retryCount: 0,
+      shardIndex: 1,
+    })),
+  });
+  const ids = async () => (await findPendingFlakyAnalyses(db)).map(({ id }) => id);
+  expect(await ids()).toEqual([run.id, empty.id]);
+  expect(await findPendingRunCompletions(db)).toHaveLength(0);
+  const ctx = { orgId: org.id, projectId: project.id, runId: run.id };
+  const keep: Parameters<typeof assessFinalizedRunBatch>[3] = ({ flakyState, flakyScore, lastFlakyAt }) => ({
+    flakyState,
+    flakyScore,
+    lastFlakyAt,
+  });
+  const cursor = await assessFinalizedRunBatch(db, ctx, undefined, keep);
+  expect(typeof cursor).toBe("string");
+  expect(await ids()).toEqual([run.id, empty.id]);
+  await expect(
+    assessFinalizedRunBatch(db, ctx, cursor, () => {
+      throw new Error("scoring interrupted");
+    }),
+  ).rejects.toThrow("scoring interrupted");
+  expect(await ids()).toEqual([run.id, empty.id]);
+  expect(await assessFinalizedRunBatch(db, ctx, cursor, keep)).toBeUndefined();
+  expect(await ids()).toEqual([empty.id]);
+  await assessFinalizedRunBatch(db, { ...ctx, runId: empty.id }, undefined, keep);
+  expect(await ids()).toEqual([]);
 });

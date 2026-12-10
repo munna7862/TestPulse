@@ -9,3 +9,18 @@ export async function findPendingRunCompletions(db: PrismaClient) {
     take: 50,
   });
 }
+
+/** Recover accepted queue jobs after Redis loss, without replaying completion-domain dispatch. */
+export async function findPendingFlakyAnalyses(db: PrismaClient) {
+  return await db.testRun.findMany({
+    where: {
+      flakyAnalysisPending: true,
+      status: { in: ["PASSED", "FAILED"] },
+      finishedAt: { not: null },
+      project: { deletedAt: null, org: { deletedAt: null } },
+    },
+    select: { id: true, projectId: true, project: { select: { orgId: true } } },
+    orderBy: { id: "asc" },
+    take: 50,
+  });
+}

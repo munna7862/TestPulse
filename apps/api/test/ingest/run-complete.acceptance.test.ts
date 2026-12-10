@@ -196,3 +196,17 @@ it("[SC-ING-008] serializes run finalization with a concurrent result batch", as
   expect(await database.db.testRun.findUniqueOrThrow({ where: { id: runId } })).toMatchObject(state);
   expect(observedStatuses).toEqual([state.status]);
 });
+
+it("[SC-FLK-013] marks only fully completed eligible runs for durable scoring", async () => {
+  const { authorization } = await tenant();
+  const runId = await start(authorization, 2);
+  const pending = async (id: string) =>
+    (await database.db.testRun.findUniqueOrThrow({ where: { id } })).flakyAnalysisPending;
+  expect((await complete(authorization, runId, 1)).statusCode).toBe(200);
+  expect(await pending(runId)).toBe(false);
+  expect((await complete(authorization, runId, 2)).statusCode).toBe(200);
+  expect(await pending(runId)).toBe(true);
+  const cancelled = await start(authorization);
+  expect((await complete(authorization, cancelled, 1, "interrupted")).statusCode).toBe(200);
+  expect(await pending(cancelled)).toBe(false);
+});

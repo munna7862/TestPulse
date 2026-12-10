@@ -41,6 +41,7 @@ async function finalizeRun(tx: TenantTransaction, runId: string, shardsCompleted
       shardsCompleted,
       lastActivityAt: now,
       completionDispatchPending: true,
+      flakyAnalysisPending: status === "PASSED" || status === "FAILED",
       completionDomainEvent,
       ...runCounterColumns(counters),
     },

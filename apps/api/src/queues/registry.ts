@@ -134,7 +134,7 @@ export function createQueueClient(
     async enqueue(name, data, opts) {
       const definition = JOBS[name];
       const parsed = definition.schema.parse(data);
-      const retriedBySweep = name === "run.failed" || name === "run.recovered";
+      const retriedBySweep = name === "run.failed" || name === "run.recovered" || name === "flaky-analysis";
       const job = await withTimeout(
         get(definition.queue).add(name, parsed, {
           ...(opts?.jobId ? { jobId: opts.jobId } : {}),
