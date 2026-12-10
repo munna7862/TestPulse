@@ -1,9 +1,11 @@
 "use client";
 
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Skeleton } from "@testpulse/ui";
+import Link from "next/link";
 import { Suspense } from "react";
 import { OnboardingChecklist } from "../../../components/OnboardingChecklist";
 import { ProjectRunList, RunListLoading } from "../../../components/ProjectRunList";
+import { flakyTestsDashboardPath } from "../../../lib/flaky-tests";
 import { getOnboardingStep } from "../../../lib/workspace";
 import { useWorkspace } from "../../../providers/WorkspaceProvider";
 
@@ -38,6 +40,15 @@ export default function RunsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Monitoring runs for {activeOrg.name} / {activeProject.name}.
           </p>
+        )}
+        {orgsStatus === "ready" && projectsStatus === "ready" && activeOrg && activeProject && (
+          <Link
+            className="mt-2 inline-block text-sm font-medium text-primary-link hover:underline"
+            href={flakyTestsDashboardPath(activeOrg.slug, activeProject.slug)}
+            prefetch={false}
+          >
+            View flaky tests
+          </Link>
         )}
       </header>
 
