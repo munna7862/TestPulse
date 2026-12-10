@@ -99,7 +99,12 @@ it("[SC-FLK-012] bounds database history per signal and persists only changed ca
       expect(history.map((v) => v.commitSha)).toEqual(
         [40, ...Array.from({ length: 20 }, (_, i) => 25 - i)].map((v) => v.toString(16).padStart(7, "0")),
       );
-      return { flakyState: "FLAKY", flakyScore: 90, lastFlakyAt: finishedAt };
+      return {
+        flakyState: "FLAKY",
+        flakyScore: 90,
+        lastFlakyAt: finishedAt,
+        transition: { id: "01HF7YAT000000000000000003", occurredAt: finishedAt },
+      };
     }
     expect(history).toHaveLength(1);
     return { flakyState: row.flakyState, flakyScore: row.flakyScore, lastFlakyAt: row.lastFlakyAt };

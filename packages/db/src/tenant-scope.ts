@@ -30,6 +30,7 @@ export const MODEL_SCOPE = {
   ApiKey: "project",
   TestSuite: "project",
   TestCase: "project",
+  FlakyStateChange: "project",
   TestRun: "project",
   TestRunShard: "project",
   TestResult: "project",
@@ -80,12 +81,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const EXECUTION_MODELS = new Set(["TestRun", "TestRunShard", "TestSuite", "TestCase", "TestResult", "TestResultBatch"]);
+const EXECUTION_MODELS = new Set([
+  "TestRun",
+  "TestRunShard",
+  "TestSuite",
+  "TestCase",
+  "TestResult",
+  "TestResultBatch",
+  "FlakyStateChange",
+]);
 const EXECUTION_COLLECTIONS = new Set([
   "testRuns",
   "shards",
   "testSuites",
   "testCases",
+  "flakyStateChanges",
   "testResults",
   "resultBatches",
 ]);
@@ -132,7 +142,7 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
   const scalarCount = operation === "aggregate" || operation === "groupBy";
   if (usesExecutionRelation(base, model === "Project" || (isExecutionModel && model !== "TestResult"), scalarCount)) {
     throw new TenantScopeError(
-      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, and TestResultBatch through their project-scoped delegates.",
+      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch and FlakyStateChange through their project-scoped delegates.",
     );
   }
 
