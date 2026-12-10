@@ -30,6 +30,7 @@ const resultFields = {
       title: true,
       titlePath: true,
       isQuarantined: true,
+      flakyState: true,
       runnerProject: true,
       suite: { select: { filePath: true } },
     },

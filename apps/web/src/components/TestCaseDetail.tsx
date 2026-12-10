@@ -9,12 +9,12 @@ import { failureText, isRunAccessError, resolveRunProject } from "../lib/run-det
 import { getRunResult, runDashboardPath } from "../lib/runs";
 import { getTestCase, getTestCaseHistory, testCaseDashboardPath } from "../lib/test-case-detail";
 import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
+import { FlakyBadge } from "./FlakyBadge";
 
 const queryOptions = { retry: false, gcTime: 0 } as const;
 const link = "font-medium text-primary-link hover:underline";
 const panel = "space-y-3 rounded-lg border border-border bg-card p-4";
 const resultBadges = { PASSED: "passed", FAILED: "failed", SKIPPED: "skipped", FLAKY: "flaky" } as const;
-const flakyLabels = { STABLE: "Stable", SUSPECTED: "Suspected flaky", FLAKY: "Flaky" } as const;
 const formatDuration = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`);
 const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
@@ -318,8 +318,9 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
           </div>
           <div>
             <dt className="font-medium">Flaky state</dt>
-            <dd>
-              {flakyLabels[data.flakyState]} · score {data.flakyScore}/100
+            <dd className="flex flex-wrap items-center gap-2">
+              {data.flakyState === "STABLE" ? <span>Stable</span> : <FlakyBadge state={data.flakyState} />}
+              <span>Score {data.flakyScore}/100</span>
             </dd>
           </div>
           <div>

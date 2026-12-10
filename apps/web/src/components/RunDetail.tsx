@@ -28,6 +28,8 @@ import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { useProjectRunRealtime } from "../lib/use-project-run-realtime";
 import { LivePollingNotice } from "./LivePollingNotice";
 
+import { FlakyBadge } from "./FlakyBadge";
+
 const options = { retry: false, gcTime: 0 } as const;
 
 function Loading({ label }: { label: string }) {
@@ -162,7 +164,12 @@ function ResultRow({
         ) : (
           <p className="break-all text-sm font-semibold">{result.title}</p>
         )}
-        <StatusBadge status={resultBadges[result.status]} size="sm" />
+        <StatusBadge
+          status={resultBadges[result.status]}
+          {...(result.status === "FLAKY" ? { label: "Passed on retry" } : {})}
+          size="sm"
+        />
+        <FlakyBadge state={result.flakyState} />
         {result.status === "FAILED" && (
           <Button
             variant="outline"

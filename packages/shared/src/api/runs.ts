@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FlakyStateSchema } from "../events/flaky";
 import { RunCountersSchema } from "../events/run";
 import { apiSuccess } from "./envelope";
 import { StartRunBodySchema } from "./ingest";
@@ -98,6 +99,8 @@ const runResultListItem = z.strictObject({
   filePath: z.string(),
   runnerProject: z.string().nullable(),
   isQuarantined: z.boolean(),
+  // Current case classification, not the historical execution outcome. Older API responses omit it.
+  flakyState: FlakyStateSchema.optional(),
   retryCount: nonnegative,
   durationMs: nonnegative,
   shardIndex: z.int().positive(),
