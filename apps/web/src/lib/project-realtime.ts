@@ -1,4 +1,5 @@
 import {
+  FlakyStateRealtimeEventSchema,
   type RealtimeClientEvents,
   RealtimeProjectRequestSchema,
   type RealtimeServerEvents,
@@ -23,10 +24,11 @@ function socketOrigin(endpoint: string): string | undefined {
 }
 
 /** Project-scoped connection; live messages only tell the caller to refetch authoritative REST data. */
-export function watchProjectRuns({
+export function watchProject({
   endpoint,
   projectId,
   runId,
+  flaky,
   catchUp,
   accessChanged,
   degradedChanged,
@@ -34,6 +36,7 @@ export function watchProjectRuns({
   endpoint: string;
   projectId: string;
   runId?: string;
+  flaky?: { orgId: string; testCaseId?: string };
   catchUp: () => void;
   accessChanged: () => void;
   degradedChanged?: (enabled: boolean) => void;
@@ -160,30 +163,43 @@ export function watchProjectRuns({
         accessChanged();
         close(true, true); // A downgrade may still permit reading after reauthorization.
       });
-      for (const type of ["run:started", "run:progress", "run:completed"] as const) {
-        socket.on(type, (value: unknown) => {
-          if (!joined || !active()) return;
-          const event = RunRealtimeEventSchema.safeParse(value);
-          if (!event.success || event.data.type !== type || event.data.projectId !== projectId) return;
-          if (runId !== undefined && event.data.payload.runId !== runId) return;
-          const { eventId } = event.data;
-          if (seen.delete(eventId)) {
-            seen.add(eventId);
-            return;
-          }
+      function refreshUnseen(eventId: string) {
+        if (seen.delete(eventId)) {
           seen.add(eventId);
-          if (seen.size > 512) {
-            const oldest = seen.values().next().value;
-            if (oldest !== undefined) seen.delete(oldest);
-          }
-          refreshSoon();
+          return;
+        }
+        seen.add(eventId);
+        if (seen.size > 512) {
+          const oldest = seen.values().next().value;
+          if (oldest !== undefined) seen.delete(oldest);
+        }
+        refreshSoon();
+      }
+      if (flaky) {
+        socket.on("testcase:flaky-changed", (value: unknown) => {
+          if (!joined || !active()) return;
+          const event = FlakyStateRealtimeEventSchema.safeParse(value);
+          if (!event.success || event.data.projectId !== projectId || event.data.orgId !== flaky.orgId) return;
+          if (flaky.testCaseId !== undefined && event.data.payload.testCaseId !== flaky.testCaseId) return;
+          refreshUnseen(event.data.eventId);
         });
+      } else {
+        for (const type of ["run:started", "run:progress", "run:completed"] as const) {
+          socket.on(type, (value: unknown) => {
+            if (!joined || !active()) return;
+            const event = RunRealtimeEventSchema.safeParse(value);
+            if (!event.success || event.data.type !== type || event.data.projectId !== projectId) return;
+            if (runId !== undefined && event.data.payload.runId !== runId) return;
+            refreshUnseen(event.data.eventId);
+          });
+        }
       }
       socket.connect();
     } catch (error) {
       if (stopped || attempt.signal.aborted) return;
       if (error instanceof ApiClientError && [401, 403].includes(error.status)) {
         stopPolling();
+        if (flaky) accessChanged();
         return;
       }
       waitForLive();
@@ -204,3 +220,5 @@ export function watchProjectRuns({
     current?.disconnect();
   };
 }
+
+export const watchProjectRuns = watchProject;

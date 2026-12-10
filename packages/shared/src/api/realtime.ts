@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FlakyStateRealtimeEvent } from "../events/flaky";
 import type { RunRealtimeEvent } from "../events/run";
 import { ProjectIdSchema } from "./projects";
 
@@ -21,4 +22,7 @@ export interface RealtimeClientEvents {
 
 export type RealtimeServerEvents = {
   [Type in RunRealtimeEvent["type"]]: (event: Extract<RunRealtimeEvent, { type: Type }>) => void;
-} & { "access:revoked": (request: ProjectRequest) => void };
+} & {
+  "access:revoked": (request: ProjectRequest) => void;
+  "testcase:flaky-changed": (event: FlakyStateRealtimeEvent) => void;
+};

@@ -151,3 +151,102 @@ test("[SC-FLK-010] retries transient errors and clears rows and navigation on ac
   await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Previous page" })).toHaveCount(0);
 });
+
+async function mockFlakySocket(page: Page) {
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    route.fulfill({ json: { ticket: "a".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } }),
+  );
+  const joins: unknown[] = [];
+  let send: ((type: string, body: unknown) => void) | undefined;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((message) => {
+      if (typeof message !== "string") return;
+      if (message.startsWith("40")) ws.send('40{"sid":"flaky"}');
+      const packet = /^42(\d+)(\[.*\])$/.exec(message);
+      if (!packet?.[2]) return;
+      joins.push(JSON.parse(packet[2]) as unknown);
+      ws.send(`43${packet[1]}[{"ok":true}]`);
+      send = (type, body) => ws.send(`42${JSON.stringify([type, body])}`);
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+  return {
+    joins,
+    emit(type: string, body: unknown) {
+      if (!send) throw new Error("Project socket has not joined");
+      send(type, body);
+    },
+  };
+}
+
+const transition = {
+  type: "testcase:flaky-changed",
+  eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+  version: 1,
+  occurredAt: createdAt,
+  orgId,
+  projectId: apiId,
+  payload: { testCaseId: caseId, flakyState: "FLAKY", flakyScore: 81 },
+};
+
+test("[SC-FLK-009] refreshes ranked rows from REST and clears them on project revocation", async ({ page }) => {
+  await mockWorkspace(page);
+  const socket = await mockFlakySocket(page);
+  let rows = [ranked(caseId, "Before state change", 40, "SUSPECTED")];
+  let reads = 0;
+  await page.route(`**/api/v1/projects/${apiId}/flaky-tests`, (route) => {
+    reads++;
+    return route.fulfill({ json: pageResponse(rows) });
+  });
+  await page.goto(path);
+  await expect.poll(() => socket.joins).toEqual([["join:project", { projectId: apiId }]]);
+  await expect.poll(() => reads).toBeGreaterThanOrEqual(2); // Initial REST and post-join catch-up.
+  await expect(page.getByRole("link", { name: "Before state change" })).toBeVisible();
+
+  rows = [ranked(otherCaseId, "REST-ranked replacement", 92, "FLAKY")];
+  socket.emit(transition.type, transition);
+  await expect(page.getByRole("link", { name: "REST-ranked replacement" })).toBeVisible();
+  await expect(page.getByText("92/100")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Before state change" })).toHaveCount(0);
+
+  socket.emit("access:revoked", { projectId: apiId });
+  await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "REST-ranked replacement" })).toHaveCount(0);
+});
+
+test("[SC-FLK-009] updates the current case score without reloading its execution history", async ({ page }) => {
+  await mockWorkspace(page);
+  const socket = await mockFlakySocket(page);
+  let score = 40;
+  let reads = 0;
+  let historyReads = 0;
+  const endpoint = `**/api/v1/projects/${apiId}/test-cases/${caseId}`;
+  await page.route(endpoint, (route) => {
+    reads++;
+    const record = ranked(caseId, "Sign-in history", score, score === 40 ? "SUSPECTED" : "FLAKY");
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...record,
+          suite: { name: record.suite.name, filePath: record.suite.filePath },
+          latestFailure: null,
+        },
+      },
+    });
+  });
+  await page.route(`${endpoint}/history`, (route) => {
+    historyReads++;
+    return route.fulfill({ json: { success: true, data: [] } });
+  });
+  await page.goto(`/o/example/p/api/tests/${caseId}`);
+  await expect.poll(() => socket.joins).toEqual([["join:project", { projectId: apiId }]]);
+  await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText("Suspected flaky · score 40/100")).toBeVisible();
+  await expect(page.getByText("No executions recorded yet.")).toBeVisible();
+  const before = historyReads;
+  score = 93;
+  socket.emit(transition.type, transition);
+  await expect(page.getByText("Flaky · score 93/100")).toBeVisible();
+  expect(historyReads).toBe(before);
+});

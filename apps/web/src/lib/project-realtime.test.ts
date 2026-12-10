@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { watchProjectRuns } from "./project-realtime";
+import { watchProject, watchProjectRuns } from "./project-realtime";
 
 const projectId = "01950000-0000-7000-8000-000000000101";
 const orgId = "01950000-0000-7000-8000-000000000001";
@@ -225,5 +225,60 @@ it("[SC-RT-009] clears polling on a denied join and leaves reauthorization to RE
   expect(accessChanged).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(15_000);
   expect(catchUp).toHaveBeenCalledOnce();
+  stop();
+});
+
+it("[SC-FLK-009] only refreshes from a validated, unseen flaky transition for the current project and case", async () => {
+  vi.useFakeTimers();
+  const first = peer();
+  const next = peer();
+  createSocket.mockReturnValueOnce(first).mockReturnValueOnce(next);
+  request.mockResolvedValue({ ticket: "a".repeat(43) });
+  const catchUp = vi.fn();
+  const testCaseId = "01950000-0000-7000-8000-000000000301";
+  const event = {
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    version: 1,
+    type: "testcase:flaky-changed",
+    occurredAt: now,
+    orgId,
+    projectId,
+    payload: { testCaseId, flakyState: "FLAKY", flakyScore: 80 },
+  };
+  const stop = watchProject({
+    endpoint: "https://api.testpulse.test",
+    projectId,
+    catchUp,
+    accessChanged: vi.fn(),
+    flaky: { orgId, testCaseId },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  first.fire(event.type, event); // Before join.
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).not.toHaveBeenCalled();
+
+  await first.fire("connect");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledOnce();
+  first.fire(event.type, { ...event, orgId: projectId });
+  first.fire(event.type, { ...event, projectId: orgId });
+  first.fire(event.type, { ...event, version: 2 });
+  first.fire(event.type, { ...event, payload: { ...event.payload, testCaseId: projectId } });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledOnce();
+
+  first.fire(event.type, event);
+  first.fire(event.type, event);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledTimes(2);
+
+  first.fire("disconnect");
+  await vi.advanceTimersByTimeAsync(2_000);
+  await next.fire("connect");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledTimes(3);
+  next.fire(event.type, event);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledTimes(3);
   stop();
 });
