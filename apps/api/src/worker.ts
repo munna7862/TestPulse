@@ -2,6 +2,8 @@ import type { PrismaClient } from "@testpulse/db";
 import { Worker } from "bullmq";
 import type { FastifyBaseLogger } from "fastify";
 import { createRedis, type Redis } from "./lib/redis";
+import { resolveProjectRoomVersion } from "./plugins/tenant-context";
+import { createVersionedRealtimePublisher } from "./realtime/publisher";
 import {
   processors as defaultProcessors,
   type ProcessedJobName,
@@ -62,7 +64,21 @@ export async function startWorkers({
   const client = createQueueClient(connection, prefix, {
     onError: (error) => log.error({ err: error }, "queue error"),
   });
+  const realtimeRedis = db ? createRedis(redisUrl, { failFast: true }) : undefined;
+  if (realtimeRedis) {
+    realtimeRedis.on("error", (error) => log.error({ err: error }, "worker realtime Redis error"));
+    void realtimeRedis
+      .connect()
+      .catch((error: unknown) =>
+        log.warn({ err: error }, "worker realtime Redis connection failed; delivery remains pending"),
+      );
+  }
   const deps: ProcessorDeps = { redis: connection, now, queue: client, ...(db ? { db } : {}) };
+  if (db && realtimeRedis) {
+    deps.realtime = createVersionedRealtimePublisher(realtimeRedis.publish.bind(realtimeRedis), (orgId, projectId) =>
+      resolveProjectRoomVersion(db, orgId, projectId),
+    );
+  }
 
   const workers = QUEUES.map(
     (queueName) =>
@@ -115,6 +131,7 @@ export async function startWorkers({
     ]);
   } catch (error) {
     connection.disconnect();
+    realtimeRedis?.disconnect();
     await Promise.allSettled([...workers.map((worker) => worker.close(true)), client.close()]);
     throw error;
   } finally {
@@ -128,6 +145,7 @@ export async function startWorkers({
       await Promise.all(workers.map((worker) => worker.close()));
       await client.close();
       connection.disconnect();
+      realtimeRedis?.disconnect();
       log.info("workers stopped");
     },
   };

@@ -1,7 +1,14 @@
 import { Emitter } from "@socket.io/redis-emitter";
-import { RunRealtimeEventSchema, type RunRealtimeEvent } from "@testpulse/shared";
+import {
+  FlakyStateRealtimeEventSchema,
+  RunRealtimeEventSchema,
+  type FlakyStateRealtimeEvent,
+  type RunRealtimeEvent,
+} from "@testpulse/shared";
 import { ulid } from "ulid";
 import { projectRoom } from "./project-rooms";
+
+type ProjectEvent = RunRealtimeEvent | FlakyStateRealtimeEvent;
 
 type Unstamped<Event> = Event extends RunRealtimeEvent ? Omit<Event, "eventId" | "version"> : never;
 
@@ -12,15 +19,25 @@ interface RedisPublisher {
 export class RealtimePublisher {
   constructor(
     private readonly redis: RedisPublisher,
-    private readonly resolveRoom: (event: RunRealtimeEvent) => Promise<string | null> = (event) =>
+    private readonly resolveRoom: (event: ProjectEvent) => Promise<string | null> = (event) =>
       Promise.resolve(`project:${event.projectId}`),
   ) {}
 
   /** Call after the transaction commits, using its UTC commit timestamp. */
   async emit(input: Unstamped<RunRealtimeEvent>): Promise<RunRealtimeEvent> {
     const event = RunRealtimeEventSchema.parse({ ...input, eventId: ulid(), version: 1 });
+    await this.publish(event);
+    return event;
+  }
+
+  /** A durable event already has an ID; retry its original envelope. */
+  async emitFlakyStateChange(event: FlakyStateRealtimeEvent): Promise<boolean> {
+    return await this.publish(FlakyStateRealtimeEventSchema.parse(event));
+  }
+
+  private async publish(event: ProjectEvent): Promise<boolean> {
     const room = await this.resolveRoom(event);
-    if (!room) return event;
+    if (!room) return false;
     let publication: Promise<number> | undefined;
     // The emitter publishes synchronously and discards the Redis promise. Capture it per event
     // so a rejection is observable by this caller, even when several events are in flight.
@@ -30,9 +47,9 @@ export class RealtimePublisher {
       },
     });
     emitter.to(room).emit(event.type, event);
-    if (!publication) throw new Error("Socket.IO did not publish the run event");
+    if (!publication) throw new Error("Socket.IO did not publish the project event");
     await publication;
-    return event;
+    return true;
   }
 }
 

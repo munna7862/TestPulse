@@ -51,6 +51,11 @@ RealtimeEnvelope<T> = {
 | `annotation:created` | `project:{id}` | `{ annotationId, testCaseId, authorId }` | Annotation API | Refetch the feed if that test is open |
 | `notification:new` | `user:{id}` | `{ notificationId, type, title, linkPath }` | Notification router | Increment the badge; prepend to the popover |
 
+Flaky state changes are recovered from the database outbox by the completion sweep. Realtime
+publication and internal domain receipt are acknowledged separately. After a transport or
+worker failure, a publication may be retried with the same ID; consumers deduplicate and
+use REST to resolve the current state. A Redis publish receipt is not a client receipt.
+
 Rules:
 
 - Run event schemas are exported by `@testpulse/shared`. They require a project ID, use uppercase run and result statuses, and reject unknown fields.

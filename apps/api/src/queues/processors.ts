@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@testpulse/db";
 import type { Redis } from "ioredis";
+import type { RealtimePublisher } from "../realtime/publisher";
+import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
@@ -13,6 +15,7 @@ export interface ProcessorDeps {
   now: () => Date;
   db?: PrismaClient;
   queue?: Pick<QueueClient, "enqueue">;
+  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange">;
 }
 
 export type Processor<N extends JobName> = (data: JobData<N>, deps: ProcessorDeps) => Promise<void>;
@@ -44,10 +47,21 @@ export const processors: ProcessorMap = {
   "system.run-completion-sweep": async (_data, deps) => {
     if (!deps.queue) throw new Error("Queue client is required for the run completion sweep.");
     const db = requireDb(deps);
-    await Promise.all([sweepRunCompletions(db, deps.queue), sweepFlakyAnalyses(db, deps.queue)]);
+    await Promise.all([
+      sweepRunCompletions(db, deps.queue),
+      sweepFlakyAnalyses(db, deps.queue),
+      ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
+    ]);
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
+  },
+  "test.flaky_realtime": async (data, deps) => {
+    if (!deps.realtime) throw new Error("Realtime publisher is required for flaky state delivery");
+    await publishFlakyStateChange(requireDb(deps), deps.realtime, data, deps.now);
+  },
+  "test.flaky_detected": async (data, deps) => {
+    await receiveFlakyStateChange(requireDb(deps), data, deps.now());
   },
   "run.failed": async (data, deps) => {
     await receiveRunCompletionEvent(requireDb(deps), data, "FAILED", deps.now());

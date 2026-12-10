@@ -1,5 +1,6 @@
 import {
   AssignableOrgRoleSchema,
+  FlakyStateEventJobSchema,
   OrgIdSchema,
   OrgRoleSchema,
   ProjectIdSchema,
@@ -40,6 +41,8 @@ export const JOBS = {
   "flaky-analysis": { queue: "flaky-analysis", schema: RunCompletionJobSchema },
   "run.failed": { queue: "domain-events", schema: RunCompletionJobSchema },
   "run.recovered": { queue: "domain-events", schema: RunCompletionJobSchema },
+  "test.flaky_realtime": { queue: "system", schema: FlakyStateEventJobSchema },
+  "test.flaky_detected": { queue: "domain-events", schema: FlakyStateEventJobSchema },
   "member.access_changed": {
     queue: "domain-events",
     schema: z
@@ -134,7 +137,12 @@ export function createQueueClient(
     async enqueue(name, data, opts) {
       const definition = JOBS[name];
       const parsed = definition.schema.parse(data);
-      const retriedBySweep = name === "run.failed" || name === "run.recovered" || name === "flaky-analysis";
+      const retriedBySweep =
+        name === "run.failed" ||
+        name === "run.recovered" ||
+        name === "flaky-analysis" ||
+        name === "test.flaky_detected" ||
+        name === "test.flaky_realtime";
       const job = await withTimeout(
         get(definition.queue).add(name, parsed, {
           ...(opts?.jobId ? { jobId: opts.jobId } : {}),

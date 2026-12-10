@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { assessFinalizedRunBatch } from "../src/flaky-analysis";
+import { findPendingFlakyStateChanges } from "../src/pending-flaky-state-changes";
 import { createTenantDb } from "../src/tenant-client";
 import { useTestDatabase } from "./harness";
 
@@ -105,6 +106,9 @@ it("[SC-FLK-014] records only committed state changes and keeps them in their ca
   ]);
   expect(await tenant.testCase.findFirst({ where: { id: ids[0] } })).toMatchObject({ flakyScore: 40 });
   expect(await other.flakyStateChange.findMany()).toEqual([]);
+  expect(await findPendingFlakyStateChanges(db)).toEqual([
+    { id: first, projectId: project.id, project: { orgId: org.id } },
+  ]);
   await expect(
     other.flakyStateChange.create({
       data: {
@@ -133,4 +137,11 @@ it("[SC-FLK-014] records only committed state changes and keeps them in their ca
     { id: first, previousState: "STABLE", flakyState: "SUSPECTED" },
     { id: second, previousState: "SUSPECTED", flakyState: "STABLE" },
   ]);
+  await tenant.flakyStateChange.updateMany({
+    where: { id: first },
+    data: { realtimePublishedAt: now, domainReceivedAt: now },
+  });
+  expect((await findPendingFlakyStateChanges(db)).map((row) => row.id)).toEqual([second]);
+  await tenant.project.updateMany({ where: { id: project.id }, data: { deletedAt: now } });
+  expect(await findPendingFlakyStateChanges(db)).toEqual([]);
 });
