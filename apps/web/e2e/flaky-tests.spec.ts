@@ -242,11 +242,13 @@ test("[SC-FLK-009] updates the current case score without reloading its executio
   await page.goto(`/o/example/p/api/tests/${caseId}`);
   await expect.poll(() => socket.joins).toEqual([["join:project", { projectId: apiId }]]);
   await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
-  await expect(page.getByText("Suspected flaky · score 40/100")).toBeVisible();
+  await expect(page.getByText("Suspected flaky", { exact: true })).toBeVisible();
+  await expect(page.getByText("Score 40/100", { exact: true })).toBeVisible();
   await expect(page.getByText("No executions recorded yet.")).toBeVisible();
   const before = historyReads;
   score = 93;
   socket.emit(transition.type, transition);
-  await expect(page.getByText("Flaky · score 93/100")).toBeVisible();
+  await expect(page.getByText("Confirmed flaky", { exact: true })).toBeVisible();
+  await expect(page.getByText("Score 93/100", { exact: true })).toBeVisible();
   expect(historyReads).toBe(before);
 });

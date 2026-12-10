@@ -8,6 +8,7 @@ import { listFlakyTests } from "../lib/flaky-tests";
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
+import { FlakyBadge } from "./FlakyBadge";
 
 const link = "font-medium text-primary-link hover:underline";
 const queryOptions = { retry: false, gcTime: 0 } as const;
@@ -98,9 +99,9 @@ function Ranking({ orgSlug, projectSlug, workspace, retry }: Slugs & { workspace
                   ) : (
                     <span className="break-all">{row.title}</span>
                   )}
-                  <span className="text-sm">
-                    {row.flakyState === "FLAKY" ? "Confirmed flaky" : "Suspected flaky"}
-                    <span className="ml-2 font-semibold">
+                  <span className="flex flex-wrap items-center gap-2 text-sm">
+                    <FlakyBadge state={row.flakyState} />
+                    <span className="font-semibold">
                       Score <span>{row.flakyScore}/100</span>
                     </span>
                   </span>

@@ -55,7 +55,7 @@ const run = {
   counters: { total: 2, passed: 1, failed: 1, skipped: 0, flaky: 0, quarantinedFailed: 0 },
 };
 
-function result(id: string, title: string, status: "FAILED" | "PASSED") {
+function result(id: string, title: string, status: "FAILED" | "PASSED" | "FLAKY") {
   return {
     id,
     runId,
@@ -435,4 +435,43 @@ test("[SC-DASH-005] retries history, preserves an empty case and hides protected
   await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
   await expect(page.getByText(caseResult.title, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Execution history" })).toHaveCount(0);
+});
+
+test("[SC-FLK-015] identifies flaky tests separately from their individual run outcomes", async ({ page }) => {
+  await mockWorkspace(page);
+  const rows = [
+    { ...result("known", "Recently passed", "PASSED"), flakyState: "FLAKY" },
+    { ...result("suspected", "Fails intermittently", "FAILED"), flakyState: "SUSPECTED" },
+    { ...result("stable", "First failure", "FAILED"), flakyState: "STABLE" },
+    result("older", "Missing detection data", "PASSED"),
+    { ...result("retry", "Recovered in this run", "FLAKY"), flakyState: "STABLE" },
+  ];
+  await page.route(
+    (url) => url.pathname === summaryApi,
+    (route) => route.fulfill({ json: ok(run) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi,
+    (route) => route.fulfill({ json: paged(rows) }),
+  );
+  await page.goto(runPath);
+  const confirmed = page.getByRole("listitem").filter({ hasText: "Recently passed" });
+  const suspected = page.getByRole("listitem").filter({ hasText: "Fails intermittently" });
+  await expect(confirmed.getByText("Passed", { exact: true })).toBeVisible();
+  await expect(confirmed.getByText("Confirmed flaky")).toBeVisible();
+  await expect(suspected.getByText("Failed", { exact: true })).toBeVisible();
+  await expect(suspected.getByText("Suspected flaky")).toBeVisible();
+  const retried = page.getByRole("listitem").filter({ hasText: "Recovered in this run" });
+  await expect(retried.getByText("Passed on retry")).toBeVisible();
+  for (const title of ["First failure", "Missing detection data", "Recovered in this run"]) {
+    const row = page.getByRole("listitem").filter({ hasText: title });
+    await expect(row).toBeVisible();
+    await expect(row.getByText(/confirmed flaky|suspected flaky/i)).toHaveCount(0);
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

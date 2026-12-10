@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FlakyStateSchema } from "../events/flaky";
 import { apiSuccess } from "./envelope";
 import { StartRunBodySchema } from "./ingest";
 import { hasNoNul } from "./orgs";
@@ -20,13 +21,12 @@ export const TestCaseHistoryQuerySchema = z.strictObject({
     .default(20),
 });
 
-const flakyState = z.enum(["STABLE", "SUSPECTED", "FLAKY"]);
 const searchText = z.string().trim().min(1).max(200).refine(hasNoNul);
 
 export const TestCaseListQuerySchema = z.strictObject({
   q: searchText.optional(),
   status: ResultStatusSchema.optional(),
-  flakyState: flakyState.optional(),
+  flakyState: FlakyStateSchema.optional(),
   quarantined: z
     .enum(["true", "false"])
     .transform((value) => value === "true")
@@ -59,7 +59,7 @@ export const TestCaseDetailSchema = z.strictObject({
   labels: z.array(z.string()),
   lastStatus: ResultStatusSchema,
   lastSeenAt: z.iso.datetime(),
-  flakyState,
+  flakyState: FlakyStateSchema,
   flakyScore: z.int().min(0).max(100),
   lastFlakyAt: z.iso.datetime().nullable(),
   isQuarantined: z.boolean(),
@@ -89,7 +89,7 @@ export const FlakyTestListQuerySchema = TestCaseListQuerySchema.pick({ limit: tr
 export const FlakyTestListCursorSchema = TestCaseListCursorSchema.extend({
   flakyScore: TestCaseDetailSchema.shape.flakyScore,
 });
-export const RankedFlakyStateSchema = flakyState.exclude(["STABLE"]);
+export const RankedFlakyStateSchema = FlakyStateSchema.exclude(["STABLE"]);
 const FlakyTestListItemSchema = TestCaseListItemSchema.extend({
   flakyState: RankedFlakyStateSchema,
   lastFlakyAt: TestCaseDetailSchema.shape.lastFlakyAt,

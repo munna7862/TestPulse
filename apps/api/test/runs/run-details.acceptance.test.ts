@@ -165,3 +165,27 @@ it("[SC-SEC-001] hides results belonging to another run or project", async () =>
     expect((await callAs(app, viewer, "GET", `${results}?${query}`)).statusCode).toBe(400);
   }
 });
+
+it("[SC-FLK-015] projects each case’s current flaky state without changing its run result", async () => {
+  const { viewer, results, first, second, passed } = await seed();
+  await database.db.testCase.update({
+    where: { id: passed.testCaseId },
+    data: { flakyState: "FLAKY", flakyScore: 88 },
+  });
+  await database.db.testCase.update({
+    where: { id: first.testCaseId },
+    data: { flakyState: "SUSPECTED", flakyScore: 35 },
+  });
+  const page = await callAs(app, viewer, "GET", results);
+  expect(page.statusCode).toBe(200);
+  expect(page.json<unknown>()).toMatchObject({
+    data: [
+      { id: second.id, status: "FAILED", flakyState: "STABLE" },
+      { id: first.id, status: "FAILED", flakyState: "SUSPECTED" },
+      { id: passed.id, status: "PASSED", flakyState: "FLAKY" },
+    ],
+  });
+  const detail = await callAs(app, viewer, "GET", `${results}/${passed.id}`);
+  expect(detail.statusCode).toBe(200);
+  expect(detail.json<unknown>()).toMatchObject({ data: { status: "PASSED", flakyState: "FLAKY" } });
+});
