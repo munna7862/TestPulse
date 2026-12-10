@@ -271,3 +271,168 @@ test("[SC-RT-007] refreshes a run in place without reloading failure details and
   await expect(page.getByText(stack, { exact: true })).toHaveCount(0);
   await expect(page.getByText(second.title, { exact: true })).toHaveCount(0);
 });
+
+const linkedCaseId = "01950000-0000-7000-8000-000000000221";
+const caseApi = `/api/v1/projects/${linkedProject}/test-cases/${linkedCaseId}`;
+const casePath = `/o/example/p/service/tests/${linkedCaseId}`;
+const caseResult = { ...result("checkout-failure", "Checks exact totals", "FAILED"), testCaseId: linkedCaseId };
+const caseInfo = {
+  id: linkedCaseId,
+  projectId: linkedProject,
+  title: caseResult.title,
+  titlePath: caseResult.titlePath,
+  runnerProject: "chromium",
+  suite: { name: "Checkout suite", filePath: "tests/checkout.spec.ts" },
+  tags: ["@smoke"],
+  labels: ["payments"],
+  lastStatus: "FAILED",
+  lastSeenAt: startedAt,
+  flakyState: "SUSPECTED",
+  flakyScore: 35,
+  lastFlakyAt: null,
+  isQuarantined: false,
+  latestFailure: { runId, resultId: caseResult.id },
+};
+const caseHistory = [
+  {
+    id: caseResult.id,
+    runId,
+    runNumber: 12,
+    branch: "release",
+    status: "FAILED",
+    retryCount: 0,
+    durationMs: 1300,
+    createdAt: startedAt,
+  },
+  {
+    id: "past-case-result",
+    runId: "older",
+    runNumber: 9,
+    branch: "main",
+    status: "PASSED",
+    retryCount: 0,
+    durationMs: 750,
+    createdAt: startedAt,
+  },
+];
+
+test("[SC-DASH-005] follows a run result to scoped test history, trend, and lazy failure details", async ({
+  page,
+  context,
+}) => {
+  await mockWorkspace(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  let failureRequests = 0;
+  const requestedBranches: Array<string | null> = [];
+  await page.route(
+    (url) => url.pathname === summaryApi,
+    (route) => route.fulfill({ json: ok(run) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi,
+    (route) => route.fulfill({ json: paged([caseResult]) }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) => route.fulfill({ json: ok(caseInfo) }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => {
+      const branch = new URL(route.request().url()).searchParams.get("branch");
+      requestedBranches.push(branch);
+      return route.fulfill({ json: ok(branch ? caseHistory.filter((row) => row.branch === branch) : caseHistory) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi + "/" + caseResult.id,
+    (route) => {
+      failureRequests += 1;
+      return route.fulfill({
+        json: ok({ ...caseResult, errorMessage: ansi + "[31m" + message + ansi + "[0m", stackTrace: stack }),
+      });
+    },
+  );
+
+  await page.goto(runPath);
+  const titleLink = page.getByRole("link", { name: caseResult.title, exact: true });
+  await expect(titleLink).toHaveAttribute("href", casePath);
+  await titleLink.press("Enter");
+  await expect(page.getByRole("heading", { name: caseResult.title })).toBeVisible();
+  const breadcrumb = page.getByRole("navigation", { name: "Test case breadcrumb" });
+  await expect(breadcrumb).toContainText("Service");
+  await expect(breadcrumb).toContainText("Checkout suite");
+  await expect(page.getByText("@smoke", { exact: true })).toBeVisible();
+  await expect(page.getByText("Suspected flaky", { exact: false })).toBeVisible();
+  const history = page.getByRole("region", { name: "Execution history" });
+  await expect(history.getByRole("link", { name: "Run #12" })).toHaveAttribute("href", runPath);
+  await expect(history.getByRole("link", { name: "Run #9" })).toBeVisible();
+  await expect(history.getByRole("img", { name: /Duration trend/ })).toBeVisible();
+  await expect(history.getByRole("link", { name: "Open most recent execution" })).toHaveAttribute("href", runPath);
+  expect(failureRequests).toBe(0);
+  await page.getByRole("button", { name: "Copy file path" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(caseInfo.suite.filePath);
+  await page.getByRole("button", { name: "Show latest failure" }).press("Enter");
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+  await expect(page.getByText(stack, { exact: true })).toBeVisible();
+  expect(failureRequests).toBe(1);
+
+  await history.getByLabel("Branch").fill("main");
+  await history.getByRole("button", { name: "Filter history" }).click();
+  await expect(history.getByRole("link", { name: "Run #12" })).toHaveCount(0);
+  await expect(history.getByRole("link", { name: "Run #9" })).toBeVisible();
+  await history.getByLabel("Branch").fill("unreported");
+  await history.getByRole("button", { name: "Filter history" }).click();
+  await expect(history.getByText("No executions match this branch.")).toBeVisible();
+  await history.getByRole("button", { name: "Clear branch filter" }).click();
+  await expect(history.getByRole("link", { name: "Run #12" })).toBeVisible();
+  expect(requestedBranches).toEqual([null, "main", "unreported", null]);
+
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await history.getByRole("link", { name: "Run #12" }).click();
+  await expect(page.getByRole("heading", { name: "Run #12" })).toBeVisible();
+});
+
+test("[SC-DASH-005] retries history, preserves an empty case and hides protected content when access is denied", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) => route.fulfill({ json: ok({ ...caseInfo, latestFailure: null }) }),
+  );
+  let calls = 0;
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => {
+      calls++;
+      if (calls === 1)
+        return route.fulfill({
+          status: 503,
+          json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Try again." } },
+        });
+      if (calls > 2)
+        return route.fulfill({
+          status: 403,
+          json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } },
+        });
+      return route.fulfill({ json: ok([]) });
+    },
+  );
+  await page.goto(casePath);
+  const history = page.getByRole("region", { name: "Execution history" });
+  await expect(history.getByRole("alert")).toContainText("Couldn’t load execution history.");
+  await page.getByRole("button", { name: "Retry history" }).click();
+  await expect(page.getByText("No executions recorded yet.")).toBeVisible();
+  await expect(page.getByText("No failed execution recorded.")).toBeVisible();
+  await page.getByLabel("Branch").fill("main");
+  await page.getByRole("button", { name: "Filter history" }).click();
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  await expect(page.getByText(caseResult.title, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Execution history" })).toHaveCount(0);
+});
