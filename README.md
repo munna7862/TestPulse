@@ -6,24 +6,24 @@ TestPulse is a multi-tenant SaaS for watching test runs live and triaging flaky 
 
 ## Status
 
-**In development, Phase 03 of 11 (Authentication and multi-tenancy).** There is no release and no public deployment yet.
+TestPulse is still in development. The sections below distinguish what is merged and tested in CI from work on the roadmap and what has been verified on a hosted deployment.
 
-| Phase | State |
-| --- | --- |
-| 01 Product and architecture foundation | Done (PRD, UX, ADRs, security model, testing strategy) |
-| 02 Project bootstrap and DevOps | Done (monorepo, tooling, CI quality gate, design system) |
-| 03 Authentication and multi-tenancy | In progress |
-| 04-11 Ingestion, real-time dashboard, flaky detection, notifications, analytics, polish, release, launch | Planned |
+### Merged and CI-tested
 
-What works today (API + web):
+- Account and workspace setup: verified email signup, password reset, Google and GitHub sign-in, invitations, organization roles, and project-scoped ingestion keys.
+- Playwright ingestion and the live Runs dashboard: the [reporter-to-dashboard test](https://github.com/munna7862/TestPulse/pull/51) covers result delivery, live progress, completed history and failure details against PostgreSQL and Redis. A [two-account test](https://github.com/munna7862/TestPulse/pull/52) covers live delivery to an owner and an invited Viewer. These tests use a test mailbox, not real email delivery.
+- [Test case history](https://github.com/munna7862/TestPulse/pull/54), flaky-test rankings and settings, and a [“Why flaky?” explanation](https://github.com/munna7862/TestPulse/pull/68) on individual test cases.
+- Quarantine on individual test cases: Viewers can read status and recent activity; Members and above can [open](https://github.com/munna7862/TestPulse/pull/81), [assign and investigate](https://github.com/munna7862/TestPulse/pull/82), and [resolve or dismiss](https://github.com/munna7862/TestPulse/pull/83) a quarantine with a recorded note or reason.
 
-- Email registration with verification, password login, password reset, session cookies with refresh-token rotation.
-- Google and GitHub OAuth sign-in with safe account linking.
-- Auth rate limiting, timing parity on login, single-use tokens.
-- Organizations with tenant context, and projects with plan limits and project-scoped tenancy.
-- Web app shell, auth pages and a design-system component catalog.
+See the [Playwright reporter guide](packages/reporter/README.md) for the workspace package. It is not published to npm.
 
-Not built yet: invitations and RBAC, API keys, the test-run ingestion API, the CI reporter (`packages/reporter` is a placeholder), the real-time Socket.IO dashboard, flakiness scoring and quarantine. `planning/NOW.md` tracks the current slice.
+### Remaining roadmap
+
+Next is live quarantine refresh across sessions. The quarantine dashboard, bulk actions, SLA escalation, comments and labels, notifications, analytics, remaining search and comparison work, and reporter improvements are still ahead. See [current focus](planning/NOW.md) and the [full roadmap](planning/master/TestPulse_Master_Plan.md).
+
+### Hosted staging is separate
+
+Passing PR checks does not verify hosted staging. A [recorded staging run](https://github.com/munna7862/TestPulse/actions/runs/47667063172) stopped at the required-secret check before migrations or deployment. It does not establish what is configured today. A green [staging workflow](.github/workflows/deploy-staging.yml) checks that the expected API commit responds; real signup email and a hosted Playwright reporter-to-dashboard run need separate verification.
 
 ## Tech stack
 
@@ -61,7 +61,7 @@ packages/
   db/                 Prisma schema, migrations, seed, tenant-scoped client, embedded Postgres script
   shared/             Zod schemas, API contracts, env parsing, shared utilities
   ui/                 Shared React components
-  reporter/           Placeholder for the CI reporter (not implemented)
+  reporter/           Playwright reporter for streaming CI results
 docs/                 PRD, ADRs, API, database, security, testing and UX docs
 planning/             Master plan, 11 phase blueprints, sprints, slices, NOW.md
 scripts/              Quality gates: traceability, PR size, audit, skills sync
@@ -82,7 +82,7 @@ npm run build
 
 `.github/workflows/ci.yml` (CI Quality Gate) runs on pushes and pull requests: PR size budget, lint, typecheck, format, skills sync, traceability, unit and contract tests, production build, dependency audit, Gitleaks secret scan, then a Playwright E2E job against a migrated database.
 
-Two more workflows exist but are not active yet: `deploy-staging.yml` waits for staging secrets to be configured, and `keep-alive.yml` skips until a staging URL is set.
+The staging and keep-alive workflows are separate from the PR quality gate and depend on staging configuration.
 
 ## Deployment target
 
