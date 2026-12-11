@@ -42,7 +42,6 @@ Roles: **A** = any authenticated user · **V** Viewer+ · **M** Member+ · **Ad*
 | `GET /me/oauth-accounts` · `POST /me/oauth-accounts/:provider/link` · `DELETE /me/oauth-accounts/:id` | A | Linked accounts. List → `{ accounts: [{ id, provider, createdAt }], hasPassword }` (no provider account ids). Link requires a verified email (`403 EMAIL_NOT_VERIFIED`) and returns `{ authorizationUrl }` for the browser to navigate to; unconfigured provider → `503`. Unlink: another user's id → `404`; removing the last sign-in method → `409 CONFLICT` | P03-S02 |
 | `POST /realtime/ticket` | A | Single-use socket ticket (60 s); unwrapped success body `{ ticket, expiresAt }` | P05-S01 |
 | `GET /notifications` · `POST /notifications/read` · `POST /notifications/read-all` | A (own only) | Notification center. List: newest first, `?orgId=&unread=true&limit=1..100&cursor=`, `meta.unreadCount` counts unread in the same org filter. Only the caller's rows in live orgs they still belong to. `read` takes `{ ids }` (1–100) and `read-all` an optional `{ orgId }`; both return `{ updated }` and silently skip ids that are not the caller's | P07-S01 |
-| `GET /me/notification-preferences` · `PUT /me/notification-preferences` | A | Preferences | P07-S03 |
 | `GET /unsubscribe?token=` · `POST /unsubscribe?token=` | public (signed token, per-IP limit) | One-click email unsubscribe for a notification category (`quarantine`, `mentions`). GET only checks the link and returns `{ category, unsubscribed: false }`; POST records it (JSON or the RFC 8058 `List-Unsubscribe=One-Click` form body) and returns `unsubscribed: true`, also when repeated. A forged, altered or malformed token → `400` naming nothing; a valid token for a deleted account answers the same as any other. Security email cannot be unsubscribed | P07-S02 |
 
 ### Organizations
@@ -116,6 +115,7 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/quarantines/metrics` | V | Open/escalated/overdue counts, MTTR (resolved only), dismissal mean, resolution and within-SLA rates; null when no data | P06-S05 |
 | `GET/POST /projects/:projectId/test-cases/:testCaseId/annotations` | V / M | Comments | P06-S03 |
 | `PATCH/DELETE …/annotations/:annotationId` | author (M) / Ad | Edit/delete | P06-S03 |
+| `GET/PUT /projects/:projectId/notification-preferences` | V | The caller's own channels (`IN_APP`, `EMAIL`) for each notification type in the project. GET lists every type in a fixed order with `isDefault`; PUT sets only the listed types (each once, channels each once, `[]` = off) and returns the full set. Replaces the planned `/me/notification-preferences`: preferences are per project, so they sit under the project-scoped tenant routes | P07-S03 |
 | `GET/PUT /projects/:projectId/notification-defaults` | V / Ad | Project defaults | P07-S03 |
 | `GET/POST /projects/:projectId/webhooks` · `PATCH/DELETE …/webhooks/:id` | Ad | Webhooks | P07-S05 |
 | `POST …/webhooks/:id/rotate-secret` · `POST …/webhooks/:id/test` | Ad | Secret rotation / test event | P07-S05 |

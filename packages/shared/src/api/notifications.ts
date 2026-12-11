@@ -84,3 +84,51 @@ export const UnsubscribeBodySchema = z.object({ "List-Unsubscribe": z.literal("O
 export const UnsubscribeResponseSchema = apiSuccess(
   z.strictObject({ category: EmailCategorySchema, unsubscribed: z.boolean() }),
 );
+
+/** Notification types a member can tune per project (P07-S03). Add new types here with an explicit default. */
+export const NOTIFICATION_EVENT_TYPES = [
+  "quarantine.created",
+  "quarantine.closed",
+  "quarantine.sla_warning",
+  "quarantine.sla_escalated",
+  "quarantine.overdue",
+  "annotation.mentioned",
+] as const;
+export const NotificationEventTypeSchema = z.enum(NOTIFICATION_EVENT_TYPES);
+export type NotificationEventType = z.infer<typeof NotificationEventTypeSchema>;
+
+export const NotificationChannelSchema = z.enum(["IN_APP", "EMAIL"]);
+export type NotificationChannel = z.infer<typeof NotificationChannelSchema>;
+
+/** Channels used when a member has not chosen: everything on, so nobody silently misses a notification. */
+export const DEFAULT_NOTIFICATION_CHANNELS: readonly NotificationChannel[] = ["IN_APP", "EMAIL"];
+
+const channelList = z
+  .array(NotificationChannelSchema)
+  .max(2)
+  .refine((channels) => new Set(channels).size === channels.length, "List each channel once.");
+
+export const NotificationPreferenceSchema = z.strictObject({
+  eventType: NotificationEventTypeSchema,
+  channels: channelList,
+  /** True when the member has not chosen and the defaults apply. */
+  isDefault: z.boolean(),
+});
+
+/** `GET /api/v1/projects/:projectId/notification-preferences`: one entry per type, in a fixed order. */
+export const NotificationPreferencesResponseSchema = apiSuccess(z.array(NotificationPreferenceSchema));
+
+/** `PUT /api/v1/projects/:projectId/notification-preferences`: sets the listed types; others stay as they are. */
+export const UpdateNotificationPreferencesBodySchema = z.strictObject({
+  preferences: z
+    .array(z.strictObject({ eventType: NotificationEventTypeSchema, channels: channelList }))
+    .min(1)
+    .max(NOTIFICATION_EVENT_TYPES.length)
+    .refine(
+      (items) => new Set(items.map((item) => item.eventType)).size === items.length,
+      "List each notification type once.",
+    ),
+});
+
+export type NotificationPreference = z.infer<typeof NotificationPreferenceSchema>;
+export type UpdateNotificationPreferencesBody = z.infer<typeof UpdateNotificationPreferencesBodySchema>;

@@ -48,7 +48,7 @@ erDiagram
 
 ¹ `Organization` is looked up by membership, never by a raw ID from the client alone.
 ² `Notification` is additionally filtered by `userId = current user`.
-³ `NotificationPreference.projectId` is nullable (null = global for the user). It is filtered by `userId`, plus a membership check on `projectId`.
+³ `NotificationPreference` rows always name a project (per project × type); no row means the defaults. Reads and writes are filtered by `userId = current user` as well as `projectId`.
 
 All `systemDb` reads and pre-tenant lookups (`ApiKey` lookup by `keyHash`, `resolveProject` by caller `userId`, `OrgService.create` / `listForUser`, `InvitationService.accept`, and `sweepSoftDeletedTenants` discovery) follow [ADR-006](../architecture/adr-006-tenant-isolation.md) and are audited statically by `[SC-SEC-004]`.
 
@@ -78,7 +78,7 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `Annotation` | `(projectId, id)` | `(projectId, testCaseId, createdAt, id)`, `(authorId)` | Soft delete; parent case/project purge cascades |
 | `AnnotationMentionEvent` | `(annotationId, recipientId)` | `(domainReceivedAt, createdAt, id)`, `(projectId, annotationId)`, `(recipientId)` | Stable event ID; parent annotation or recipient purge cascades |
 | `Notification` | `(userId, dedupeKey)` | `(userId, readAt, createdAt)`, `(orgId, userId, createdAt, id)`, `(projectId)`, `(emailHandledAt, createdAt)` | `dedupeKey = eventId:type`; `emailHandledAt` is set once the email was sent or skipped; project, recipient or org purge cascades |
-| `NotificationPreference` | `(userId, projectId, eventType)` | — | |
+| `NotificationPreference` | `(projectId, userId, eventType)` | `userId` | `channels` is a `NotificationChannel[]` (`IN_APP`, `EMAIL`); `[]` turns the type off |
 | `Webhook` | — | `projectId` | `secretCiphertext` (AES-256-GCM) |
 | `WebhookDelivery` | `(webhookId, eventId, attempt)` | `(webhookId, createdAt)` | 30-day retention |
 | `AuditEvent` | — | `(orgId, createdAt)` | Append-only |

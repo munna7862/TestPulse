@@ -16,6 +16,7 @@ import { apiKeyRoutes } from "./modules/api-keys";
 import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { notificationRoutes } from "./modules/notifications/notifications.routes";
+import { notificationPreferenceRoutes } from "./modules/notifications/preferences/notification-preferences.routes";
 import { unsubscribeRoutes } from "./modules/email/unsubscribe.routes";
 import { orgRoutes } from "./modules/orgs";
 import { projectRoutes } from "./modules/projects";
@@ -189,6 +190,7 @@ export async function buildApp({
     await app.register(testCaseHistoryRoutes(activeDb));
     await app.register(annotationRoutes(activeDb, realtimePublisher));
     await app.register(quarantineRoutes(activeDb, realtimePublisher));
+    await app.register(notificationPreferenceRoutes(activeDb));
     await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));
     await app.register(
