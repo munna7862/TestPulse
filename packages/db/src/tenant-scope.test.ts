@@ -58,7 +58,7 @@ describe("tenant scope rules", () => {
 
   it("classifies master plan models and internal event records", () => {
     // Master plan §5 plus the internal flaky-state and annotation mention event records and email unsubscribes.
-    expect(Object.keys(MODEL_SCOPE)).toHaveLength(28);
+    expect(Object.keys(MODEL_SCOPE)).toHaveLength(29);
     expect(scopeFor("TestRunShard")).toBe("project");
     expect(scopeFor("TestResultBatch")).toBe("project");
     expect(scopeFor("FlakyStateChange")).toBe("project");
