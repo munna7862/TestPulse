@@ -4,6 +4,7 @@ import {
   OrgIdSchema,
   OrgRoleSchema,
   ProjectIdSchema,
+  QuarantineLifecycleJobSchema,
   RunCompletionJobSchema,
 } from "@testpulse/shared";
 import { Queue, type ConnectionOptions } from "bullmq";
@@ -41,6 +42,8 @@ export const JOBS = {
   "flaky-analysis": { queue: "flaky-analysis", schema: RunCompletionJobSchema },
   "run.failed": { queue: "domain-events", schema: RunCompletionJobSchema },
   "run.recovered": { queue: "domain-events", schema: RunCompletionJobSchema },
+  "quarantine.created": { queue: "domain-events", schema: QuarantineLifecycleJobSchema },
+  "quarantine.closed": { queue: "domain-events", schema: QuarantineLifecycleJobSchema },
   "test.flaky_realtime": { queue: "system", schema: FlakyStateEventJobSchema },
   "test.flaky_detected": { queue: "domain-events", schema: FlakyStateEventJobSchema },
   "member.access_changed": {
@@ -140,6 +143,8 @@ export function createQueueClient(
       const retriedBySweep =
         name === "run.failed" ||
         name === "run.recovered" ||
+        name === "quarantine.created" ||
+        name === "quarantine.closed" ||
         name === "flaky-analysis" ||
         name === "test.flaky_detected" ||
         name === "test.flaky_realtime";

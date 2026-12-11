@@ -221,6 +221,9 @@
 | SC-QUA-029 | A test case has no quarantine, while another case or project does | No foreign reference; scoped detail permissions and list contract unchanged | I | FR-QUA-02 | `apps/api/test/quarantine/case-quarantine-reference.acceptance.test.ts` |
 | SC-QUA-030 | Committed opening, investigation, closure and re-quarantine are scanned from PostgreSQL | Only opening and closing surface; stable audit UUIDs, lean payload, receipt excludes a previously handled event | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-event-source.acceptance.test.ts` |
 | SC-QUA-031 | Quarantine audit insert rolls back or the event scope is soft-deleted | No pending event for rolled-back or deleted scope | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-event-source.acceptance.test.ts` |
+| SC-QUA-032 | A quarantine job supplies the wrong scope or kind, repeats receipt, or targets a deleted project | Only correct live jobs record the first receipt | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.acceptance.test.ts` |
+| SC-QUA-033 | A quarantine enqueue fails while sweeping two committed events | Both events remain unreceived; the sweep attempts later events as well | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.acceptance.test.ts` |
+| SC-QUA-034 | A waiting quarantine job is lost in Redis before receipt; completed jobs are later removed | Worker recovers under the same job ID and the committed receipt prevents replay | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.contract.test.ts` |
 
 ## ANN — Annotations
 
