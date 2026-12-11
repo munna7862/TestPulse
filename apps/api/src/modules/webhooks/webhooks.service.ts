@@ -7,6 +7,7 @@ import {
   rolesAtLeast,
   type UpdateWebhookBody,
   type Webhook,
+  type WebhookDelivery,
   type WebhookEventPayload,
   WebhookEventTypeSchema,
 } from "@testpulse/shared";
@@ -147,6 +148,8 @@ export class WebhookService {
           ...(body.url === undefined ? {} : { url: body.url }),
           ...(body.events === undefined ? {} : { events: body.events }),
           ...(body.active === undefined ? {} : { active: body.active }),
+          // Turning a webhook (back) on starts its failure count again.
+          ...(body.active ? { consecutiveFailures: 0 } : {}),
         },
       });
       if (updated.count !== 1) throw new ApiError(404, NOT_FOUND);
@@ -232,4 +235,106 @@ export class WebhookService {
       return { deliveryId: delivery.id, eventId };
     });
   }
+
+  /** The delivery log, newest first, for the last 30 days (older rows are deleted by the daily cleanup). */
+  async listDeliveries(
+    ctx: TenantRequestContext,
+    webhookId: string,
+    page: { limit: number; after?: { createdAt: string; id: string } | undefined },
+  ): Promise<{ items: WebhookDelivery[]; hasMore: boolean }> {
+    const projectId = projectIdOf(ctx);
+    if (!z.uuid().safeParse(webhookId).success) throw new ApiError(404, NOT_FOUND);
+    return createTenantDb(this.db, ctx).$transaction(async (tx) => {
+      await this.verify(tx, ctx, projectId);
+      if (!(await tx.webhook.count({ where: { id: webhookId } }))) throw new ApiError(404, NOT_FOUND);
+      const after = page.after;
+      const rows = await tx.webhookDelivery.findMany({
+        where: {
+          webhookId,
+          ...(after
+            ? {
+                OR: [
+                  { createdAt: { lt: new Date(after.createdAt) } },
+                  { createdAt: new Date(after.createdAt), id: { lt: after.id } },
+                ],
+              }
+            : {}),
+        },
+        select: DELIVERY_SELECT,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: page.limit + 1,
+      });
+      return { items: rows.slice(0, page.limit).map(toDelivery), hasMore: rows.length > page.limit };
+    });
+  }
+
+  /** Sends a finished delivery again with the same event ID and payload, as a fresh series of attempts. */
+  async redeliver(ctx: TenantRequestContext, webhookId: string, deliveryId: string): Promise<WebhookDelivery> {
+    const projectId = projectIdOf(ctx);
+    if (!z.uuid().safeParse(webhookId).success || !z.uuid().safeParse(deliveryId).success) {
+      throw new ApiError(404, "Delivery not found.");
+    }
+    this.key();
+    return createTenantDb(this.db, ctx).$transaction(async (tx) => {
+      await this.verify(tx, ctx, projectId);
+      const webhook = await tx.webhook.findFirst({ where: { id: webhookId }, select: { active: true } });
+      if (!webhook) throw new ApiError(404, "Delivery not found.");
+      if (!webhook.active) throw new ApiError(409, "Turn the webhook on before redelivering.");
+      const { count } = await tx.webhookDelivery.updateMany({
+        where: { id: deliveryId, webhookId, status: { in: ["SUCCEEDED", "FAILED"] } },
+        data: { status: "PENDING", attempt: 0, nextAttemptAt: new Date(), error: null, deliveredAt: null },
+      });
+      if (!count) {
+        const exists = await tx.webhookDelivery.count({ where: { id: deliveryId, webhookId } });
+        throw exists
+          ? new ApiError(409, "This delivery is still being attempted.")
+          : new ApiError(404, "Delivery not found.");
+      }
+      const row = await tx.webhookDelivery.findFirst({ where: { id: deliveryId }, select: DELIVERY_SELECT });
+      if (!row) throw new ApiError(404, "Delivery not found.");
+      return toDelivery(row);
+    });
+  }
+}
+
+const DELIVERY_SELECT = {
+  id: true,
+  eventId: true,
+  eventType: true,
+  status: true,
+  attempt: true,
+  responseCode: true,
+  latencyMs: true,
+  error: true,
+  nextAttemptAt: true,
+  deliveredAt: true,
+  createdAt: true,
+} as const;
+
+function toDelivery(row: {
+  id: string;
+  eventId: string;
+  eventType: string;
+  status: "PENDING" | "SUCCEEDED" | "FAILED";
+  attempt: number;
+  responseCode: number | null;
+  latencyMs: number | null;
+  error: string | null;
+  nextAttemptAt: Date;
+  deliveredAt: Date | null;
+  createdAt: Date;
+}): WebhookDelivery {
+  return {
+    id: row.id,
+    eventId: row.eventId,
+    eventType: row.eventType,
+    status: row.status,
+    attempts: row.attempt,
+    responseCode: row.responseCode,
+    latencyMs: row.latencyMs,
+    error: row.error,
+    nextAttemptAt: row.status === "PENDING" ? row.nextAttemptAt.toISOString() : null,
+    deliveredAt: row.deliveredAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  };
 }

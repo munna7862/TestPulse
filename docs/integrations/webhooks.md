@@ -51,7 +51,25 @@ After a secret rotation the old secret stops verifying with the next attempt.
   points inside a network still can't be reached.
 - Redirects are not followed, and only the first 16 KB of a response is read.
 
+## Events
+
+| Type | Sent when | `data` |
+| --- | --- | --- |
+| `run.failed` / `run.recovered` | A run finishes failed, or passes after a failed run on its branch | `runId`, `runNumber`, `status`, `branch`, `commitSha`, `ciProvider`, `total`, `passed`, `failed`, `skipped`, `flaky`, `durationMs` |
+| `test.flaky_detected` | A test becomes suspected or flaky (recoveries are not sent) | `testCaseId`, `testTitle`, `titlePath`, `previousState`, `flakyState`, `flakyScore` |
+| `quarantine.created` / `quarantine.closed` | A test is quarantined, or its quarantine is resolved or dismissed | `quarantineId`, `status`, `slaDueAt`, `testCaseId`, `testTitle`, `titlePath` |
+| `quarantine.sla_warning` / `quarantine.sla_escalated` / `quarantine.overdue` | A quarantine reaches 80%, 100% or 200% of its SLA | Same as above |
+
+Quarantine reasons, notes and people are never sent. Only active webhooks that subscribed to the type receive it.
+
+## Failures, the delivery log and redelivery
+
+- After 20 failed attempts in a row the webhook is turned off and the project's admins get an in-app notification.
+  Its pending deliveries wait; turning it back on resumes them and starts the count again.
+- `GET …/webhooks/:id/deliveries` lists deliveries newest first (`limit` up to 100, `cursor` for the next page) with
+  the last attempt's status, response code, latency and error. Deliveries are kept for 30 days.
+- `POST …/deliveries/:deliveryId/redeliver` sends a finished delivery again with the same event ID and body.
+
 ## Not available yet
 
-Event fan-out from runs and quarantine, turning off a webhook after 20 failures in a row, the delivery log with
-redeliver, and the settings page are the next steps of P07-S05.
+The webhook settings page in the web app is the last step of P07-S05.

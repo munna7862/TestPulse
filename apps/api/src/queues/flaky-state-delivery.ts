@@ -1,4 +1,5 @@
 import { createTenantDb, findPendingFlakyStateChanges, type PrismaClient } from "@testpulse/db";
+import { recordWebhookEvent } from "../modules/webhooks/webhook-events";
 import type { RealtimePublisher } from "../realtime/publisher";
 import type { JobData, QueueClient } from "./registry";
 
@@ -12,9 +13,39 @@ const eventWhere = ({ eventId, orgId }: EventJob) => ({
 });
 
 export async function receiveFlakyStateChange(db: PrismaClient, data: EventJob, now: Date): Promise<void> {
-  await createTenantDb(db, data).flakyStateChange.updateMany({
-    where: { ...eventWhere(data), domainReceivedAt: null },
-    data: { domainReceivedAt: now },
+  await createTenantDb(db, data).$transaction(async (tx) => {
+    const { count } = await tx.flakyStateChange.updateMany({
+      where: { ...eventWhere(data), domainReceivedAt: null },
+      data: { domainReceivedAt: now },
+    });
+    if (!count) return;
+    const row = await tx.flakyStateChange.findFirst({
+      where: { id: data.eventId },
+      select: {
+        id: true,
+        previousState: true,
+        flakyState: true,
+        flakyScore: true,
+        occurredAt: true,
+        testCase: { select: { id: true, title: true, titlePath: true } },
+      },
+    });
+    // Webhooks hear about tests becoming suspected or flaky, not about recoveries.
+    if (!row || row.flakyState === "STABLE") return;
+    await recordWebhookEvent(tx, {
+      projectId: data.projectId,
+      type: "test.flaky_detected",
+      sourceId: row.id,
+      occurredAt: row.occurredAt,
+      data: {
+        testCaseId: row.testCase.id,
+        testTitle: row.testCase.title,
+        titlePath: row.testCase.titlePath,
+        previousState: row.previousState,
+        flakyState: row.flakyState,
+        flakyScore: row.flakyScore,
+      },
+    });
   });
 }
 
