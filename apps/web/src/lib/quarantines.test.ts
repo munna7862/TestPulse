@@ -2,11 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   changeProjectQuarantines,
   fetchQuarantineCsv,
+  formatQuarantineDuration,
+  formatQuarantineRate,
   listProjectQuarantines,
   quarantineDashboardPath,
   quarantineHistoryPath,
   quarantineViewPath,
   readProjectQuarantine,
+  readQuarantineMetrics,
   readQuarantineView,
 } from "./quarantines";
 
@@ -171,4 +174,39 @@ it("requests a cursor from the exact project record and rejects mismatched recor
       "Mismatched quarantine record",
     );
   }
+});
+
+it("[SC-QUA-074] reads project quarantine metrics through the encoded project path", async () => {
+  const signal = new AbortController().signal;
+  const data = {
+    openCount: 1,
+    escalatedOpenCount: 0,
+    overdueOpenCount: 0,
+    resolvedCount: 0,
+    dismissedCount: 0,
+    mttrMs: null,
+    meanTimeToDismissMs: null,
+    resolutionRate: null,
+    resolvedWithinSlaRate: null,
+  };
+  request.mockResolvedValueOnce({ success: true, data });
+  await expect(readQuarantineMetrics("project/1", signal)).resolves.toEqual(data);
+  expect(request).toHaveBeenCalledWith(
+    expect.objectContaining({ path: "/api/v1/projects/project%2F1/quarantines/metrics", parseEnvelope: true, signal }),
+  );
+});
+
+it("[SC-QUA-074] formats mean durations and rates, with a dash when there is no data", () => {
+  const hour = 3_600_000;
+  expect(formatQuarantineDuration(null)).toBe("—");
+  expect(formatQuarantineDuration(59 * 60_000)).toBe("under 1 hour");
+  expect(formatQuarantineDuration(hour)).toBe("1 hour");
+  expect(formatQuarantineDuration(5.4 * hour)).toBe("5 hours");
+  expect(formatQuarantineDuration(23.7 * hour)).toBe("1 day");
+  expect(formatQuarantineDuration(24 * hour)).toBe("1 day");
+  expect(formatQuarantineDuration(4.24 * 24 * hour)).toBe("4.2 days");
+  expect(formatQuarantineRate(null)).toBe("—");
+  expect(formatQuarantineRate(0)).toBe("0%");
+  expect(formatQuarantineRate(0.6667)).toBe("67%");
+  expect(formatQuarantineRate(1)).toBe("100%");
 });
