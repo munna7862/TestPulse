@@ -89,6 +89,8 @@ const EXECUTION_MODELS = new Set([
   "TestResult",
   "TestResultBatch",
   "FlakyStateChange",
+  "QuarantineRecord",
+  "QuarantineTransition",
 ]);
 const EXECUTION_COLLECTIONS = new Set([
   "testRuns",
@@ -98,8 +100,11 @@ const EXECUTION_COLLECTIONS = new Set([
   "flakyStateChanges",
   "testResults",
   "resultBatches",
+  "quarantineRecords",
+  "quarantineTransitions",
+  "transitions",
 ]);
-const EXECUTION_PARENTS = new Set(["project", "projects", "run", "suite", "testCase"]);
+const EXECUTION_PARENTS = new Set(["project", "projects", "run", "suite", "testCase", "quarantine"]);
 
 // Prisma extensions scope root operations. Use a scoped execution delegate for collection
 // selections, filters, counts, and mutations that would otherwise bypass it.
@@ -141,9 +146,7 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
   const isExecutionModel = EXECUTION_MODELS.has(model);
   const scalarCount = operation === "aggregate" || operation === "groupBy";
   if (usesExecutionRelation(base, model === "Project" || (isExecutionModel && model !== "TestResult"), scalarCount)) {
-    throw new TenantScopeError(
-      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch and FlakyStateChange through their project-scoped delegates.",
-    );
+    throw new TenantScopeError("Access execution and quarantine records through their project-scoped delegates.");
   }
 
   // Parent deletions can reach runs through database cascades even without a relation argument.

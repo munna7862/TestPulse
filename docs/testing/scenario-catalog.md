@@ -206,6 +206,8 @@
 | SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | — |
 | SC-QUA-015 | Two database writes try to open quarantine for the same case; after closure the case is re-quarantined | Exactly one open record; a separate later record preserves the old history | I | FR-QUA-01 | `packages/db/test/quarantine-storage.int.test.ts` |
 | SC-QUA-016 | A scoped client references a sibling project case or quarantine row | PostgreSQL rejects the references and scoped reads hide the sibling history | I | FR-QUA-02 | `packages/db/test/quarantine-storage.int.test.ts` |
+| SC-QUA-017 | A contributor opens a quarantine; another open competes, or the audit insert fails | Case flag, record, due date and opening audit commit together; duplicate or failed audit does not leave extra writes | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine.acceptance.test.ts` |
+| SC-QUA-018 | The scoped opening service receives a viewer, foreign case, or ineligible assignee; quarantine ownership is targeted through nested relations | Refuses the operation without writes and requires scoped quarantine delegates | I,U | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine.acceptance.test.ts`, `packages/db/src/tenant-scope.test.ts` |
 
 ## ANN — Annotations
 
