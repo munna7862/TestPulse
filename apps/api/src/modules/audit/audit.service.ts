@@ -11,9 +11,13 @@ export type AuditAction =
   | "invitation.revoked"
   | "invitation.accepted"
   | "api_key.created"
-  | "api_key.revoked";
+  | "api_key.revoked"
+  | "webhook.created"
+  | "webhook.updated"
+  | "webhook.deleted"
+  | "webhook.secret_rotated";
 
-export type AuditTargetType = "organization" | "project" | "org_member" | "invitation" | "api_key";
+export type AuditTargetType = "organization" | "project" | "org_member" | "invitation" | "api_key" | "webhook";
 
 export type AuditMetadata = Record<string, string | number | boolean | null>;
 

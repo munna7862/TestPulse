@@ -331,7 +331,7 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-WH-001 | An Admin creates a webhook; a Member tries to | Admin: secret shown once and stored encrypted; Member: 403 | I | FR-WH-01 | — |
+| SC-WH-001 | An Admin creates a webhook; a Member tries to | Admin: secret shown once and stored encrypted; Member: 403 | I | FR-WH-01 | apps/api/test/webhooks/webhooks.acceptance.test.ts |
 | SC-WH-002 | A subscribed event and an unsubscribed event occur | Only the subscribed event is delivered; its signature verifies with the documented algorithm | I | FR-WH-02 | — |
 | SC-WH-003 | The endpoint returns 500 repeatedly | Retries with backoff up to 5 attempts; after 20 consecutive failures the webhook is disabled and admins are notified | I | FR-WH-03 | — |
 | SC-WH-004 | A delivery is inspected, redelivered, and a test event is sent | The log shows each attempt with status and latency; redeliver and test event succeed | I | FR-WH-03 | — |

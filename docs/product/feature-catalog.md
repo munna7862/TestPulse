@@ -170,7 +170,7 @@
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-WH-01 | Webhook CRUD (Admin+), encrypted secret shown once | P07-S05 | SC-WH-001 | Planned |
+| FR-WH-01 | Webhook CRUD (Admin+), encrypted secret shown once | P07-S05 | SC-WH-001 | In progress |
 | FR-WH-02 | Signed delivery (HMAC over timestamp.body) with event filters | P07-S05 | SC-WH-002 | Planned |
 | FR-WH-03 | Retries, auto-disable, delivery log, redeliver, test event | P07-S05 | SC-WH-003, SC-WH-004 | Planned |
 | FR-WH-04 | SSRF protection | P07-S05 | SC-SEC-009 | Planned |

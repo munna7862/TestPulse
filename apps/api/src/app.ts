@@ -13,6 +13,8 @@ import { AuthService, authRoutes } from "./modules/auth";
 import { MemoryRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
 import { OAuthService, oauthRoutes } from "./modules/auth/oauth";
 import { apiKeyRoutes } from "./modules/api-keys";
+import { webhookRoutes } from "./modules/webhooks/webhooks.routes";
+import { webhookEncryptionKey } from "./lib/secret-box";
 import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { notificationRoutes } from "./modules/notifications/notifications.routes";
@@ -193,6 +195,7 @@ export async function buildApp({
     await app.register(notificationPreferenceRoutes(activeDb));
     await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));
+    await app.register(webhookRoutes(activeDb, webhookEncryptionKey(env)));
     await app.register(
       ingestRoutes({
         db: activeDb,
