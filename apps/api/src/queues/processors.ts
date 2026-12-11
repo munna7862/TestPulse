@@ -4,6 +4,7 @@ import type { RealtimePublisher } from "../realtime/publisher";
 import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
+import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
 
@@ -50,6 +51,7 @@ export const processors: ProcessorMap = {
     await Promise.all([
       sweepRunCompletions(db, deps.queue),
       sweepFlakyAnalyses(db, deps.queue),
+      sweepQuarantineLifecycleEvents(db, deps.queue),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
     ]);
   },
@@ -68,6 +70,12 @@ export const processors: ProcessorMap = {
   },
   "run.recovered": async (data, deps) => {
     await receiveRunCompletionEvent(requireDb(deps), data, "RECOVERED", deps.now());
+  },
+  "quarantine.created": async (data, deps) => {
+    await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.created", deps.now());
+  },
+  "quarantine.closed": async (data, deps) => {
+    await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.closed", deps.now());
   },
   /** Socket room eviction on membership removal/downgrade attaches in P05-S01. */
   "member.access_changed": async () => undefined,
