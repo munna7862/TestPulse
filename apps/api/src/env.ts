@@ -115,6 +115,13 @@ export const ApiEnvSchema = z
     RESEND_API_KEY: optionalSecret,
     /** Upper bound for one call to the mail provider. */
     MAIL_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
+    /**
+     * Signs one-click email unsubscribe links (P07-S02). Outside production a fixed dev value is used when unset;
+     * in production, unset means no link verifies and no notification email can carry one.
+     */
+    UNSUBSCRIBE_SIGNING_SECRET: optionalSecret.refine((value) => value === undefined || value.length >= 32, {
+      message: "UNSUBSCRIBE_SIGNING_SECRET must be at least 32 characters.",
+    }),
   })
   .superRefine((data, ctx) => {
     if (data.MAIL_TRANSPORT === "resend") {

@@ -50,7 +50,7 @@ Legend: **W** = apps/web, **A** = apps/api (server and in-process workers), **T*
 | `AUTH_GENERIC_RESPONSE_MIN_MS` | A | Default `250` (`0` when `NODE_ENV=test`). Minimum time for register/resend/forgot responses so timing cannot reveal accounts (ADR-005 §9) |
 | `WEB_PROXY_SHARED_SECRET` (S) | W A | Matching server-only values on Vercel and Render. Generate from at least 32 random bytes and encode as base64url. Without a verified assertion, API IP limits use `request.ip` under `TRUST_PROXY`. See [ADR-008](../architecture/adr-008-verified-web-proxy.md) |
 | `WEBHOOK_SECRET_ENCRYPTION_KEY` (S) | A | 32-byte base64 key for AES-256-GCM |
-| `UNSUBSCRIBE_SIGNING_SECRET` (S) | A | HMAC for unsubscribe links |
+| `UNSUBSCRIBE_SIGNING_SECRET` (S) | A | At least 32 characters. HMAC for one-click unsubscribe links, which do not expire; rotating it retires every link. Unset outside production uses a fixed dev value; unset in production means no link verifies |
 
 ## Email
 

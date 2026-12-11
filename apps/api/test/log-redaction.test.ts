@@ -14,6 +14,11 @@ describe("log redaction", () => {
     );
   });
 
+  it("[SC-NOT-017] strips the signed token from unsubscribe URLs", () => {
+    const query = new URLSearchParams({ token: ["v1", "user", "quarantine", "signature"].join(".") });
+    expect(redactRequestUrl(`/api/v1/unsubscribe?${query.toString()}`)).toBe("/api/v1/unsubscribe?[REDACTED]");
+  });
+
   it("leaves other URLs untouched", () => {
     expect(redactRequestUrl("/api/v1/auth/oauth/github/callback")).toBe("/api/v1/auth/oauth/github/callback");
     expect(redactRequestUrl("/healthz")).toBe("/healthz");
