@@ -14,6 +14,8 @@ import {
   createQueueClient,
   HEARTBEAT_SCHEDULER_ID,
   JOBS,
+  NOTIFICATION_CLEANUP_INTERVAL_MS,
+  NOTIFICATION_CLEANUP_SCHEDULER_ID,
   PURGE_SWEEP_INTERVAL_MS,
   PURGE_SWEEP_SCHEDULER_ID,
   QUARANTINE_SLA_SWEEP_INTERVAL_MS,
@@ -132,6 +134,11 @@ export async function startWorkers({
               QUARANTINE_SLA_SWEEP_SCHEDULER_ID,
               { every: QUARANTINE_SLA_SWEEP_INTERVAL_MS },
               { name: "system.quarantine-sla-sweep", data: {} },
+            ),
+            systemQueue.upsertJobScheduler(
+              NOTIFICATION_CLEANUP_SCHEDULER_ID,
+              { every: NOTIFICATION_CLEANUP_INTERVAL_MS },
+              { name: "system.notification-cleanup", data: {} },
             ),
           ]
         : []),
