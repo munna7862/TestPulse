@@ -35,6 +35,36 @@ export const ChangeQuarantineBodySchema = z.union([
   }),
 ]);
 
+export const BulkQuarantineBodySchema = z.strictObject({
+  quarantineIds: z
+    .array(z.uuid().transform((id) => id.toLowerCase()))
+    .min(1)
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, "Quarantine IDs must be distinct."),
+  action: ChangeQuarantineBodySchema,
+});
+
+const BulkQuarantineItemSchema = z.discriminatedUnion("ok", [
+  z.strictObject({
+    id: z.uuid(),
+    ok: z.literal(true),
+    status: QuarantineStatusSchema,
+    assigneeId: z.uuid().nullable(),
+    changed: z.boolean(),
+  }),
+  z.strictObject({
+    id: z.uuid(),
+    ok: z.literal(false),
+    error: z.strictObject({
+      code: z.enum(["NOT_FOUND", "FORBIDDEN", "VALIDATION_ERROR", "CONFLICT", "OUTCOME_UNKNOWN"]),
+      message: z.string(),
+    }),
+  }),
+]);
+
+export type BulkQuarantineItem = z.infer<typeof BulkQuarantineItemSchema>;
+export const BulkQuarantineResponseSchema = apiSuccess(z.array(BulkQuarantineItemSchema).min(1).max(100));
+
 const QuarantineRecordSchema = QuarantineSummarySchema.extend({
   updatedAt: z.iso.datetime(),
   closedAt: z.iso.datetime().nullable(),

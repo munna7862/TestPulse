@@ -123,6 +123,16 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/analytics/{pass-rate,duration,runs,leaderboards,mttr,branches}` | V | Analytics (pre-computed) | P08 |
 | `GET /projects/:projectId/analytics/export?format=csv\|json&view=…` | V | Export (streamed, capped) | P08-S04 |
 
+**Bulk quarantine changes.** The endpoint accepts `{ quarantineIds, action }` with 1–100 distinct quarantine UUIDs (case-insensitive);
+`action` is the same assignment or transition body used by the single-record PATCH. A valid request returns HTTP 200
+with `{ success: true, data }`; results follow request order, with canonical lower-case IDs. Success items are
+`{ id, ok: true, status, assigneeId, changed }`, including successful no-ops. Other items are
+`{ id, ok: false, error: { code, message } }`. The same project, permission and state rules apply to each
+independent transaction. Missing and out-of-project records both return item code `NOT_FOUND`; known rejections
+return `FORBIDDEN`, `VALIDATION_ERROR` or `CONFLICT`. If an item returns `OUTCOME_UNKNOWN`, read its current state
+before retrying. A malformed batch or inaccessible project is rejected before processing any items. Clients
+must inspect the item results, not infer that all changes succeeded from HTTP 200.
+
 **Test case search.** `q` is a case-insensitive literal title substring. `status` matches the latest result status;
 `label` is an exact label and `suite` is the exact suite UUID. `quarantined` accepts `true` or `false`. Filters combine
 with AND. `q` and `label` are trimmed and bounded to 200 characters. Pages are ordered by ascending immutable
