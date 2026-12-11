@@ -332,9 +332,9 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-WH-001 | An Admin creates a webhook; a Member tries to | Admin: secret shown once and stored encrypted; Member: 403 | I | FR-WH-01 | apps/api/test/webhooks/webhooks.acceptance.test.ts |
-| SC-WH-002 | A subscribed event and an unsubscribed event occur | Only the subscribed event is delivered; its signature verifies with the documented algorithm | I | FR-WH-02 | apps/api/test/webhooks/webhook-sender.test.ts (signature; event filtering pending) |
-| SC-WH-003 | The endpoint returns 500 repeatedly | Retries with backoff up to 5 attempts; after 20 consecutive failures the webhook is disabled and admins are notified | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts (retries; auto-disable pending) |
-| SC-WH-004 | A delivery is inspected, redelivered, and a test event is sent | The log shows each attempt with status and latency; redeliver and test event succeed | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts (test event; log and redeliver pending) |
+| SC-WH-002 | A subscribed event and an unsubscribed event occur | Only the subscribed event is delivered; its signature verifies with the documented algorithm | I | FR-WH-02 | apps/api/test/webhooks/webhook-sender.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts |
+| SC-WH-003 | The endpoint returns 500 repeatedly | Retries with backoff up to 5 attempts; after 20 consecutive failures the webhook is disabled and admins are notified | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts |
+| SC-WH-004 | A delivery is inspected, redelivered, and a test event is sent | The log shows each attempt with status and latency; redeliver and test event succeed | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts (UI pending) |
 | SC-WH-005 | A webhook host resolves to a private or loopback address, redirects, or uses plain HTTP | The request is refused at connect time and nothing is sent; redirects are never followed | I | FR-WH-02 | apps/api/test/webhooks/webhook-sender.test.ts |
 
 ## ANL — Analytics

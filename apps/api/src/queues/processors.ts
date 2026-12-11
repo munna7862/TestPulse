@@ -12,7 +12,12 @@ import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./a
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
-import { attemptWebhookDelivery, sweepWebhookDeliveries, type WebhookDeliveryDeps } from "./webhook-delivery";
+import {
+  attemptWebhookDelivery,
+  cleanUpWebhookDeliveries,
+  sweepWebhookDeliveries,
+  type WebhookDeliveryDeps,
+} from "./webhook-delivery";
 
 /** Minimal Redis surface processors may use (keeps them testable with ioredis-mock). */
 export type ProcessorRedis = Pick<Redis, "get" | "set" | "del">;
@@ -74,6 +79,7 @@ export const processors: ProcessorMap = {
   },
   "system.notification-cleanup": async (_data, deps) => {
     await cleanUpReadNotifications(requireDb(deps), deps.now());
+    await cleanUpWebhookDeliveries(requireDb(deps), deps.now());
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
