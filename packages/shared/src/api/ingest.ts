@@ -114,3 +114,29 @@ export const QuarantinedTestsResponseSchema = z.strictObject({
   identifiers: z.array(z.string()),
   generatedAt: z.iso.datetime(),
 });
+
+export const RUN_SUMMARY_LIST_LIMIT = 50;
+
+const RunSummaryTestSchema = z.strictObject({
+  title: z.string(),
+  filePath: z.string(),
+  testCaseUrl: z.url({ protocol: /^https?$/ }),
+});
+
+export const RunSummaryResponseSchema = apiSuccess(
+  z.strictObject({
+    runId: z.uuid(),
+    runNumber: z.int32().positive(),
+    // Inline because runs.ts imports this module.
+    status: z.enum(["RUNNING", "PASSED", "FAILED", "CANCELLED", "TIMED_OUT"]),
+    counters: RunCountersSchema,
+    durationMs: z.int32().nonnegative().optional(),
+    newFailures: z.array(RunSummaryTestSchema).max(RUN_SUMMARY_LIST_LIMIT),
+    quarantinedFailures: z.array(RunSummaryTestSchema).max(RUN_SUMMARY_LIST_LIMIT),
+    flaky: z.array(RunSummaryTestSchema).max(RUN_SUMMARY_LIST_LIMIT),
+    dashboardUrl: z.url({ protocol: /^https?$/ }),
+  }),
+);
+
+export type RunSummaryTest = z.infer<typeof RunSummaryTestSchema>;
+export type RunSummary = z.infer<typeof RunSummaryResponseSchema>["data"];
