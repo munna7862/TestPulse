@@ -9,6 +9,7 @@ import { createApiClient } from "./api-client";
 const request = createApiClient();
 
 export const notificationPreferencesQueryKey = (projectId: string) => ["notification-preferences", projectId] as const;
+export const notificationDefaultsQueryKey = (projectId: string) => ["notification-defaults", projectId] as const;
 
 /** Plain names for each notification type, in the order the API lists them. */
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationEventType, { label: string; hint: string }> = {
@@ -31,24 +32,38 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationEventType, { label: st
 
 export const CHANNEL_LABELS: Record<NotificationChannel, string> = { IN_APP: "In app", EMAIL: "Email" };
 
-export function readNotificationPreferences(projectId: string, signal?: AbortSignal) {
+type Collection = "notification-preferences" | "notification-defaults";
+
+function readCollection(collection: Collection, projectId: string, signal?: AbortSignal) {
   return request({
-    path: `/api/v1/projects/${encodeURIComponent(projectId)}/notification-preferences`,
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/${collection}`,
     schema: NotificationPreferencesResponseSchema,
     parseEnvelope: true,
     ...(signal ? { signal } : {}),
   });
 }
 
-export function saveNotificationPreferences(projectId: string, preferences: readonly NotificationPreference[]) {
+function saveCollection(collection: Collection, projectId: string, preferences: readonly NotificationPreference[]) {
   return request({
-    path: `/api/v1/projects/${encodeURIComponent(projectId)}/notification-preferences`,
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/${collection}`,
     method: "PUT",
     body: { preferences: preferences.map(({ eventType, channels }) => ({ eventType, channels })) },
     schema: NotificationPreferencesResponseSchema,
     parseEnvelope: true,
   });
 }
+
+/** The signed-in member's own channels in a project. */
+export const readNotificationPreferences = (projectId: string, signal?: AbortSignal) =>
+  readCollection("notification-preferences", projectId, signal);
+export const saveNotificationPreferences = (projectId: string, preferences: readonly NotificationPreference[]) =>
+  saveCollection("notification-preferences", projectId, preferences);
+
+/** The project's defaults, which members without their own choice follow (changed by Admin+ only). */
+export const readNotificationDefaults = (projectId: string, signal?: AbortSignal) =>
+  readCollection("notification-defaults", projectId, signal);
+export const saveNotificationDefaults = (projectId: string, preferences: readonly NotificationPreference[]) =>
+  saveCollection("notification-defaults", projectId, preferences);
 
 /** Turns one channel on or off for one type, keeping the API's channel order. */
 export function toggleChannel(
