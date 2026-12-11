@@ -5,6 +5,12 @@ export { deleteReadNotificationsBefore } from "./notification-cleanup";
 export { findPendingQuarantineLifecycleEvents } from "./pending-quarantine-lifecycle-events";
 export { lockProjectSlaDays, recomputeOpenQuarantineSlaDueAt } from "./project-sla";
 export {
+  findUserNotifications,
+  markUserNotificationsRead,
+  userNotificationScope,
+  type UserNotificationPage,
+} from "./notifications";
+export {
   findDueQuarantineSlaRecords,
   findPendingQuarantineSlaEvents,
   type DueQuarantineSlaRecord,
