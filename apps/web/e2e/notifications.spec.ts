@@ -60,13 +60,23 @@ async function mockWorkspace(page: Page) {
   );
 }
 
+async function settle(page: Page) {
+  // Menu open and theme colour transitions must finish before axe reads colours.
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
 async function expectNoAxeViolations(page: Page) {
+  await settle(page);
   const light = await new AxeBuilder({ page }).include('[role="menu"]').analyze();
   expect(light.violations).toEqual([]);
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await settle(page);
   const dark = await new AxeBuilder({ page }).include('[role="menu"]').analyze();
   expect(dark.violations).toEqual([]);
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await settle(page);
 }
 
 test("[SC-NOT-013] shows unread notifications, marks them read and follows the link", async ({ page }) => {
