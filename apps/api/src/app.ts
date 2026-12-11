@@ -197,7 +197,7 @@ export async function buildApp({
     await app.register(notificationPreferenceRoutes(activeDb));
     await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));
-    await app.register(webhookRoutes(activeDb, webhookEncryptionKey(env)));
+    await app.register(webhookRoutes(activeDb, webhookEncryptionKey(env), queueClient));
     await app.register(
       ingestRoutes({
         db: activeDb,

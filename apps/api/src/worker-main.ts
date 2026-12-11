@@ -8,6 +8,7 @@ import { pino } from "pino";
 import { loadApiEnv } from "./env";
 import { LOG_REDACT_PATHS } from "./log-redaction";
 import { notificationEmailDeps } from "./queues/notification-email";
+import { webhookEncryptionKey } from "./lib/secret-box";
 import { startWorkers } from "./worker";
 
 if (process.env.NODE_ENV !== "production" && existsSync(".env")) {
@@ -21,6 +22,7 @@ const handle = await startWorkers({
   log,
   redisUrl: env.REDIS_URL,
   notificationEmail: notificationEmailDeps(env),
+  webhookKey: webhookEncryptionKey(env),
   ...(db ? { db } : {}),
 });
 
