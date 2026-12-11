@@ -12,6 +12,7 @@ import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./a
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
+import { attemptWebhookDelivery, sweepWebhookDeliveries, type WebhookDeliveryDeps } from "./webhook-delivery";
 
 /** Minimal Redis surface processors may use (keeps them testable with ioredis-mock). */
 export type ProcessorRedis = Pick<Redis, "get" | "set" | "del">;
@@ -24,6 +25,8 @@ export interface ProcessorDeps {
   realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew">;
   /** Present only when notification email can be delivered (see `notificationEmailDeps`). */
   notificationEmail?: NotificationEmailDeps;
+  /** Present only when webhook secrets can be decrypted (see `webhookEncryptionKey`). */
+  webhooks?: WebhookDeliveryDeps;
 }
 
 export type Processor<N extends JobName> = (data: JobData<N>, deps: ProcessorDeps) => Promise<void>;
@@ -63,6 +66,7 @@ export const processors: ProcessorMap = {
       sweepQuarantineSlaEvents(db, deps.queue),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
       ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
+      ...(deps.webhooks ? [sweepWebhookDeliveries(db, deps.queue, deps.now())] : []),
     ]);
   },
   "system.quarantine-sla-sweep": async (_data, deps) => {
@@ -124,6 +128,11 @@ export const processors: ProcessorMap = {
       deps.realtime,
       await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.overdue", deps.now()),
     );
+  },
+  "webhook.deliver": async (data, deps) => {
+    // Without the key the sweep never enqueues; a leftover job keeps its row pending rather than failing it.
+    if (!deps.webhooks) throw new Error("Webhook delivery is not configured in this worker");
+    await attemptWebhookDelivery(requireDb(deps), deps.webhooks, data, deps.now());
   },
   /** Socket room eviction on membership removal/downgrade attaches in P05-S01. */
   "member.access_changed": async () => undefined,

@@ -7,6 +7,7 @@ import {
   rolesAtLeast,
   type UpdateWebhookBody,
   type Webhook,
+  type WebhookEventPayload,
   WebhookEventTypeSchema,
 } from "@testpulse/shared";
 import { z } from "zod";
@@ -202,5 +203,33 @@ export class WebhookService {
       });
     });
     return secret;
+  }
+
+  /**
+   * Queues a signed `webhook.test` delivery to an active webhook. It goes through the same delivery path, so the
+   * result shows up like any other delivery.
+   */
+  async sendTestEvent(ctx: TenantRequestContext, webhookId: string): Promise<{ deliveryId: string; eventId: string }> {
+    const projectId = projectIdOf(ctx);
+    if (!z.uuid().safeParse(webhookId).success) throw new ApiError(404, NOT_FOUND);
+    this.key();
+    return createTenantDb(this.db, ctx).$transaction(async (tx) => {
+      await this.verify(tx, ctx, projectId);
+      const webhook = await tx.webhook.findFirst({ where: { id: webhookId }, select: { active: true } });
+      if (!webhook) throw new ApiError(404, NOT_FOUND);
+      if (!webhook.active) throw new ApiError(409, "Turn the webhook on before sending a test event.");
+      const eventId = crypto.randomUUID();
+      const payload = {
+        id: eventId,
+        type: "webhook.test",
+        createdAt: new Date().toISOString(),
+        data: { projectId, webhookId, message: "This is a test event from TestPulse." },
+      } satisfies WebhookEventPayload;
+      const delivery = await tx.webhookDelivery.create({
+        data: { projectId, webhookId, eventId, eventType: payload.type, payload },
+        select: { id: true },
+      });
+      return { deliveryId: delivery.id, eventId };
+    });
   }
 }

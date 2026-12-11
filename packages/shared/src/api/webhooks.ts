@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { apiSuccess } from "./envelope";
+import { OrgIdSchema } from "./orgs";
+import { ProjectIdSchema } from "./projects";
 
 /** Domain events a webhook can subscribe to (master plan §6.2). Add new types at the end. */
 export const WEBHOOK_EVENT_TYPES = [
@@ -68,3 +70,22 @@ export const WebhookResponseSchema = apiSuccess(WebhookSchema);
 export const CreatedWebhookResponseSchema = apiSuccess(WebhookSchema.extend({ secret: WebhookSecretSchema }));
 export type CreatedWebhook = z.infer<typeof CreatedWebhookResponseSchema>["data"];
 export const RotatedWebhookSecretResponseSchema = apiSuccess(z.strictObject({ secret: WebhookSecretSchema }));
+
+/** The body every delivery sends; `type` is a subscribed event or `webhook.test` for a test event. */
+export const WebhookEventPayloadSchema = z.strictObject({
+  id: z.uuid(),
+  type: z.union([WebhookEventTypeSchema, z.literal("webhook.test")]),
+  createdAt: z.iso.datetime(),
+  data: z.record(z.string(), z.unknown()),
+});
+export type WebhookEventPayload = z.infer<typeof WebhookEventPayloadSchema>;
+
+export const WebhookTestResponseSchema = apiSuccess(z.strictObject({ deliveryId: z.uuid(), eventId: z.uuid() }));
+
+/** Queue job for one delivery attempt; the row holds the payload, so only identifiers travel. */
+export const WebhookDeliveryJobSchema = z.strictObject({
+  orgId: OrgIdSchema,
+  projectId: ProjectIdSchema,
+  deliveryId: z.uuid(),
+});
+export type WebhookDeliveryJob = z.infer<typeof WebhookDeliveryJobSchema>;
