@@ -87,6 +87,8 @@ export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
     "annotation.editOwn",
   ),
   policyEntry("POST", "/api/v1/projects/:projectId/test-cases/:testCaseId/quarantine", "quarantine.create"),
+  policyEntry("PUT", "/api/v1/projects/:projectId/test-cases/:testCaseId/labels", "label.manage"),
+  policyEntry("GET", "/api/v1/projects/:projectId/labels", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/quarantines", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/quarantines/export.csv", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/quarantines/metrics", "project.read"),
