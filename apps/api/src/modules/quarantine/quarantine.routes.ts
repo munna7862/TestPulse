@@ -11,6 +11,7 @@ import {
   ProjectTestCaseParamsSchema,
   QuarantineDetailQuerySchema,
   QuarantineDetailResponseSchema,
+  QuarantineExportQuerySchema,
   QuarantineListQuerySchema,
   QuarantineListResponseSchema,
   type BulkQuarantineItem,
@@ -25,6 +26,7 @@ import type { RealtimePublisher } from "../../realtime/publisher";
 import { changeQuarantine } from "./change-quarantine.service";
 import { openQuarantine } from "./open-quarantine.service";
 import { readQuarantineDetail } from "./quarantine-detail.service";
+import { exportQuarantines } from "./quarantine-export.service";
 import { listQuarantines } from "./quarantine-list.service";
 
 type QuarantinePublisher = Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
@@ -116,6 +118,25 @@ export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublish
         const { orgId, userId } = ctx;
         const projectId = projectIdOf(ctx);
         return listQuarantines(db, { orgId, userId, projectId }, request.query);
+      },
+    });
+
+    app.get("/api/v1/projects/:projectId/quarantines/export.csv", {
+      schema: {
+        params: ProjectQuarantineListParamsSchema,
+        querystring: QuarantineExportQuerySchema,
+      },
+      handler: async (request, reply) => {
+        const ctx = tenantContextOf(request);
+        const { orgId, userId } = ctx;
+        const projectId = projectIdOf(ctx);
+        const csv = await exportQuarantines(db, { orgId, projectId, userId }, request.query);
+        return reply
+          .type("text/csv; charset=utf-8")
+          .header("Content-Disposition", 'attachment; filename="quarantines.csv"')
+          .header("Cache-Control", "private, no-store")
+          .header("X-Content-Type-Options", "nosniff")
+          .send(Buffer.from(csv, "utf8"));
       },
     });
 
