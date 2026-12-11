@@ -1,6 +1,6 @@
 "use client";
 
-import type { NotificationPreference } from "@testpulse/shared";
+import { can, type NotificationPreference, type OrgRole } from "@testpulse/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
@@ -25,8 +25,11 @@ import {
   CHANNEL_LABELS,
   changedPreferences,
   NOTIFICATION_TYPE_LABELS,
+  notificationDefaultsQueryKey,
   notificationPreferencesQueryKey,
+  readNotificationDefaults,
   readNotificationPreferences,
+  saveNotificationDefaults,
   saveNotificationPreferences,
   toggleChannel,
 } from "../../../../lib/notification-preferences";
@@ -49,7 +52,12 @@ export default function NotificationSettingsPage() {
       {loadingWorkspace ? (
         <LoadingBlock />
       ) : w.activeProject ? (
-        <PreferencesCard key={w.activeProject.id} projectId={w.activeProject.id} projectName={w.activeProject.name} />
+        <ProjectNotificationSettings
+          key={w.activeProject.id}
+          projectId={w.activeProject.id}
+          projectName={w.activeProject.name}
+          role={w.activeProject.role}
+        />
       ) : (
         <EmptyState title="No project selected" description="Pick or create a project to choose its notifications." />
       )}
@@ -68,13 +76,66 @@ function LoadingBlock() {
   );
 }
 
-function PreferencesCard({ projectId, projectName }: { projectId: string; projectName: string }) {
+function ProjectNotificationSettings({
+  projectId,
+  projectName,
+  role,
+}: {
+  projectId: string;
+  projectName: string;
+  role: OrgRole;
+}) {
   const client = useQueryClient();
-  const query = useQuery({
-    queryKey: notificationPreferencesQueryKey(projectId),
-    queryFn: ({ signal }) => readNotificationPreferences(projectId, signal),
-    retry: false,
-  });
+  return (
+    <>
+      <ChannelCard
+        kind="yours"
+        title={projectName}
+        description="Turn a channel off to stop that kind of notification there. Account email, such as password resets and invitations, always arrives."
+        queryKey={notificationPreferencesQueryKey(projectId)}
+        read={(signal) => readNotificationPreferences(projectId, signal)}
+        save={(changes) => saveNotificationPreferences(projectId, changes)}
+        savedMessage="Your notification settings are saved."
+      />
+      {can(role, "notificationDefaults.manage") ? (
+        <ChannelCard
+          kind="project"
+          title="Project defaults"
+          description={`Members of ${projectName} who haven’t chosen for a notification follow these settings.`}
+          queryKey={notificationDefaultsQueryKey(projectId)}
+          read={(signal) => readNotificationDefaults(projectId, signal)}
+          save={(changes) => saveNotificationDefaults(projectId, changes)}
+          savedMessage="The project defaults are saved."
+          onSaved={() => void client.invalidateQueries({ queryKey: notificationPreferencesQueryKey(projectId) })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+type PreferencesResponse = { success: true; data: NotificationPreference[] };
+
+function ChannelCard({
+  kind,
+  title,
+  description,
+  queryKey,
+  read,
+  save: saveChanges,
+  savedMessage,
+  onSaved,
+}: {
+  kind: "yours" | "project";
+  title: string;
+  description: string;
+  queryKey: readonly unknown[];
+  read: (signal: AbortSignal) => Promise<PreferencesResponse>;
+  save: (changes: NotificationPreference[]) => Promise<PreferencesResponse>;
+  savedMessage: string;
+  onSaved?: () => void;
+}) {
+  const client = useQueryClient();
+  const query = useQuery({ queryKey, queryFn: ({ signal }) => read(signal), retry: false });
   const [draft, setDraft] = React.useState<NotificationPreference[] | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
   const saved = query.data?.data;
@@ -82,11 +143,12 @@ function PreferencesCard({ projectId, projectName }: { projectId: string; projec
   const changes = saved ? changedPreferences(saved, current) : [];
 
   const save = useMutation({
-    mutationFn: () => saveNotificationPreferences(projectId, changes),
+    mutationFn: () => saveChanges(changes),
     onSuccess: (response) => {
-      client.setQueryData(notificationPreferencesQueryKey(projectId), response);
+      client.setQueryData(queryKey, response);
       setDraft(null);
-      setMessage("Your notification settings are saved.");
+      setMessage(savedMessage);
+      onSaved?.();
     },
     onError: () => setMessage(null),
   });
@@ -99,7 +161,7 @@ function PreferencesCard({ projectId, projectName }: { projectId: string; projec
           role="alert"
           className="rounded-md border border-status-failed/20 bg-status-failed-bg p-3 text-sm text-status-failed"
         >
-          We couldn’t load your notification settings.
+          {kind === "yours" ? "We couldn’t load your notification settings." : "We couldn’t load the project defaults."}
         </p>
         <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
           Try again
@@ -117,11 +179,8 @@ function PreferencesCard({ projectId, projectName }: { projectId: string; projec
         }}
       >
         <CardHeader>
-          <CardTitle>{projectName}</CardTitle>
-          <CardDescription>
-            Turn a channel off to stop that kind of notification there. Account email, such as password resets and
-            invitations, always arrives.
-          </CardDescription>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -147,7 +206,7 @@ function PreferencesCard({ projectId, projectName }: { projectId: string; projec
                     {CHANNELS.map((channel) => (
                       <TableCell key={channel} className="text-center">
                         <Checkbox
-                          aria-label={`${CHANNEL_LABELS[channel]}: ${names.label}`}
+                          aria-label={`${kind === "project" ? "Project default, " : ""}${CHANNEL_LABELS[channel]}: ${names.label}`}
                           checked={item.channels.includes(channel)}
                           onCheckedChange={(checked) => {
                             setMessage(null);
@@ -163,12 +222,18 @@ function PreferencesCard({ projectId, projectName }: { projectId: string; projec
           </Table>
         </CardContent>
         <CardFooter className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!changes.length || save.isPending}>
+          <Button
+            type="submit"
+            disabled={!changes.length || save.isPending}
+            aria-label={kind === "project" ? "Save project defaults" : undefined}
+          >
             {save.isPending ? "Saving…" : "Save"}
           </Button>
           {save.isError ? (
             <p role="alert" className="text-sm text-status-failed">
-              We couldn’t save your notification settings. Please try again.
+              {kind === "yours"
+                ? "We couldn’t save your notification settings. Please try again."
+                : "We couldn’t save the project defaults. Please try again."}
             </p>
           ) : null}
           <p role="status" className="text-sm text-muted-foreground">

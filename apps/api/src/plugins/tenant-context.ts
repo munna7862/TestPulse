@@ -150,6 +150,7 @@ export const NON_TENANT_ROUTES: readonly NonTenantRouteEntry[] = [
   { method: "POST", url: "/api/v1/ingest/runs", category: "api-key" },
   { method: "POST", url: "/api/v1/ingest/runs/:runId/results", category: "api-key" },
   { method: "POST", url: "/api/v1/ingest/runs/:runId/complete", category: "api-key" },
+  { method: "GET", url: "/api/v1/ingest/runs/:runId/summary", category: "api-key" },
 ];
 
 /** Verifies every registered HTTP route belongs to ORG_ROUTE_POLICY, PROJECT_ROUTE_POLICY, or NON_TENANT_ROUTES with zero gaps or stale entries. */

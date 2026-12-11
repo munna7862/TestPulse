@@ -123,6 +123,12 @@ RunSummary = {
 }
 ```
 
+- The body uses the common success envelope and is private (`cache-control: private, no-store`). It reads the run as stored, so it works while the run is still `RUNNING`; `durationMs` appears once the run is final.
+- `:runId` is the run ID returned by `POST /ingest/runs`. A run outside the key's project returns `404 RUN_NOT_FOUND`.
+- `newFailures` lists failed results from cases that are not quarantined and whose latest result in an earlier run was not a failure. A case seen for the first time counts as new.
+- `quarantinedFailures` lists failed results from currently quarantined cases. `flaky` lists results that passed on retry.
+- Each list is sorted by title and holds at most 50 entries. `counters` carries the full totals, so a client can say how many were left out.
+
 ## 6. Error codes
 
 | Code | HTTP | Meaning | Reporter behavior |

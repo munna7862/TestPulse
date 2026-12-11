@@ -64,7 +64,7 @@
 | FR-ING-07 | Monthly run quota per org (`429 QUOTA_EXCEEDED`) | P04-S02, P04-S06 | SC-ING-013, SC-ING-021, SC-PLAN-003 | In progress |
 | FR-ING-08 | Stale-run reaper (`TIMED_OUT` after 30 min inactivity) | P04-S06 | SC-ING-014 | Planned |
 | FR-ING-09 | Throughput: 10,000 results in < 5 s (master plan §10) | P04-S06, P10-S03 | SC-PERF-001 | Planned |
-| FR-ING-10 | Run summary endpoint for CI-side reporting | P07-S04 | SC-GH-001 | Planned |
+| FR-ING-10 | Run summary endpoint for CI-side reporting | P07-S04 | SC-GH-001, SC-ING-025 | In progress |
 
 ## REP — `@testpulse/reporter`
 
@@ -153,7 +153,7 @@
 | FR-NOT-02 | In-app notification center (unread count, mark read, click-through) | P07-S01 | SC-NOT-003, SC-NOT-010, SC-NOT-011, SC-NOT-012, SC-NOT-013, SC-NOT-014, SC-NOT-015, SC-E2E-005 | In progress |
 | FR-NOT-03 | Queued templated email with retries and idempotency | P07-S02 | SC-NOT-004, SC-NOT-016, SC-NOT-019 | In progress |
 | FR-NOT-04 | One-click unsubscribe (security emails exempt) | P07-S02 | SC-NOT-005, SC-NOT-017, SC-NOT-018 | In progress |
-| FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021, SC-NOT-022, SC-NOT-023 | In progress |
+| FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021, SC-NOT-022, SC-NOT-023, SC-NOT-024 | In progress |
 | FR-NOT-06 | Digests for noisy events; critical events never delayed | P07-S03 | SC-NOT-007 | Planned |
 | FR-NOT-07 | Quiet hours, volume indicator | — | — | Deferred |
 
