@@ -255,6 +255,8 @@
 | SC-QUA-063 | A Member assigns selected quarantines and access is revoked before the write | Eligible assignees only; denied write clears the lists and editing controls | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-064 | A project Viewer exports quarantines with optional exact filters | Attachment includes only matching project rows in stable order, with quoted safe cells | I | FR-QUA-07 | `apps/api/test/quarantine/quarantine-export-route.acceptance.test.ts` |
 | SC-QUA-065 | A quarantine export is anonymous, out of scope, empty, or over 2,000 matches | Denied or oversized requests send no attachment; zero matches exports the header | I | FR-QUA-07 | `apps/api/test/quarantine/quarantine-export-route.acceptance.test.ts` |
+| SC-QUA-066 | A Viewer downloads a filtered CSV from a later dashboard page by keyboard | One scoped file, with a fixed name and filters but no page cursor | E | FR-QUA-07 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-067 | The CSV exceeds the cap or project access is lost | Clear filter guidance for the cap; revoked access clears project data and saves no file | E | FR-QUA-07 | `apps/web/e2e/run-detail.spec.ts` |
 
 ## ANN — Annotations
 

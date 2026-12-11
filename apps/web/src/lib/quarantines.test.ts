@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   changeProjectQuarantines,
+  fetchQuarantineCsv,
   listProjectQuarantines,
   quarantineDashboardPath,
   quarantineViewPath,
@@ -8,8 +9,14 @@ import {
 } from "./quarantines";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("./api-client", () => ({ createApiClient: () => request }));
-afterEach(() => request.mockReset());
+vi.mock("./api-client", async (loadOriginal) => ({
+  ...(await loadOriginal<Record<string, unknown>>()),
+  createApiClient: () => request,
+}));
+afterEach(() => {
+  request.mockReset();
+  vi.unstubAllGlobals();
+});
 
 it("encodes the project dashboard path by segment", () => {
   expect(quarantineDashboardPath("acme labs", "web/admin")).toBe("/o/acme%20labs/p/web%2Fadmin/quarantines");
@@ -92,4 +99,43 @@ it("refuses unexpected result IDs or a missing result without trying the write a
     ).rejects.toThrow("Mismatched bulk quarantine response");
     expect(request).toHaveBeenCalledTimes(i + 1);
   }
+});
+
+it("fetches CSV only from the scoped project with the export filters and no cache", async () => {
+  const requestCsv = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('"id"\r\n', { headers: { "content-type": "text/csv; charset=utf-8" } }));
+  vi.stubGlobal("fetch", requestCsv);
+  const signal = new AbortController().signal;
+  const blob = await fetchQuarantineCsv("one/two", { status: "RESOLVED", overdue: false }, signal);
+  expect(await blob.text()).toBe('"id"\r\n');
+  expect(requestCsv).toHaveBeenCalledOnce();
+  expect(requestCsv).toHaveBeenCalledWith(
+    "/api/v1/projects/one%2Ftwo/quarantines/export.csv?status=RESOLVED&overdue=false",
+    {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+      headers: { accept: "text/csv" },
+      signal,
+    },
+  );
+});
+
+it("preserves status for failed exports and never saves a non-CSV response", async () => {
+  const requestCsv = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        { success: false, error: { code: "PAYLOAD_TOO_LARGE", message: "Limit exceeded." } },
+        { status: 413 },
+      ),
+    )
+    .mockResolvedValueOnce(new Response("<html></html>", { headers: { "content-type": "text/html" } }));
+  vi.stubGlobal("fetch", requestCsv);
+  const signal = new AbortController().signal;
+  await expect(fetchQuarantineCsv("project", {}, signal)).rejects.toMatchObject({ status: 413 });
+  await expect(fetchQuarantineCsv("project", {}, signal)).rejects.toThrow("The server did not return a CSV file.");
+  expect(requestCsv).toHaveBeenCalledTimes(2);
 });

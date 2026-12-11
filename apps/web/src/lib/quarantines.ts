@@ -1,4 +1,5 @@
 import {
+  ApiFailureSchema,
   BulkQuarantineBodySchema,
   BulkQuarantineResponseSchema,
   QuarantineListQuerySchema,
@@ -8,7 +9,7 @@ import {
   type QuarantineStatus,
 } from "@testpulse/shared";
 import type { z } from "zod";
-import { createApiClient } from "./api-client";
+import { ApiClientError, createApiClient } from "./api-client";
 
 const request = createApiClient();
 export type QuarantineView = "open" | "closed";
@@ -96,4 +97,28 @@ export async function changeProjectQuarantines(projectId: string, body: BulkQuar
     throw new Error("Mismatched bulk quarantine response");
   }
   return result.data;
+}
+
+export async function fetchQuarantineCsv(projectId: string, filters: QuarantineFilters, signal: AbortSignal) {
+  const params = filterParams(filters);
+  const query = params.size ? `?${params}` : "";
+  const response = await fetch(`/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/export.csv${query}`, {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    headers: { accept: "text/csv" },
+    signal,
+  });
+  if (!response.ok) {
+    const failure = ApiFailureSchema.safeParse(await response.json().catch(() => undefined));
+    throw new ApiClientError(
+      response.status,
+      failure.success ? failure.data.error : { code: "INTERNAL", message: "Could not export quarantines." },
+    );
+  }
+  if (response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "text/csv") {
+    throw new Error("The server did not return a CSV file.");
+  }
+  return response.blob();
 }
