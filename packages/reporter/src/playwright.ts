@@ -4,6 +4,7 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } fr
 import { normalizeTestFilePath, ReportedResultSchema } from "@testpulse/shared";
 import { ingestConfig, jobSummaryPath, playwrightRoot, playwrightRun, type PlaywrightReporterOptions } from "./config";
 import { writeJobSummary } from "./github/job-summary";
+import { pullRequestTarget, upsertComment, type PullRequestTarget } from "./github/pr-comment";
 import { ReporterSession, warnDelivery } from "./session";
 
 export type { PlaywrightReporterOptions } from "./config";
@@ -21,6 +22,7 @@ export default class TestPulseReporter implements Reporter {
   private session: ReporterSession | undefined;
   private rootDir = "";
   private summaryPath: string | undefined;
+  private pullRequest: PullRequestTarget | undefined;
 
   constructor(private readonly options: PlaywrightReporterOptions = {}) {}
 
@@ -33,6 +35,13 @@ export default class TestPulseReporter implements Reporter {
       }
       this.rootDir = playwrightRoot(config, this.options.repositoryRoot);
       this.summaryPath = jobSummaryPath(this.options, process.env);
+      if (this.options.github?.prComment) {
+        try {
+          this.pullRequest = pullRequestTarget(process.env);
+        } catch {
+          console.warn("[TestPulse] Could not read the pull request for the comment.");
+        }
+      }
       this.session = new ReporterSession(
         settings,
         playwrightRun(this.options, process.env, config.shard, suite.allTests().length, config.version),
@@ -77,6 +86,10 @@ export default class TestPulseReporter implements Reporter {
     const outcome = result.status === "passed" ? "passed" : result.status === "interrupted" ? "interrupted" : "failed";
     const session = this.session;
     const runId = await session?.finish(outcome);
-    if (session && runId && this.summaryPath) await writeJobSummary(this.summaryPath, () => session.summary(runId));
+    if (!session || !runId) return;
+    let summary: ReturnType<ReporterSession["summary"]> | undefined;
+    const read = () => (summary ??= session.summary(runId));
+    if (this.summaryPath) await writeJobSummary(this.summaryPath, read);
+    if (this.pullRequest) await upsertComment(this.pullRequest, read);
   }
 }
