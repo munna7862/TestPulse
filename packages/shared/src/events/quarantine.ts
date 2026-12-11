@@ -27,3 +27,10 @@ export const QuarantineChangedEventSchema = z.strictObject({
 
 export type QuarantineChangedEvent = z.infer<typeof QuarantineChangedEventSchema>;
 export type QuarantineChangeInput = Pick<QuarantineChangedEvent, "orgId" | "projectId" | "occurredAt" | "payload">;
+
+/** PostgreSQL audit UUID is the stable identity; the worker resolves details in this scope. */
+export const QuarantineLifecycleJobSchema = z.strictObject({
+  eventId: z.uuid(),
+  orgId: OrgIdSchema,
+  projectId: ProjectIdSchema,
+});

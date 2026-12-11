@@ -219,6 +219,8 @@
 | SC-QUA-027 | A quarantine audit page has multiple transitions with the same timestamp | Uses descending timestamp and ID with no duplicate or skipped items | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
 | SC-QUA-028 | A Viewer opens test detail before, during or after quarantine, or after a new record is opened | No history is null; otherwise the open or newest closed reference is returned deterministically | I | FR-QUA-02 | `apps/api/test/quarantine/case-quarantine-reference.acceptance.test.ts` |
 | SC-QUA-029 | A test case has no quarantine, while another case or project does | No foreign reference; scoped detail permissions and list contract unchanged | I | FR-QUA-02 | `apps/api/test/quarantine/case-quarantine-reference.acceptance.test.ts` |
+| SC-QUA-030 | Committed opening, investigation, closure and re-quarantine are scanned from PostgreSQL | Only opening and closing surface; stable audit UUIDs, lean payload, receipt excludes a previously handled event | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-event-source.acceptance.test.ts` |
+| SC-QUA-031 | Quarantine audit insert rolls back or the event scope is soft-deleted | No pending event for rolled-back or deleted scope | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-event-source.acceptance.test.ts` |
 
 ## ANN — Annotations
 
