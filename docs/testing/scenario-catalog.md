@@ -338,6 +338,7 @@
 | SC-WH-003 | The endpoint returns 500 repeatedly | Retries with backoff up to 5 attempts; after 20 consecutive failures the webhook is disabled and admins are notified | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts |
 | SC-WH-004 | A delivery is inspected, redelivered, and a test event is sent | The log shows each attempt with status and latency; redeliver and test event succeed | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts (UI pending) |
 | SC-WH-005 | A webhook host resolves to a private or loopback address, redirects, or uses plain HTTP | The request is refused at connect time and nothing is sent; redirects are never followed | I | FR-WH-02 | apps/api/test/webhooks/webhook-sender.test.ts |
+| SC-WH-006 | Web: an Admin adds a webhook on Settings → Webhooks, sends a test event and reads the log; a Member opens the page | The secret shows once with a verification snippet, a non-HTTPS URL is refused, the log shows each delivery's result with Send again; the Member sees only a notice and no list is loaded; 0 axe violations | E | FR-WH-01, FR-WH-03 | apps/web/e2e/webhook-settings.spec.ts, apps/web/src/lib/webhooks.test.ts |
 
 ## ANL — Analytics
 
