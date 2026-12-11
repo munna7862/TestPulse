@@ -7,6 +7,7 @@ import { cn } from "@testpulse/ui";
 const settingsLinks = [
   { href: "/settings/profile", label: "Profile" },
   { href: "/settings/project", label: "Project" },
+  { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/members", label: "Members" },
   { href: "/settings/api-keys", label: "API keys" },
 ];
