@@ -98,7 +98,7 @@ export function annotationRoutes(db: PrismaClient, publisher?: AnnotationPublish
           db,
           { orgId, userId, projectId },
           { testCaseId, annotationId },
-          { kind: "edit", body: request.body.body },
+          { kind: "edit", ...request.body },
         );
         return reply.header("Cache-Control", "private, no-store").send({
           success: true,
