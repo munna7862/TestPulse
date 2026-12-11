@@ -318,6 +318,7 @@
 | SC-NOT-021 | Notifications are written for members with and without channel choices | Each recipient follows their own choice for that type in that project, else the defaults; both off writes nothing; bell off keeps the row for email only (not in the bell, count or live push; cleaned up after 90 days); email off is never emailed | I | FR-NOT-05 | `apps/api/test/notifications/notification-preference-routing.acceptance.test.ts` |
 | SC-NOT-022 | A member opens notification settings for the active project | Every type shows its In app and Email choices; Save sends only the changed types and confirms; a failed load explains itself and retries | E | FR-NOT-05 | `apps/web/e2e/notification-settings.spec.ts`, `apps/web/src/lib/notification-preferences.test.ts` |
 | SC-NOT-023 | An admin sets project notification defaults | Any member can read them; only Admin+ can change them; members without their own choice see and follow them; a member's own choice wins; defaults belong to one project | I | FR-NOT-05 | `apps/api/test/notifications/notification-defaults.acceptance.test.ts` |
+| SC-NOT-024 | An admin opens notification settings | A Project defaults section appears for Admin+ only; saving sends only changed types and reloads the member's own view, which follows the defaults where they haven't chosen | E | FR-NOT-05 | `apps/web/e2e/notification-settings.spec.ts` |
 
 ## GH — GitHub CI reporting
 
