@@ -98,6 +98,38 @@ describe("Resend mail transport", () => {
     ).rejects.toThrow("Mail provider could not be reached");
   });
 
+  it("[SC-NOT-019] sends notification email with one-click unsubscribe headers and an idempotency key", async () => {
+    const { calls, impl } = fakeFetch(() => new Response("{}", { status: 200 }));
+    const mailer = new ResendMailer({ apiKey: API_KEY, from: "noreply@example.com", fetchImpl: impl });
+    await mailer.sendNotificationEmail({
+      to: "ana@example.com",
+      name: "Ana",
+      subject: "Quarantine SLA reached",
+      body: "“checkout <flow>” passed its SLA.",
+      actionUrl: "https://app.example.com/o/acme/p/web/quarantines",
+      unsubscribeUrl: "https://app.example.com/unsubscribe?token=t1",
+      oneClickUnsubscribeUrl: "https://app.example.com/api/v1/unsubscribe?token=t1",
+      categoryLabel: "quarantine updates",
+      idempotencyKey: "notification-email/n1",
+    });
+    const [call] = calls;
+    expect(call?.init.headers).toMatchObject({ "idempotency-key": "notification-email/n1" });
+    const body = JSON.parse(call?.init.body as string) as {
+      subject: string;
+      text: string;
+      html: string;
+      headers: Record<string, string>;
+    };
+    expect(body.subject).toBe("Quarantine SLA reached");
+    expect(body.headers).toEqual({
+      "List-Unsubscribe": "<https://app.example.com/api/v1/unsubscribe?token=t1>",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(body.text).toContain("Unsubscribe: https://app.example.com/unsubscribe?token=t1");
+    expect(body.html).toContain("checkout &#60;flow&#62;");
+    expect(body.html).toContain('<a href="https://app.example.com/unsubscribe?token=t1">Unsubscribe</a>');
+  });
+
   it("[SC-NOT-016] picks Resend only when configured, and requires its key and sender", () => {
     expect(createMailer(loadApiEnv({}))).toBeInstanceOf(ConsoleMailer);
     const env = loadApiEnv({ MAIL_TRANSPORT: "resend", RESEND_API_KEY: API_KEY, MAIL_FROM: "noreply@example.com" });

@@ -272,6 +272,7 @@ describe("Acceptance S-006-review: quota, concurrency races, resilience, and edg
       async sendInvitationEmail() {
         throw new Error("SMTP unreachable");
       },
+      async sendNotificationEmail() {},
     };
     const svc = new InvitationService({
       db: testDb.db,

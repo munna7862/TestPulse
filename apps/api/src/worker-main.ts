@@ -7,6 +7,7 @@ import { createPrismaClient } from "@testpulse/db";
 import { pino } from "pino";
 import { loadApiEnv } from "./env";
 import { LOG_REDACT_PATHS } from "./log-redaction";
+import { notificationEmailDeps } from "./queues/notification-email";
 import { startWorkers } from "./worker";
 
 if (process.env.NODE_ENV !== "production" && existsSync(".env")) {
@@ -16,7 +17,12 @@ if (process.env.NODE_ENV !== "production" && existsSync(".env")) {
 const env = loadApiEnv();
 const db = env.DATABASE_URL ? createPrismaClient(env.DATABASE_URL) : undefined;
 const log = pino({ level: env.LOG_LEVEL, redact: { paths: LOG_REDACT_PATHS, censor: "[REDACTED]" } });
-const handle = await startWorkers({ log, redisUrl: env.REDIS_URL, ...(db ? { db } : {}) });
+const handle = await startWorkers({
+  log,
+  redisUrl: env.REDIS_URL,
+  notificationEmail: notificationEmailDeps(env),
+  ...(db ? { db } : {}),
+});
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {

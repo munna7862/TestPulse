@@ -1,6 +1,7 @@
 import type {
   Mailer,
   SendInvitationEmailOptions,
+  SendNotificationEmailOptions,
   SendPasswordResetEmailOptions,
   SendVerificationEmailOptions,
 } from "./types";
@@ -48,5 +49,14 @@ Token: ${options.token}`
     console.info(
       `[Mailer:Invitation] To: ${options.to} Org: ${options.orgName} Role: ${options.role} InvitedBy: ${options.inviterName}${detail}`,
     );
+  }
+
+  async sendNotificationEmail(options: SendNotificationEmailOptions): Promise<void> {
+    const detail = this.revealSecrets
+      ? `
+Link: ${options.actionUrl}
+Unsubscribe: ${options.unsubscribeUrl}`
+      : " (links withheld: no mail transport is configured in this environment)";
+    console.info(`[Mailer:Notification] To: ${options.to} Subject: ${options.subject}${detail}`);
   }
 }

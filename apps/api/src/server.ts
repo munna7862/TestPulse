@@ -10,6 +10,7 @@ import { createProjectRoomAccess, resolveProjectRoomVersion } from "./plugins/te
 import { createVersionedRealtimePublisher } from "./realtime/publisher";
 import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "./realtime/redis-gateway";
 import { RealtimeTicketStore } from "./realtime/ticket-store";
+import { notificationEmailDeps } from "./queues/notification-email";
 import { startWorkers, type WorkerHandle } from "./worker";
 
 // Local development convenience: load apps/api/.env if present (never in production).
@@ -80,7 +81,13 @@ async function startInProcessWorkers(): Promise<WorkerHandle | undefined> {
   const { signal } = workerStartupAbort;
   while (!signal.aborted) {
     try {
-      return await startWorkers({ log: app.log, redisUrl: env.REDIS_URL, signal, ...(db ? { db } : {}) });
+      return await startWorkers({
+        log: app.log,
+        redisUrl: env.REDIS_URL,
+        signal,
+        notificationEmail: notificationEmailDeps(env),
+        ...(db ? { db } : {}),
+      });
     } catch (error) {
       if (signal.aborted) return undefined;
       app.log.warn({ err: error }, "worker startup failed; retrying");
