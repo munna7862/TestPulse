@@ -10,6 +10,7 @@ import { getRunResult, runDashboardPath } from "../lib/runs";
 import { getTestCase, getTestCaseHistory, testCaseDashboardPath } from "../lib/test-case-detail";
 import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 import { FlakyBadge } from "./FlakyBadge";
+import { TestCaseQuarantinePanel } from "./TestCaseQuarantinePanel";
 
 const queryOptions = { retry: false, gcTime: 0 } as const;
 const link = "font-medium text-primary-link hover:underline";
@@ -410,6 +411,7 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
         </p>
       </header>
       {data.flakyState !== "STABLE" && <WhyFlaky reasons={data.flakyReasons} />}
+      <TestCaseQuarantinePanel {...child} />
       <History {...child} />
       <Failure {...child} />
     </>
@@ -424,7 +426,11 @@ export function TestCaseDetail(props: Slugs & { testCaseId: string }) {
       <Link href="/runs" className={`${link} text-sm`}>
         Back to test runs
       </Link>
-      {valid ? <CaseLookup key={attempt} {...props} retry={() => setAttempt((value) => value + 1)} /> : <Unavailable />}
+      {valid ? (
+        <CaseLookup key={`${valid}:${attempt}`} {...props} retry={() => setAttempt((value) => value + 1)} />
+      ) : (
+        <Unavailable />
+      )}
     </div>
   );
 }

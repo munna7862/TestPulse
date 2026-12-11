@@ -1,5 +1,6 @@
 import {
   ProjectTestCaseParamsSchema,
+  QuarantineDetailResponseSchema,
   TestCaseDetailResponseSchema,
   TestCaseHistoryResponseSchema,
 } from "@testpulse/shared";
@@ -33,4 +34,22 @@ export function getTestCaseHistory(projectId: string, testCaseId: string, branch
     schema: TestCaseHistoryResponseSchema.shape.data,
     signal,
   });
+}
+
+export async function getCaseQuarantine(
+  projectId: string,
+  testCaseId: string,
+  quarantineId: string,
+  signal: AbortSignal,
+) {
+  const detail = await request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/${encodeURIComponent(quarantineId)}`,
+    schema: QuarantineDetailResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+  if (detail.data.id !== quarantineId || detail.data.projectId !== projectId || detail.data.testCaseId !== testCaseId) {
+    throw new Error("Mismatched quarantine record");
+  }
+  return detail;
 }
