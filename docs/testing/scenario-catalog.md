@@ -197,7 +197,7 @@
 | SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and comments | E | FR-QUA-03 | — |
-| SC-QUA-008 | A bulk resolve of 10 items, 2 of which are invalid | 8 succeed; 2 reported as failed with reasons; the UI shows which | I | FR-QUA-04 | — |
+| SC-QUA-008 | A bulk resolve of 10 items, 2 of which are invalid | 8 succeed; API returns 2 item failures with reasons | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
 | SC-QUA-009 | Fake clock passes 80%, 100%, and 200% of the SLA | `warnedAt` / `escalatedAt` / `overdueFlaggedAt` set, and each matching domain event enqueued exactly once | I | FR-QUA-05 | — |
 | SC-QUA-010 | The SLA job is retried or runs concurrently | No duplicate markers or events | I | FR-QUA-05 | — |
 | SC-QUA-011 | The process sleeps across both the 80% and 100% thresholds (free-tier catch-up) | On wake, both markers are set in order, once each | I | FR-QUA-05, FR-OPS-03 | — |
@@ -248,6 +248,8 @@
 | SC-QUA-056 | The list loads, returns a wrong-project row, or access is denied during paging | Loading and retryable errors differ, wrong rows remain hidden, and denied access removes both groups | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-057 | Viewer switches from an open page to closed and applies filters | Closed groups, exact scoped filters survive reload, cursor resets, and both themes pass axe | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-058 | Dashboard URL contains repeated, malformed or incompatible filters | Only valid compatible filters are forwarded and no unrelated project is queried | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-059 | Anonymous, Viewer and outsider submit a quarantine bulk action | 401, 403, and 404 respectively; no writes or events | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
+| SC-QUA-060 | Project Member repeats IDs, exceeds 100, or assigns a batch at the limit | Invalid batches make no changes; valid batches report one result per ID and no-op assignments do not publish | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
 
 ## ANN — Annotations
 

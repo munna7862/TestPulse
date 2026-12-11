@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@testpulse/db";
 import {
+  BulkQuarantineBodySchema,
+  BulkQuarantineResponseSchema,
   ChangeQuarantineBodySchema,
   ChangeQuarantineResponseSchema,
   CreateQuarantineBodySchema,
@@ -11,11 +13,13 @@ import {
   QuarantineDetailResponseSchema,
   QuarantineListQuerySchema,
   QuarantineListResponseSchema,
+  type BulkQuarantineItem,
   type QuarantineChangeInput,
   type QuarantineStatus,
 } from "@testpulse/shared";
 import type { FastifyBaseLogger } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { ApiError } from "../../lib/api-error";
 import { projectIdOf, tenantContextOf } from "../../plugins/tenant-context";
 import type { RealtimePublisher } from "../../realtime/publisher";
 import { changeQuarantine } from "./change-quarantine.service";
@@ -25,15 +29,15 @@ import { listQuarantines } from "./quarantine-list.service";
 
 type QuarantinePublisher = Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
 
-function publishCommittedChange(
+async function publishCommittedChange(
   publisher: QuarantinePublisher | undefined,
   log: FastifyBaseLogger,
   scope: Pick<QuarantineChangeInput, "orgId" | "projectId" | "occurredAt">,
   record: { id: string; testCaseId: string; status: QuarantineStatus; assigneeId: string | null },
 ) {
   // A delivery failure must not affect the response to an already committed change.
-  void publisher
-    ?.emitQuarantineChange?.({
+  try {
+    await publisher?.emitQuarantineChange?.({
       ...scope,
       payload: {
         quarantineId: record.id,
@@ -41,10 +45,31 @@ function publishCommittedChange(
         status: record.status,
         ...(record.assigneeId === null ? {} : { assigneeId: record.assigneeId }),
       },
-    })
-    .catch(() => {
-      log.warn({ projectId: scope.projectId, quarantineId: record.id }, "quarantine realtime delivery failed");
     });
+  } catch {
+    log.warn({ projectId: scope.projectId, quarantineId: record.id }, "quarantine realtime delivery failed");
+  }
+}
+
+function bulkItemError(id: string, error: unknown, log: FastifyBaseLogger): BulkQuarantineItem {
+  if (error instanceof ApiError) {
+    switch (error.statusCode) {
+      case 404:
+        return { id, ok: false, error: { code: "NOT_FOUND", message: "Quarantine not found." } };
+      case 403:
+        return {
+          id,
+          ok: false,
+          error: { code: "FORBIDDEN", message: "Your role does not allow changing a quarantine." },
+        };
+      case 400:
+        return { id, ok: false, error: { code: "VALIDATION_ERROR", message: error.message } };
+      case 409:
+        return { id, ok: false, error: { code: "CONFLICT", message: "This quarantine cannot make that transition." } };
+    }
+  }
+  log.error({ quarantineId: id }, "quarantine bulk item outcome unknown");
+  return { id, ok: false, error: { code: "OUTCOME_UNKNOWN", message: "Check this quarantine before retrying." } };
 }
 
 export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublisher): FastifyPluginAsyncZod {
@@ -61,7 +86,7 @@ export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublish
         const projectId = projectIdOf(ctx);
         const record = await openQuarantine(db, { orgId, userId, projectId }, request.params.testCaseId, request.body);
         const createdAt = record.createdAt.toISOString();
-        publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt: createdAt }, record);
+        void publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt: createdAt }, record);
 
         return reply.code(201).send({
           success: true,
@@ -108,6 +133,35 @@ export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublish
       },
     });
 
+    app.post("/api/v1/projects/:projectId/quarantines/bulk", {
+      schema: {
+        params: ProjectQuarantineListParamsSchema,
+        body: BulkQuarantineBodySchema,
+        response: { 200: BulkQuarantineResponseSchema },
+      },
+      handler: async (request) => {
+        const ctx = tenantContextOf(request);
+        const { orgId, userId } = ctx;
+        const projectId = projectIdOf(ctx);
+        const { quarantineIds, action } = request.body;
+        const data: BulkQuarantineItem[] = [];
+        // Independent transactions keep partial results and avoid holding multiple case locks at once.
+        for (const id of quarantineIds) {
+          try {
+            const record = await changeQuarantine(db, { orgId, userId, projectId }, id, action);
+            if (record.changed) {
+              const occurredAt = record.updatedAt.toISOString();
+              void publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt }, record);
+            }
+            data.push({ id, ok: true, status: record.status, assigneeId: record.assigneeId, changed: record.changed });
+          } catch (error) {
+            data.push(bulkItemError(id, error, request.log));
+          }
+        }
+        return { success: true as const, data };
+      },
+    });
+
     app.patch("/api/v1/projects/:projectId/quarantines/:quarantineId", {
       schema: {
         params: ProjectQuarantineParamsSchema,
@@ -126,7 +180,7 @@ export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublish
         );
         const updatedAt = record.updatedAt.toISOString();
         if (record.changed) {
-          publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt: updatedAt }, record);
+          void publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt: updatedAt }, record);
         }
         return reply.code(200).send({
           success: true,
