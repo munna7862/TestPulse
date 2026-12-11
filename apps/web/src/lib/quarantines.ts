@@ -1,10 +1,13 @@
 import {
+  BulkQuarantineBodySchema,
+  BulkQuarantineResponseSchema,
   QuarantineListQuerySchema,
   QuarantineListResponseSchema,
   QuarantineStatusSchema,
   type QuarantineListQuery,
   type QuarantineStatus,
 } from "@testpulse/shared";
+import type { z } from "zod";
 import { createApiClient } from "./api-client";
 
 const request = createApiClient();
@@ -71,4 +74,26 @@ export async function listProjectQuarantines(
     throw new Error("Mismatched quarantine page");
   }
   return page;
+}
+
+export type BulkQuarantineBody = z.input<typeof BulkQuarantineBodySchema>;
+
+export async function changeProjectQuarantines(projectId: string, body: BulkQuarantineBody, signal: AbortSignal) {
+  const payload = BulkQuarantineBodySchema.parse(body);
+  const result = await request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/bulk`,
+    method: "POST",
+    schema: BulkQuarantineResponseSchema,
+    parseEnvelope: true,
+    body: payload,
+    signal,
+  });
+  const { quarantineIds } = payload;
+  if (
+    result.data.length !== quarantineIds.length ||
+    result.data.some((item, index) => item.id !== quarantineIds[index])
+  ) {
+    throw new Error("Mismatched bulk quarantine response");
+  }
+  return result.data;
 }

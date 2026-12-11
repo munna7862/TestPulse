@@ -1,5 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { listProjectQuarantines, quarantineDashboardPath, quarantineViewPath, readQuarantineView } from "./quarantines";
+import {
+  changeProjectQuarantines,
+  listProjectQuarantines,
+  quarantineDashboardPath,
+  quarantineViewPath,
+  readQuarantineView,
+} from "./quarantines";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("./api-client", () => ({ createApiClient: () => request }));
@@ -50,4 +56,40 @@ it("drops a status from the other view but keeps compatible filters in the URL",
   expect(
     quarantineViewPath("/quarantines", { view: "closed", status: "ACTIVE", assigneeId: "unassigned", overdue: false }),
   ).toBe("/quarantines?view=closed&assigneeId=unassigned&overdue=false");
+});
+
+it("posts canonical selections once to the encoded project and preserves a mixed result", async () => {
+  const id = "01950000-0000-7000-8000-000000000abc";
+  const item = { id, ok: false, error: { code: "CONFLICT", message: "Already closed." } };
+  const signal = new AbortController().signal;
+  request.mockResolvedValueOnce({ success: true, data: [item] });
+  await expect(
+    changeProjectQuarantines("one/two", { quarantineIds: [id.toUpperCase()], action: { assigneeId: null } }, signal),
+  ).resolves.toEqual([item]);
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: "/api/v1/projects/one%2Ftwo/quarantines/bulk",
+      method: "POST",
+      parseEnvelope: true,
+      signal,
+      body: { quarantineIds: [id], action: { assigneeId: null } },
+    }),
+  );
+});
+
+it("refuses unexpected result IDs or a missing result without trying the write again", async () => {
+  const id = "01950000-0000-7000-8000-000000000abc";
+  const other = "01950000-0000-7000-8000-000000000def";
+  request.mockResolvedValueOnce({ data: [{ id: other }] }).mockResolvedValueOnce({ data: [] });
+  for (let i = 0; i < 2; i++) {
+    await expect(
+      changeProjectQuarantines(
+        "project",
+        { quarantineIds: [id], action: { assigneeId: null } },
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow("Mismatched bulk quarantine response");
+    expect(request).toHaveBeenCalledTimes(i + 1);
+  }
 });
