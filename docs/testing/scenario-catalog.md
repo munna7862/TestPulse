@@ -107,6 +107,7 @@
 | SC-ING-022 | Post results to an unknown, foreign, or finalized run | Unknown and foreign runs return 404. An owning key receives 409 after finalization. | I | FR-ING-03, FR-KEY-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-023 | Persist and retry bulk results in adjacent projects | Stored rows and metadata stay within the locked project and run, and identical results preserve case timestamps. | I | FR-ING-03, FR-SEC-02 | packages/db/test/result-run-locks.int.test.ts |
 | SC-ING-024 | The completion dispatcher loses its queue connection between analysis and domain-event enqueue | A restarted worker retries the persisted dispatch, preserves one job per ID and receives the domain event | C | FR-ING-04 | apps/api/test/ingest/run-completion.contract.test.ts |
+| SC-ING-025 | A CI job reads the summary of its run with the project key | Counters, duration, new failures (excluding failures seen in the previous run and quarantined ones), quarantined failures and flaky tests, each capped at 50 with dashboard links; runs in other projects return 404 and revoked keys 401 | I | FR-ING-10, FR-QUA-08 | apps/api/test/ingest/run-summary.acceptance.test.ts |
 
 ## REP — Reporter
 

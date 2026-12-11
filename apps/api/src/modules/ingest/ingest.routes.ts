@@ -9,6 +9,7 @@ import {
   QuarantinedTestsResponseSchema,
   ResultsBatchBodySchema,
   ResultsBatchResponseSchema,
+  RunSummaryResponseSchema,
   StartRunBodySchema,
   StartRunResponseSchema,
 } from "@testpulse/shared";
@@ -24,6 +25,7 @@ import { registerIngestJsonParser } from "./ingest-json";
 import { listQuarantinedIdentifiers } from "./quarantined-tests.service";
 import { completeRun } from "./run-complete.service";
 import { ingestResultBatch } from "./run-results.service";
+import { readRunSummary } from "./run-summary.service";
 import { RunStartService } from "./run-start.service";
 
 interface IngestOptions {
@@ -63,6 +65,23 @@ export function ingestRoutes({
         return reply
           .header("cache-control", "private, no-store")
           .send({ identifiers, generatedAt: now().toISOString() });
+      },
+    });
+
+    app.get("/api/v1/ingest/runs/:runId/summary", {
+      schema: {
+        params: IngestRunParamsSchema,
+        response: {
+          200: RunSummaryResponseSchema,
+          400: ApiFailureSchema,
+          401: ApiFailureSchema,
+          404: ApiFailureSchema,
+          429: ApiFailureSchema,
+        },
+      },
+      handler: async (request, reply) => {
+        const summary = await readRunSummary(db, apiKeyContextOf(request), request.params.runId, appUrl, now());
+        return reply.header("cache-control", "private, no-store").send({ success: true, data: summary });
       },
     });
 
