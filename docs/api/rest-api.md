@@ -159,6 +159,13 @@ an assignee must be an active Member or higher in the workspace. Success returns
 date. A duplicate open quarantine returns `409`; a case outside the selected project returns `404`. The case flag and
 opening audit are committed with the record. A realtime outage does not change the success response.
 
+**List test-case annotations.** Viewers and higher roles can read non-deleted comments on a case in the selected
+project. Rows are ordered by creation time then ID, newest first. `limit` defaults to 20 (maximum 100); pass
+`meta.cursor` unchanged for the next page. A nonexistent, deleted, or unrelated cursor returns 404. Each row
+contains the case/project IDs, annotation ID, unrendered comment text, created/edited timestamps, an active
+workspace member’s display name (otherwise null), and whether the requester authored it. No author IDs, emails,
+or mention target IDs are returned.
+
 **Flaky test ranking.** Only `FLAKY` and `SUSPECTED` cases in the selected project are listed,
 ordered by score descending and case ID ascending. `limit` defaults to 25 and caps at 100.
 Pass the returned `meta.cursor` unchanged to continue. Scores can change between pages;

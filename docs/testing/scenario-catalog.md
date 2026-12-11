@@ -274,6 +274,9 @@
 | SC-ANN-008 | An annotation refers to a sibling or foreign case, or is queried from another project | Wrong case references fail; scoped reads and writes cannot reach the other project’s annotations | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-009 | An annotation’s author leaves the workspace, is deleted, or the case is purged | Membership removal preserves history; user deletion clears attribution; case purge removes the note | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-010 | A tenant attempts a nested annotation operation or ownership change | Only project-scoped delegate operations can access notes; ownership cannot be reassigned | U | FR-ANN-01 | `packages/db/src/annotation-scope.test.ts` |
+| SC-ANN-011 | A Viewer pages live comments with tied timestamps | Stable ordering, scoped display names and literal text; deleted rows and raw identity details stay hidden | I | FR-ANN-01 | `apps/api/test/annotations/annotation-list-route.acceptance.test.ts` |
+| SC-ANN-012 | The annotation list is requested without access or with a case in another project | 401 or 404 with no note data; authorized sibling requests return their own rows | I | FR-ANN-01 | `apps/api/test/annotations/annotation-list-route.acceptance.test.ts` |
+| SC-ANN-013 | A comment page uses malformed limits or a deleted, foreign or missing cursor | Bad inputs return 400, unrelated cursors 404 and valid pages stay bounded | I | FR-ANN-01 | `apps/api/test/annotations/annotation-list-route.acceptance.test.ts` |
 
 ## NOT — Notifications
 
