@@ -1,4 +1,5 @@
 import type { TenantTransaction } from "@testpulse/db";
+import { createdNotificationSelect, type CreatedNotification } from "./notification-delivery";
 import { clipNotificationText, readQuarantineNotificationContext } from "./quarantine-notification-context";
 
 export type QuarantineLifecycleNotificationType = "quarantine.created" | "quarantine.closed";
@@ -19,22 +20,22 @@ export async function notifyQuarantineLifecycle(
   tx: TenantTransaction,
   scope: LifecycleScope,
   type: QuarantineLifecycleNotificationType,
-): Promise<number> {
+): Promise<CreatedNotification[]> {
   const transition = await tx.quarantineTransition.findFirst({
     where: { id: scope.eventId, projectId: scope.projectId },
     select: { quarantineId: true, actorUserId: true, toStatus: true },
   });
-  if (!transition) return 0;
+  if (!transition) return [];
   const context = await readQuarantineNotificationContext(tx, {
     projectId: scope.projectId,
     quarantineId: transition.quarantineId,
   });
-  if (!context?.assigneeId || context.assigneeId === transition.actorUserId) return 0;
+  if (!context?.assigneeId || context.assigneeId === transition.actorUserId) return [];
   const member = await tx.orgMember.findFirst({
     where: { orgId: scope.orgId, userId: context.assigneeId },
     select: { userId: true },
   });
-  if (!member) return 0;
+  if (!member) return [];
 
   const test = `“${context.testTitle}” in ${context.projectName}`;
   const closed =
@@ -45,7 +46,7 @@ export async function notifyQuarantineLifecycle(
     type === "quarantine.created"
       ? { title: "Quarantine assigned to you", body: `${test} was quarantined and assigned to you.` }
       : { title: `Quarantine ${closed}`, body: `${test} was ${closed}.` };
-  const { count } = await tx.notification.createMany({
+  return await tx.notification.createManyAndReturn({
     data: [
       {
         orgId: scope.orgId,
@@ -59,6 +60,6 @@ export async function notifyQuarantineLifecycle(
       },
     ],
     skipDuplicates: true,
+    select: createdNotificationSelect,
   });
-  return count;
 }

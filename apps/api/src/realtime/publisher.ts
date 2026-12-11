@@ -4,6 +4,9 @@ import {
   type AnnotationCreatedEvent,
   type AnnotationCreatedInput,
   FlakyStateRealtimeEventSchema,
+  NotificationNewEventSchema,
+  type NotificationNewEvent,
+  type NotificationNewInput,
   QuarantineChangedEventSchema,
   type QuarantineChangedEvent,
   type QuarantineChangeInput,
@@ -65,9 +68,21 @@ export class RealtimePublisher {
     );
   }
 
+  /** Call after the notification commits. Only the recipient's own room hears it. */
+  async emitNotificationNew(userId: string, input: NotificationNewInput): Promise<boolean> {
+    const event = NotificationNewEventSchema.parse({ ...input, type: "notification:new", version: 1, eventId: ulid() });
+    await this.publishTo(`user:${userId}`, event);
+    return true;
+  }
+
   private async publish(event: ProjectEvent): Promise<boolean> {
     const room = await this.resolveRoom(event);
     if (!room) return false;
+    await this.publishTo(room, event);
+    return true;
+  }
+
+  private async publishTo(room: string, event: ProjectEvent | NotificationNewEvent): Promise<void> {
     let publication: Promise<number> | undefined;
     // The emitter publishes synchronously and discards the Redis promise. Capture it per event
     // so a rejection is observable by this caller, even when several events are in flight.
@@ -77,9 +92,8 @@ export class RealtimePublisher {
       },
     });
     emitter.to(room).emit(event.type, event);
-    if (!publication) throw new Error("Socket.IO did not publish the project event");
+    if (!publication) throw new Error("Socket.IO did not publish the realtime event");
     await publication;
-    return true;
   }
 }
 
