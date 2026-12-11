@@ -23,5 +23,6 @@ export * from "./flaky/score";
 export * from "./flaky/reasons";
 export * from "./quarantine/transition";
 export * from "./quarantine/sla";
+export * from "./quarantine/metrics";
 export * from "./api/quarantine";
 export * from "./events/quarantine";

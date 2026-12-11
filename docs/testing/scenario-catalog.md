@@ -201,7 +201,7 @@
 | SC-QUA-009 | Fake clock passes 80%, 100%, and 200% of the SLA | `warnedAt` / `escalatedAt` / `overdueFlaggedAt` set, and each matching domain event enqueued exactly once | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts`, `packages/shared/src/quarantine/sla.acceptance.test.ts` |
 | SC-QUA-010 | The SLA job is retried or runs concurrently | No duplicate markers or events | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts` |
 | SC-QUA-011 | The process sleeps across both the 80% and 100% thresholds (free-tier catch-up) | On wake, both markers are set in order, once each | I | FR-QUA-05, FR-OPS-03 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts`, `packages/shared/src/quarantine/sla.acceptance.test.ts` |
-| SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 | — |
+| SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 |`packages/shared/src/quarantine/metrics.acceptance.test.ts` |
 | SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | — |
 | SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-015 | Two database writes try to open quarantine for the same case; after closure the case is re-quarantined | Exactly one open record; a separate later record preserves the old history | I | FR-QUA-01 | `packages/db/test/quarantine-storage.int.test.ts` |
@@ -261,6 +261,8 @@
 | SC-QUA-069 | The quarantine history response identifies the wrong record or the Viewer loses access between pages | Mismatched or unauthorized information stays hidden | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-070 | An Admin changes the project SLA while open, investigating and closed records exist in this and a sibling project | Only this project's open records get `createdAt + slaDays`; markers already set are kept | I | FR-QUA-05, FR-ORG-05 | `apps/api/test/quarantine/quarantine-sla-days.acceptance.test.ts`, `packages/db/test/project-sla.int.test.ts` |
 | SC-QUA-071 | A quarantine opening has read the SLA when an Admin changes it | The change waits for the opening and then moves its due date; later openings use the new SLA | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla-days.acceptance.test.ts` |
+| SC-QUA-072 | A Viewer reads quarantine metrics for a project with open, resolved and dismissed records, or none | Counts match the records; MTTR uses resolved only; an empty project gets null means and rates | I | FR-QUA-06 | `apps/api/test/quarantine/quarantine-metrics.acceptance.test.ts` |
+| SC-QUA-073 | Quarantine metrics are requested for a deleted, foreign or unknown project, or anonymously | Out-of-scope projects answer 404 and anonymous calls 401, with no metric values | I | FR-QUA-06 | `apps/api/test/quarantine/quarantine-metrics.acceptance.test.ts` |
 
 ## ANN — Annotations
 

@@ -113,7 +113,7 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `PATCH /projects/:projectId/quarantines/:quarantineId` | M | Transition / assign | P06-S02 |
 | `POST /projects/:projectId/quarantines/bulk` | M | Bulk transition/assign (≤ 100; per-item results) | P06-S04 |
 | `GET /projects/:projectId/quarantines/export.csv` | V | CSV export | P06-S04 |
-| `GET /projects/:projectId/quarantines/metrics` | V | MTTR, counts | P06-S05 |
+| `GET /projects/:projectId/quarantines/metrics` | V | Open/escalated/overdue counts, MTTR (resolved only), dismissal mean, resolution and within-SLA rates; null when no data | P06-S05 |
 | `GET/POST /projects/:projectId/test-cases/:testCaseId/annotations` | V / M | Comments | P06-S03 |
 | `PATCH/DELETE …/annotations/:annotationId` | author (M) / Ad | Edit/delete | P06-S03 |
 | `GET/PUT /projects/:projectId/notification-defaults` | V / Ad | Project defaults | P07-S03 |
