@@ -236,6 +236,9 @@
 | SC-QUA-044 | Member assigns then clears the assignee on an open quarantine | Scoped patch moves Active to Investigating; authoritative assignee and audit refresh; keyboard and light/dark axe pass | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-045 | Member starts an unassigned investigation while another actor closes it | Conflict refreshes the case and hides write controls for the closed record | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-046 | Viewer reads an active quarantine, or a Member loses access during a patch | Viewer sees read-only detail; revoked case and controls are removed | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-047 | Member resolves or dismisses an open quarantine | Required note or reason, no writes on cancel, scoped PATCH, focus and light/dark axe | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-048 | Closure races with another close or loses access | Conflict refreshes without a duplicate mutation; denial hides protected content | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-049 | Viewer or closed record is displayed | No closure action; successful closed state preserves note and audit | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 
 ## ANN — Annotations
 

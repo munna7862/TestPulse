@@ -6,6 +6,7 @@ import { Button } from "@testpulse/ui";
 import type { ReactNode, Ref } from "react";
 import { isRunAccessError } from "../lib/run-detail";
 import { getCaseQuarantine } from "../lib/test-case-detail";
+import { CloseQuarantineDialog } from "./CloseQuarantineDialog";
 import { QuarantineInvestigationControls } from "./QuarantineInvestigationControls";
 
 const statusLabels: Record<QuarantineStatus, string> = {
@@ -71,6 +72,10 @@ function QuarantineRecord({
   }
 
   const { data: record, meta } = detail.data;
+  const status = record.status;
+  const refresh = async () => {
+    await Promise.all([detail.refetch(), refreshCase()]);
+  };
   return (
     <>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -105,22 +110,32 @@ function QuarantineRecord({
           </div>
         )}
       </dl>
-      {canTransition && (record.status === "ACTIVE" || record.status === "INVESTIGATING") && (
-        <QuarantineInvestigationControls
-          orgId={orgId}
-          projectId={data.projectId}
-          testCaseId={data.id}
-          quarantineId={quarantineId}
-          scope={scope}
-          isActive={record.status === "ACTIVE"}
-          assigneeId={record.assigneeId}
-          deny={deny}
-          notify={notify}
-          focusPanel={focusPanel}
-          refresh={async () => {
-            await Promise.all([detail.refetch(), refreshCase()]);
-          }}
-        />
+      {canTransition && (status === "ACTIVE" || status === "INVESTIGATING") && (
+        <>
+          <QuarantineInvestigationControls
+            orgId={orgId}
+            projectId={data.projectId}
+            testCaseId={data.id}
+            quarantineId={quarantineId}
+            scope={scope}
+            isActive={status === "ACTIVE"}
+            assigneeId={record.assigneeId}
+            deny={deny}
+            notify={notify}
+            focusPanel={focusPanel}
+            refresh={refresh}
+          />
+          <CloseQuarantineDialog
+            projectId={data.projectId}
+            testCaseId={data.id}
+            quarantineId={quarantineId}
+            status={status}
+            deny={deny}
+            notify={notify}
+            focusPanel={focusPanel}
+            refresh={refresh}
+          />
+        </>
       )}
       <h3 id="quarantine-audit-heading" className="font-semibold">
         Recent quarantine activity
