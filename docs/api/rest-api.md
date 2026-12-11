@@ -145,6 +145,15 @@ with AND. The default `limit` is 25 and the maximum is 100. Pass `meta.cursor` u
 a cursor that no longer matches or is outside the project returns 404. List rows have case identity/title, status,
 assignee ID and SLA timestamps, but no reasons, close notes, user profiles or transition history.
 
+**Quarantine CSV export.** Viewers and higher roles can download `quarantines.csv` from the selected project.
+With no filters it includes both open and closed records. The list's `status`, `assigneeId`, `escalated` and
+`overdue` filters apply, but `cursor` and `limit` are not accepted. Records are ordered by creation time then
+record ID (newest first). The CSV includes the test title and IDs, status, reason, assignee and creator IDs,
+SLA and lifecycle timestamps, and closing note, not member profiles or audit transitions. Dates use UTC.
+Responses are private, non-cached UTF-8 attachments; all cells are quoted and cells that could be parsed as
+formulas are prefixed with an apostrophe. Zero matches return the header. If more than 2,000 rows match,
+the request returns `413 PAYLOAD_TOO_LARGE`; narrow the filters instead of relying on a partial export.
+
 **Open a quarantine.** The Member+ POST accepts `{ reason, assigneeId? }`. The reason is trimmed and 1–1,000 characters;
 an assignee must be an active Member or higher in the workspace. Success returns `201` with the ACTIVE record and SLA due
 date. A duplicate open quarantine returns `409`; a case outside the selected project returns `404`. The case flag and

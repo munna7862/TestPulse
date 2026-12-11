@@ -253,6 +253,8 @@
 | SC-QUA-061 | A Member resolves selected quarantines across two open lists and one is rejected | Confirmed action includes only selected IDs, names the rejected item and resets the list cursor | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-062 | A dashboard filter changes, a closed view opens, or a Viewer visits | Old selection clears and closed views and Viewers cannot select items | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-063 | A Member assigns selected quarantines and access is revoked before the write | Eligible assignees only; denied write clears the lists and editing controls | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-064 | A project Viewer exports quarantines with optional exact filters | Attachment includes only matching project rows in stable order, with quoted safe cells | I | FR-QUA-07 | `apps/api/test/quarantine/quarantine-export-route.acceptance.test.ts` |
+| SC-QUA-065 | A quarantine export is anonymous, out of scope, empty, or over 2,000 matches | Denied or oversized requests send no attachment; zero matches exports the header | I | FR-QUA-07 | `apps/api/test/quarantine/quarantine-export-route.acceptance.test.ts` |
 
 ## ANN — Annotations
 
@@ -328,7 +330,7 @@
 | SC-SEC-007 | Role change, key create/revoke, project delete, and ownership transfer occur | One `AuditEvent` each, with actor and target | I | FR-SEC-04 | apps/api/test/security/audit-and-logging.acceptance.test.ts; apps/api/test/security/s009a-review.acceptance.test.ts |
 | SC-SEC-008 | `<script>`, `javascript:` links, and ANSI escapes appear in test titles, stack traces, and comments | Rendered inert in every view | CT | FR-SEC-05, FR-ANN-02 | — |
 | SC-SEC-009 | Webhook URLs targeting 127.0.0.1, 10.0.0.0/8, 169.254.169.254, `[::1]`, a DNS-rebinding host, or a redirect to a private IP | All blocked | I | FR-WH-04 | — |
-| SC-SEC-010 | A CSV export contains a cell beginning with `=`, `+`, `-`, or `@` | The cell is prefixed with `'` | U | FR-QUA-07, FR-ANL-05 | — |
+| SC-SEC-010 | A CSV export contains a cell beginning with `=`, `+`, `-`, or `@` | The cell is prefixed with `'` | U | FR-QUA-07, FR-ANL-05 | `apps/api/test/lib/csv.test.ts` |
 | SC-SEC-011 | A dependency with a high-severity advisory or a committed secret is introduced | CI fails (`npm audit --audit-level=high`, gitleaks) | M | FR-SEC-06 | — |
 | SC-SEC-012 | One authenticated user exceeds the REST budget across API instances, or the shared store is unavailable | Over-budget requests return 429 with `Retry-After`, other users keep their own budgets, and requests continue with logging during the outage | I | FR-AUTH-09 | apps/api/test/security/web-api-security.acceptance.test.ts, apps/api/test/security/s009b-resilience.int.test.ts, apps/api/test/security/redis-policies.contract.test.ts |
 

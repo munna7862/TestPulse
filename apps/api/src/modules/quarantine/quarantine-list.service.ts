@@ -1,12 +1,11 @@
 import { createTenantDb, type PrismaClient } from "@testpulse/db";
-import type { QuarantineListQuery } from "@testpulse/shared";
+import type { QuarantineExportQuery, QuarantineListQuery } from "@testpulse/shared";
 import { ApiError } from "../../lib/api-error";
 
 type Scope = { orgId: string; projectId: string; userId: string };
 const missing = () => new ApiError(404, "Project or quarantine page not found.", "NOT_FOUND");
 
-export function listQuarantines(db: PrismaClient, scope: Scope, query: QuarantineListQuery) {
-  const { cursor, limit, status, assigneeId, escalated, overdue } = query;
+export function scopedQuarantineRead(scope: Scope, { status, assigneeId, escalated, overdue }: QuarantineExportQuery) {
   const activeProject = {
     id: scope.projectId,
     deletedAt: null,
@@ -23,6 +22,12 @@ export function listQuarantines(db: PrismaClient, scope: Scope, query: Quarantin
     ...(escalated !== undefined && { escalatedAt: escalated ? { not: null } : null }),
     ...(overdue !== undefined && { overdueFlaggedAt: overdue ? { not: null } : null }),
   };
+  return { activeProject, where };
+}
+
+export function listQuarantines(db: PrismaClient, scope: Scope, query: QuarantineListQuery) {
+  const { cursor, limit } = query;
+  const { activeProject, where } = scopedQuarantineRead(scope, query);
   return createTenantDb(db, scope).$transaction(
     async (tx) => {
       if (!(await tx.project.findFirst({ where: activeProject, select: { id: true } }))) throw missing();

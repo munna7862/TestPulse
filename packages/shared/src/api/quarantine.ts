@@ -121,6 +121,9 @@ export const QuarantineListQuerySchema = z.strictObject({
     .default(25),
 });
 
+export const QuarantineExportQuerySchema = QuarantineListQuerySchema.omit({ cursor: true, limit: true });
+export type QuarantineExportQuery = z.infer<typeof QuarantineExportQuerySchema>;
+
 export type QuarantineListQuery = z.infer<typeof QuarantineListQuerySchema>;
 
 export const QuarantineListItemSchema = z.strictObject({
