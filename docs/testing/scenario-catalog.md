@@ -284,6 +284,8 @@
 | SC-ANN-014 | A mention event is recorded repeatedly or targets an annotation outside the project | One stable event per annotation and recipient; invalid project linkage is rejected | I | FR-ANN-03 | `packages/db/test/annotation-mention-storage.int.test.ts` |
 | SC-ANN-015 | The parent case is purged or the mention recipient is permanently deleted | The mention records are removed without deleting unrelated notes | I | FR-ANN-03 | `packages/db/test/annotation-mention-storage.int.test.ts` |
 | SC-ANN-016 | An event uses a nested delegate or attempts to reassign an identity | Only directly scoped event operations are allowed; event identity is immutable | U | FR-ANN-03 | `packages/db/src/annotation-mention-scope.test.ts` |
+| SC-ANN-017 | A contributor saves explicit mention candidates on a new or edited note | Only current workspace members resolve; stable pending events are deduplicated; no recipient details are returned | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-route.acceptance.test.ts` |
+| SC-ANN-018 | Writing a pending mention event fails within a comment transaction | The create or edit rolls back with no partial note or event | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-route.acceptance.test.ts` |
 
 ## NOT — Notifications
 
