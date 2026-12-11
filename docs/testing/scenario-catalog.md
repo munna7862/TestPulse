@@ -107,6 +107,7 @@
 | SC-ING-022 | Post results to an unknown, foreign, or finalized run | Unknown and foreign runs return 404. An owning key receives 409 after finalization. | I | FR-ING-03, FR-KEY-03 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-023 | Persist and retry bulk results in adjacent projects | Stored rows and metadata stay within the locked project and run, and identical results preserve case timestamps. | I | FR-ING-03, FR-SEC-02 | packages/db/test/result-run-locks.int.test.ts |
 | SC-ING-024 | The completion dispatcher loses its queue connection between analysis and domain-event enqueue | A restarted worker retries the persisted dispatch, preserves one job per ID and receives the domain event | C | FR-ING-04 | apps/api/test/ingest/run-completion.contract.test.ts |
+| SC-ING-025 | A CI job reads the summary of its run with the project key | Counters, duration, new failures (excluding failures seen in the previous run and quarantined ones), quarantined failures and flaky tests, each capped at 50 with dashboard links; runs in other projects return 404 and revoked keys 401 | I | FR-ING-10, FR-QUA-08 | apps/api/test/ingest/run-summary.acceptance.test.ts |
 
 ## REP — Reporter
 
@@ -317,12 +318,13 @@
 | SC-NOT-021 | Notifications are written for members with and without channel choices | Each recipient follows their own choice for that type in that project, else the defaults; both off writes nothing; bell off keeps the row for email only (not in the bell, count or live push; cleaned up after 90 days); email off is never emailed | I | FR-NOT-05 | `apps/api/test/notifications/notification-preference-routing.acceptance.test.ts` |
 | SC-NOT-022 | A member opens notification settings for the active project | Every type shows its In app and Email choices; Save sends only the changed types and confirms; a failed load explains itself and retries | E | FR-NOT-05 | `apps/web/e2e/notification-settings.spec.ts`, `apps/web/src/lib/notification-preferences.test.ts` |
 | SC-NOT-023 | An admin sets project notification defaults | Any member can read them; only Admin+ can change them; members without their own choice see and follow them; a member's own choice wins; defaults belong to one project | I | FR-NOT-05 | `apps/api/test/notifications/notification-defaults.acceptance.test.ts` |
+| SC-NOT-024 | An admin opens notification settings | A Project defaults section appears for Admin+ only; saving sends only changed types and reloads the member's own view, which follows the defaults where they haven't chosen | E | FR-NOT-05 | `apps/web/e2e/notification-settings.spec.ts` |
 
 ## GH — GitHub CI reporting
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-GH-001 | The reporter runs with `GITHUB_ACTIONS=true` | `$GITHUB_STEP_SUMMARY` contains counts, top failures, flaky/quarantined counts, and a dashboard link from the summary endpoint | I | FR-GH-01, FR-ING-10 | — |
+| SC-GH-001 | The reporter runs with `GITHUB_ACTIONS=true` | `$GITHUB_STEP_SUMMARY` contains counts, top failures, flaky/quarantined counts, and a dashboard link from the summary endpoint | I | FR-GH-01, FR-ING-10 | packages/reporter/test/job-summary.acceptance.test.ts, packages/reporter/test/github-summary.test.ts |
 | SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | — |
 | SC-GH-003 | The check-run option is on with 120 failures | Check run created; annotations sent in batches of 50 | I | FR-GH-03 | — |
 | SC-GH-004 | Fork PR (read-only token), or GitHub returns 403 / rate limit | Summary only, plus a warning; exit code unchanged | I | FR-GH-04 | — |

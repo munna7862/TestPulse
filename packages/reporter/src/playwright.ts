@@ -2,7 +2,8 @@ import { relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from "@playwright/test/reporter";
 import { normalizeTestFilePath, ReportedResultSchema } from "@testpulse/shared";
-import { ingestConfig, playwrightRoot, playwrightRun, type PlaywrightReporterOptions } from "./config";
+import { ingestConfig, jobSummaryPath, playwrightRoot, playwrightRun, type PlaywrightReporterOptions } from "./config";
+import { writeJobSummary } from "./github/job-summary";
 import { ReporterSession, warnDelivery } from "./session";
 
 export type { PlaywrightReporterOptions } from "./config";
@@ -19,6 +20,7 @@ function clean(value: string, limit: number): string {
 export default class TestPulseReporter implements Reporter {
   private session: ReporterSession | undefined;
   private rootDir = "";
+  private summaryPath: string | undefined;
 
   constructor(private readonly options: PlaywrightReporterOptions = {}) {}
 
@@ -30,6 +32,7 @@ export default class TestPulseReporter implements Reporter {
         return;
       }
       this.rootDir = playwrightRoot(config, this.options.repositoryRoot);
+      this.summaryPath = jobSummaryPath(this.options, process.env);
       this.session = new ReporterSession(
         settings,
         playwrightRun(this.options, process.env, config.shard, suite.allTests().length, config.version),
@@ -72,6 +75,8 @@ export default class TestPulseReporter implements Reporter {
 
   async onEnd(result: FullResult): Promise<void> {
     const outcome = result.status === "passed" ? "passed" : result.status === "interrupted" ? "interrupted" : "failed";
-    await this.session?.finish(outcome);
+    const session = this.session;
+    const runId = await session?.finish(outcome);
+    if (session && runId && this.summaryPath) await writeJobSummary(this.summaryPath, () => session.summary(runId));
   }
 }
