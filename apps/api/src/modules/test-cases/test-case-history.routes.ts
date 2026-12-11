@@ -1,5 +1,6 @@
 import { createTenantDb, type PrismaClient } from "@testpulse/db";
 import {
+  FlakyReasonsSchema,
   ProjectTestCaseParamsSchema,
   TestCaseDetailResponseSchema,
   TestCaseHistoryQuerySchema,
@@ -37,6 +38,7 @@ export function testCaseHistoryRoutes(db: PrismaClient): FastifyPluginAsyncZod {
                 flakyState: true,
                 flakyScore: true,
                 lastFlakyAt: true,
+                flakyReasons: true,
                 isQuarantined: true,
               },
             });
@@ -50,6 +52,7 @@ export function testCaseHistoryRoutes(db: PrismaClient): FastifyPluginAsyncZod {
               ...testCase,
               lastSeenAt: testCase.lastSeenAt.toISOString(),
               lastFlakyAt: testCase.lastFlakyAt?.toISOString() ?? null,
+              flakyReasons: FlakyReasonsSchema.nullable().parse(testCase.flakyReasons),
               latestFailure: failed && { runId: failed.runId, resultId: failed.id },
             };
           },

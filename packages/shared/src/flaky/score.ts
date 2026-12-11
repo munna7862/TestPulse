@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { ResultStatusSchema } from "../api/runs";
 import type { TestCaseDetail } from "../api/test-cases";
+import type { FlakyReason } from "./reasons";
 
 type FlakyState = TestCaseDetail["flakyState"];
 type RecordedState = { state: FlakyState; score: number };
@@ -18,10 +19,6 @@ export interface FlakyScoringSettings {
   readonly transitionThreshold: number;
   readonly trackedBranches: readonly string[];
 }
-
-export type FlakyReason =
-  | { kind: "retry-flakes" | "same-commit" | "awaiting-clean-passes"; count: number }
-  | { kind: "transitions"; branch: string; count: number };
 
 export type FlakyAssessment = RecordedState & { reasons: FlakyReason[] };
 

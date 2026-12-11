@@ -1,6 +1,7 @@
 import { useTestDatabase } from "@testpulse/db/testing";
 import { expect, it } from "vitest";
 import { analyzeCompletedRun } from "../../src/queues/flaky-analysis";
+import { callAs, createOrgTestApp, createUser } from "../orgs/helpers";
 
 const database = useTestDatabase();
 const now = new Date("2026-12-10T00:00:00Z");
@@ -146,4 +147,50 @@ it("[SC-FLK-012] advances batches without missing cases or updating cases outsid
     }),
   ).toBe(26);
   expect((await f.get()).flakyState).toBe("STABLE");
+});
+
+it("[SC-FLK-016] returns stored explanation evidence without adding a reasons-only event", async () => {
+  const f = await fixture("explanation");
+  const app = await createOrgTestApp(f.db);
+  try {
+    const viewer = await createUser(app, f.db, "explanation-viewer@example.test");
+    await f.db.orgMember.create({ data: { orgId: f.org.id, userId: viewer.id, role: "VIEWER" } });
+    const readCase = (id = f.latest.id) =>
+      callAs(app, viewer, "GET", `/api/v1/projects/${f.project.id}/test-cases/${id}`);
+    const legacy = await readCase();
+    expect(legacy.statusCode).toBe(200);
+    expect(legacy.json<unknown>()).toMatchObject({ data: { flakyReasons: null } });
+
+    const flaky = await f.runOf(1, "PASSED");
+    await f.result(flaky, f.latest.id, "FLAKY");
+    await f.run(flaky.id);
+    const detected = await readCase();
+    expect(detected.json<unknown>()).toMatchObject({
+      data: { flakyState: "SUSPECTED", flakyScore: 35, flakyReasons: [{ kind: "retry-flakes", count: 1 }] },
+    });
+
+    await f.db.project.update({ where: { id: f.project.id }, data: { flakyWindow: 5 } });
+    // Editing settings does not rewrite a prior assessment.
+    expect((await readCase()).json<unknown>()).toEqual(detected.json<unknown>());
+    const streak = await Promise.all([2, 3, 4, 5, 6].map((index) => f.runOf(index, "PASSED")));
+    for (const run of streak) await f.result(run, f.latest.id, "PASSED");
+    const newest = streak.at(-1);
+    if (!newest) throw new Error("Expected a completed run");
+    await f.result(newest, f.unrelated.id, "PASSED");
+    await f.run(newest.id);
+    const current = await readCase();
+    expect(current.json<unknown>()).toMatchObject({
+      data: {
+        flakyState: "SUSPECTED",
+        flakyScore: 35,
+        flakyReasons: [{ kind: "awaiting-clean-passes", count: 5 }],
+      },
+    });
+    expect((await readCase(f.unrelated.id)).json<unknown>()).toMatchObject({
+      data: { flakyState: "STABLE", flakyReasons: [] },
+    });
+    expect(await f.db.flakyStateChange.count({ where: { projectId: f.project.id } })).toBe(1);
+  } finally {
+    await app.close();
+  }
 });

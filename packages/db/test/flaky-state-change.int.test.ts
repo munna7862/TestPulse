@@ -64,6 +64,7 @@ it("[SC-FLK-014] records only committed state changes and keeps them in their ca
     flakyState: "SUSPECTED",
     flakyScore: 35,
     lastFlakyAt: null,
+    reasons: [{ kind: "retry-flakes", count: 1 }],
     transition: { id: first, occurredAt: now },
   } as const;
   const assess: Parameters<typeof assessFinalizedRunBatch>[3] = ({ id, flakyState, flakyScore, lastFlakyAt }) =>
@@ -78,6 +79,7 @@ it("[SC-FLK-014] records only committed state changes and keeps them in their ca
   expect(await tenant.testCase.findFirst({ where: { id: ids[0] } })).toMatchObject({
     flakyState: "STABLE",
     flakyScore: 0,
+    flakyReasons: null,
   });
 
   await expect(
@@ -89,7 +91,20 @@ it("[SC-FLK-014] records only committed state changes and keeps them in their ca
   ).rejects.toThrow("Missing metadata");
   expect(await events()).toEqual([]);
   await assessFinalizedRunBatch(db, ctx, undefined, assess);
+  const original = await tenant.testCase.findFirst({ where: { id: ids[0] } });
+  expect(original).toMatchObject({ flakyReasons: [{ kind: "retry-flakes", count: 1 }] });
   await assessFinalizedRunBatch(db, ctx, undefined, assess);
+  expect(await tenant.testCase.findFirst({ where: { id: ids[0] } })).toEqual(original);
+  await assessFinalizedRunBatch(db, ctx, undefined, (row) =>
+    row.id === ids[0] ? { ...next, reasons: [{ kind: "awaiting-clean-passes", count: 4 }] } : row,
+  );
+  expect(await tenant.testCase.findFirst({ where: { id: ids[0] } })).toMatchObject({
+    flakyState: "SUSPECTED",
+    flakyScore: 35,
+    flakyReasons: [{ kind: "awaiting-clean-passes", count: 4 }],
+  });
+  expect(await events()).toHaveLength(1);
+
   await assessFinalizedRunBatch(db, ctx, undefined, (row) => (row.id === ids[0] ? { ...next, flakyScore: 40 } : row));
   expect(await events()).toEqual([
     {

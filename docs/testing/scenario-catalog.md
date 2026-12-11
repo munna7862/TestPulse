@@ -183,6 +183,7 @@
 | SC-FLK-013 | Redis loses an accepted analysis job | Database-backed sweep restores scoring work without replaying domain events | I | FR-FLK-05 | `apps/api/test/ingest/run-completion.contract.test.ts` |
 | SC-FLK-014 | A flaky analysis batch changes state, changes only score, retries, or aborts | Only committed state transitions have one durable, project-scoped record | I | FR-FLK-05 | `packages/db/test/flaky-state-change.int.test.ts` |
 | SC-FLK-015 | A run result belongs to a stable, suspected or confirmed flaky case | The result retains its execution status while showing the case's current classification | I,E | FR-FLK-05 | `apps/api/test/runs/run-details.acceptance.test.ts`, `apps/web/e2e/run-detail.spec.ts` |
+| SC-FLK-016 | An assessment records or changes its evidence without a new classification | Case detail returns the stored evidence; reasons-only changes do not create an event | I | FR-FLK-05 | `apps/api/test/test-cases/flaky-analysis.acceptance.test.ts` |
 
 ## QUA — Quarantine
 

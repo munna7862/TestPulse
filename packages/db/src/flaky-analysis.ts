@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { PrismaClient } from "./client";
 import { Prisma, type ResultStatus, type TestCase } from "./generated/prisma/client";
 import { withIngestRunTransaction } from "./result-run-locks";
@@ -5,6 +6,8 @@ import type { TenantContext } from "./tenant-scope";
 
 type CaseState = Pick<TestCase, "id" | "flakyState" | "flakyScore" | "lastFlakyAt">;
 type Assessment = Pick<CaseState, "flakyState" | "flakyScore" | "lastFlakyAt"> & {
+  // Omission preserves previously stored evidence for callers that only update classification.
+  reasons?: Prisma.InputJsonArray;
   transition?: { id: string; occurredAt: Date };
 };
 type Context = TenantContext & { projectId: string; runId: string };
@@ -48,7 +51,9 @@ export async function assessFinalizedRunBatch(
       where: { runId: run.id, ...(after === undefined ? {} : { testCaseId: { gt: after } }) },
       orderBy: { testCaseId: "asc" },
       take: batchSize,
-      select: { testCase: { select: { id: true, flakyState: true, flakyScore: true, lastFlakyAt: true } } },
+      select: {
+        testCase: { select: { id: true, flakyState: true, flakyScore: true, lastFlakyAt: true, flakyReasons: true } },
+      },
     });
     const acknowledge = async () => {
       await tx.testRun.updateMany({
@@ -95,7 +100,7 @@ export async function assessFinalizedRunBatch(
       byCase.set(observation.testCaseId, group);
     }
     for (const { testCase } of cases) {
-      const { transition, flakyState, flakyScore, lastFlakyAt } = assess(
+      const { transition, flakyState, flakyScore, lastFlakyAt, reasons } = assess(
         testCase,
         byCase.get(testCase.id) ?? [],
         settings,
@@ -103,10 +108,14 @@ export async function assessFinalizedRunBatch(
       if (
         flakyState === testCase.flakyState &&
         flakyScore === testCase.flakyScore &&
-        lastFlakyAt?.getTime() === testCase.lastFlakyAt?.getTime()
+        lastFlakyAt?.getTime() === testCase.lastFlakyAt?.getTime() &&
+        (reasons === undefined || isDeepStrictEqual(reasons, testCase.flakyReasons))
       )
         continue;
-      await tx.testCase.updateMany({ where: { id: testCase.id }, data: { flakyState, flakyScore, lastFlakyAt } });
+      await tx.testCase.updateMany({
+        where: { id: testCase.id },
+        data: { flakyState, flakyScore, lastFlakyAt, ...(reasons === undefined ? {} : { flakyReasons: reasons }) },
+      });
       if (flakyState !== testCase.flakyState) {
         if (!transition) throw new Error("Missing metadata for a flaky state transition");
         await tx.flakyStateChange.create({
