@@ -33,3 +33,21 @@ reporter: [["list"], ["@testpulse/reporter/playwright", { github: { jobSummary: 
 ```
 
 The summary is read after every result was delivered. Each shard writes its own job summary, so a shard that finishes early shows the run while other shards are still running. If the summary can't be read or written, the reporter logs one warning and keeps Playwright's exit status.
+
+## Pull request comment
+
+The reporter can also post the same summary as one comment on the pull request. Later runs update that comment instead of adding another, and a long summary is cut to fit with a link to the full run. Turn it on with `github: { prComment: true }`, give the job `pull-requests: write` and pass the workflow token to the test step.
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+steps:
+  - run: npx playwright test
+    env:
+      TESTPULSE_API_KEY: ${{ secrets.TESTPULSE_API_KEY }}
+      TESTPULSE_API_URL: https://api.testpulse.example
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+The comment runs only for `pull_request` and `pull_request_target` events. Pull requests from forks get a read-only token, so the reporter logs one warning and keeps Playwright's exit status. The reporter finds its comment by a hidden marker at the start of the body.

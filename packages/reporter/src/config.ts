@@ -11,7 +11,7 @@ export interface PlaywrightReporterOptions {
   finalFlushTimeoutMs?: number;
   /** Replace common secret patterns in error messages and stack traces before they leave CI. */
   redactSecrets?: boolean;
-  github?: { jobSummary?: boolean };
+  github?: { jobSummary?: boolean; prComment?: boolean };
 }
 
 export interface IngestConfig {
