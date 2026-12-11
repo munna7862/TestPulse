@@ -265,7 +265,7 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-ANN-001 | A Member comments; a Viewer tries to | Member: stored and `annotation:created` published; Viewer: 403 | I | FR-ANN-01 | `apps/api/test/annotations/annotation-create-route.acceptance.test.ts` |
-| SC-ANN-002 | A user edits/deletes their own comment and tries to delete someone else's; an Admin deletes any | Own: allowed; other's: 403; Admin: allowed | I | FR-ANN-01 | — |
+| SC-ANN-002 | A user edits/deletes their own comment and tries to delete someone else's; an Admin deletes any | Own: allowed; other's: 403; Admin: allowed | I | FR-ANN-01 | `apps/api/test/annotations/annotation-modify-route.acceptance.test.ts` |
 | SC-ANN-003 | A comment @mentions an org member | `annotation.mentioned` domain event enqueued for that user | I | FR-ANN-03 | — |
 | SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | — |
 | SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I | FR-ANN-04 | — |
