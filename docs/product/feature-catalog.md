@@ -74,7 +74,7 @@
 | FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Planned |
 | FR-REP-03 | Retries reported as FLAKY with retry count | P04-S05 | SC-REP-003 | In progress |
 | FR-REP-04 | Shard support with a stable `externalRunId` from CI metadata | P04-S05 | SC-REP-004 | In progress |
-| FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Planned |
+| FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Done |
 | FR-REP-06 | Never fails or hangs customer CI (network errors, 4xx/5xx, quota, cold start) | P04-S05 | SC-REP-006, SC-REP-007, SC-REP-008 | In progress |
 | FR-REP-07 | Truncation, ANSI stripping, optional secret redaction | P04-S05 | SC-REP-009 | Planned |
 | FR-REP-08 | Advisory quarantine by default; opt-in `quarantineMode: "non-blocking"` (Playwright in v1) unblocks CI only when every failure is quarantined (PRD §6) | P04-S05 | SC-REP-010, SC-REP-012 | Planned |
