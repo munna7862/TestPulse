@@ -43,6 +43,7 @@ export const MODEL_SCOPE = {
   Webhook: "project",
   WebhookDelivery: "project",
   NotificationPreference: "project",
+  ProjectNotificationDefault: "project",
   ProjectDailyMetric: "project",
   TestCaseDailyMetric: "project",
 } as const satisfies Record<string, "global" | "org-self" | "org" | "project">;
