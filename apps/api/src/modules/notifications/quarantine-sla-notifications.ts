@@ -1,4 +1,5 @@
 import type { TenantTransaction } from "@testpulse/db";
+import { createdNotificationSelect, type CreatedNotification } from "./notification-delivery";
 import { clipNotificationText, readQuarantineNotificationContext } from "./quarantine-notification-context";
 
 export type QuarantineSlaNotificationType =
@@ -40,9 +41,9 @@ export async function notifyQuarantineSla(
   tx: TenantTransaction,
   scope: QuarantineSlaScope,
   type: QuarantineSlaNotificationType,
-): Promise<number> {
+): Promise<CreatedNotification[]> {
   const record = await readQuarantineNotificationContext(tx, scope);
-  if (!record) return 0;
+  if (!record) return [];
 
   const route = ROUTES[type];
   const audience = [
@@ -50,15 +51,15 @@ export async function notifyQuarantineSla(
     ...(route.admins ? [{ role: { in: [...ADMIN_ROLES] } }] : []),
   ];
   // An empty OR matches every member in Prisma, so an unassigned warning must stop here.
-  if (!audience.length) return 0;
+  if (!audience.length) return [];
   const members = await tx.orgMember.findMany({
     where: { orgId: scope.orgId, OR: audience },
     select: { userId: true },
   });
   const recipients = [...new Set(members.map((member) => member.userId))];
-  if (!recipients.length) return 0;
+  if (!recipients.length) return [];
 
-  const { count } = await tx.notification.createMany({
+  return await tx.notification.createManyAndReturn({
     data: recipients.map((userId) => ({
       orgId: scope.orgId,
       projectId: scope.projectId,
@@ -70,6 +71,6 @@ export async function notifyQuarantineSla(
       dedupeKey: `${scope.quarantineId}:${type}`,
     })),
     skipDuplicates: true,
+    select: createdNotificationSelect,
   });
-  return count;
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FlakyStateRealtimeEvent } from "../events/flaky";
+import type { NotificationNewEvent } from "../events/notification";
 import type { QuarantineChangedEvent } from "../events/quarantine";
 import type { RunRealtimeEvent } from "../events/run";
 import { ProjectIdSchema } from "./projects";
@@ -27,4 +28,5 @@ export type RealtimeServerEvents = {
   "access:revoked": (request: ProjectRequest) => void;
   "testcase:flaky-changed": (event: FlakyStateRealtimeEvent) => void;
   "quarantine:changed": (event: QuarantineChangedEvent) => void;
+  "notification:new": (event: NotificationNewEvent) => void;
 };

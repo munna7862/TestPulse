@@ -2,6 +2,7 @@ import type { PrismaClient } from "@testpulse/db";
 import type { Redis } from "ioredis";
 import type { RealtimePublisher } from "../realtime/publisher";
 import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
+import { pushNotifications } from "../modules/notifications/notification-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { cleanUpReadNotifications } from "./notification-cleanup";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
@@ -18,7 +19,7 @@ export interface ProcessorDeps {
   now: () => Date;
   db?: PrismaClient;
   queue?: Pick<QueueClient, "enqueue">;
-  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange">;
+  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew">;
 }
 
 export type Processor<N extends JobName> = (data: JobData<N>, deps: ProcessorDeps) => Promise<void>;
@@ -81,19 +82,34 @@ export const processors: ProcessorMap = {
     await receiveRunCompletionEvent(requireDb(deps), data, "RECOVERED", deps.now());
   },
   "quarantine.created": async (data, deps) => {
-    await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.created", deps.now());
+    await pushNotifications(
+      deps.realtime,
+      await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.created", deps.now()),
+    );
   },
   "quarantine.closed": async (data, deps) => {
-    await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.closed", deps.now());
+    await pushNotifications(
+      deps.realtime,
+      await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.closed", deps.now()),
+    );
   },
   "quarantine.sla_warning": async (data, deps) => {
-    await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.sla_warning", deps.now());
+    await pushNotifications(
+      deps.realtime,
+      await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.sla_warning", deps.now()),
+    );
   },
   "quarantine.sla_escalated": async (data, deps) => {
-    await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.sla_escalated", deps.now());
+    await pushNotifications(
+      deps.realtime,
+      await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.sla_escalated", deps.now()),
+    );
   },
   "quarantine.overdue": async (data, deps) => {
-    await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.overdue", deps.now());
+    await pushNotifications(
+      deps.realtime,
+      await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.overdue", deps.now()),
+    );
   },
   /** Socket room eviction on membership removal/downgrade attaches in P05-S01. */
   "member.access_changed": async () => undefined,

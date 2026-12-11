@@ -1,4 +1,5 @@
 import { createTenantDb, findPendingQuarantineLifecycleEvents, type PrismaClient } from "@testpulse/db";
+import type { CreatedNotification } from "../modules/notifications/notification-delivery";
 import { notifyQuarantineLifecycle } from "../modules/notifications/quarantine-lifecycle-notifications";
 import type { JobData, QueueClient } from "./registry";
 
@@ -9,9 +10,9 @@ export async function receiveQuarantineLifecycleEvent(
   data: JobData<QuarantineJobName>,
   name: QuarantineJobName,
   now: Date,
-): Promise<void> {
+): Promise<CreatedNotification[]> {
   // Receipt and notification commit together, so a retry redoes both and a late duplicate does neither.
-  await createTenantDb(db, data).$transaction(async (tx) => {
+  return await createTenantDb(db, data).$transaction(async (tx) => {
     const { count } = await tx.quarantineTransition.updateMany({
       where: {
         id: data.eventId,
@@ -23,7 +24,7 @@ export async function receiveQuarantineLifecycleEvent(
       },
       data: { domainReceivedAt: now },
     });
-    if (count) await notifyQuarantineLifecycle(tx, data, name);
+    return count ? await notifyQuarantineLifecycle(tx, data, name) : [];
   });
 }
 

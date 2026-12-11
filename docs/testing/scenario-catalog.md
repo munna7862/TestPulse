@@ -308,6 +308,7 @@
 | SC-NOT-012 | The bell shows a count, an age and a stored link | Badge caps at 9+, label names the unread count, ages read plainly, only in-app links are followed | U | FR-NOT-02 | `apps/web/src/lib/notifications.test.ts` |
 | SC-NOT-013 | A user opens the bell with unread, empty or failing notifications | Latest list with unread marked; opening one marks it read and follows its link; Mark all read clears the badge; empty and retry states; no axe violations in light or dark | E | FR-NOT-02 | `apps/web/e2e/notifications.spec.ts` |
 | SC-NOT-014 | The daily cleanup runs over read, unread and recent notifications | Read notifications older than 90 days are deleted; unread ones and those read within 90 days stay; a second run changes nothing | I | FR-NOT-02 | `apps/api/test/notifications/notification-cleanup.acceptance.test.ts` |
+| SC-NOT-015 | The router writes notifications while live updates are on, including when a push fails | One `notification:new` per new row, sent only to `user:{id}` with id, type, title and link; a retry pushes nothing; a failed push keeps the row | I | FR-NOT-02 | `apps/api/test/notifications/notification-push.acceptance.test.ts` |
 
 ## GH — GitHub CI reporting
 
