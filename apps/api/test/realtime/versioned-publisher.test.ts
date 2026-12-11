@@ -58,3 +58,31 @@ it("validates lean quarantine events and publishes only to a current project roo
   ]);
   expect(publish.mock.calls.map(([channel]) => channel)).toEqual([`socket.io#/#project:${projectId}:v3#`]);
 });
+
+it("allows lean annotation events only in the live project's current room", async () => {
+  const resolve = vi
+    .fn<(orgId: string, projectId: string) => Promise<number | null>>()
+    .mockResolvedValueOnce(7)
+    .mockResolvedValueOnce(null);
+  const publish = vi.fn<(channel: string, packet: Buffer) => Promise<number>>().mockResolvedValue(1);
+  const publisher = createVersionedRealtimePublisher(publish, resolve);
+  const input = {
+    orgId,
+    projectId,
+    occurredAt: event.occurredAt,
+    payload: { annotationId: event.payload.runId, testCaseId: projectId, authorId: orgId },
+  };
+  await expect(
+    publisher.emitAnnotationCreated({
+      ...input,
+      payload: { ...input.payload, body: "not on the bus" },
+    } as typeof input),
+  ).rejects.toThrow();
+  await expect(publisher.emitAnnotationCreated(input)).resolves.toBe(true);
+  await expect(publisher.emitAnnotationCreated(input)).resolves.toBe(false);
+  expect(resolve.mock.calls).toEqual([
+    [orgId, projectId],
+    [orgId, projectId],
+  ]);
+  expect(publish.mock.calls.map(([channel]) => channel)).toEqual([`socket.io#/#project:${projectId}:v7#`]);
+});

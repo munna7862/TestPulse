@@ -1,5 +1,8 @@
 import { Emitter } from "@socket.io/redis-emitter";
 import {
+  AnnotationCreatedEventSchema,
+  type AnnotationCreatedEvent,
+  type AnnotationCreatedInput,
   FlakyStateRealtimeEventSchema,
   QuarantineChangedEventSchema,
   type QuarantineChangedEvent,
@@ -11,7 +14,7 @@ import {
 import { ulid } from "ulid";
 import { projectRoom } from "./project-rooms";
 
-type ProjectEvent = RunRealtimeEvent | FlakyStateRealtimeEvent | QuarantineChangedEvent;
+type ProjectEvent = RunRealtimeEvent | FlakyStateRealtimeEvent | QuarantineChangedEvent | AnnotationCreatedEvent;
 
 type Unstamped<Event> = Event extends RunRealtimeEvent ? Omit<Event, "eventId" | "version"> : never;
 
@@ -44,6 +47,18 @@ export class RealtimePublisher {
       QuarantineChangedEventSchema.parse({
         ...input,
         type: "quarantine:changed",
+        version: 1,
+        eventId: ulid(),
+      }),
+    );
+  }
+
+  /** Call after the comment commits. The project room gets IDs only. */
+  async emitAnnotationCreated(input: AnnotationCreatedInput): Promise<boolean> {
+    return this.publish(
+      AnnotationCreatedEventSchema.parse({
+        ...input,
+        type: "annotation:created",
         version: 1,
         eventId: ulid(),
       }),

@@ -47,7 +47,8 @@ export interface BuildAppOptions {
   rateLimitStore?: RateLimitStore;
   /** Producer queue client for async background jobs (e.g. soft-delete purge). */
   queueClient?: QueueClient;
-  realtimePublisher?: Pick<RealtimePublisher, "emit"> & Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
+  realtimePublisher?: Pick<RealtimePublisher, "emit"> &
+    Partial<Pick<RealtimePublisher, "emitQuarantineChange" | "emitAnnotationCreated">>;
   realtimeTickets?: Pick<RealtimeTicketStore, "issue">;
   ingestClock?: () => Date;
 }
@@ -182,7 +183,7 @@ export async function buildApp({
     await app.register(runDetailRoutes(activeDb));
     await app.register(testCaseListRoutes(activeDb));
     await app.register(testCaseHistoryRoutes(activeDb));
-    await app.register(annotationRoutes(activeDb));
+    await app.register(annotationRoutes(activeDb, realtimePublisher));
     await app.register(quarantineRoutes(activeDb, realtimePublisher));
     await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));

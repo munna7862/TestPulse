@@ -15,6 +15,7 @@ export * from "./api/web-proxy";
 export * from "./env/parse-env";
 export * from "./events/flaky";
 export * from "./events/run";
+export * from "./events/annotation";
 export * from "./fingerprint";
 export * from "./permissions";
 export * from "./plans";

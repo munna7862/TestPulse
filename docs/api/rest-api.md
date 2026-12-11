@@ -166,6 +166,11 @@ contains the case/project IDs, annotation ID, unrendered comment text, created/e
 workspace member’s display name (otherwise null), and whether the requester authored it. No author IDs, emails,
 or mention target IDs are returned.
 
+**Create a test-case annotation.** Members and higher roles may POST `{ body }` to the same path.
+The text is trimmed, must be nonblank, and is limited to 5,000 characters without NUL. No author or scope
+can be supplied in the body. The response is `201` with the new feed item, and it is not cached.
+The comment is saved before the project’s `annotation:created` event is sent; delivery failure does not undo the comment.
+
 **Flaky test ranking.** Only `FLAKY` and `SUSPECTED` cases in the selected project are listed,
 ordered by score descending and case ID ascending. `limit` defaults to 25 and caps at 100.
 Pass the returned `meta.cursor` unchanged to continue. Scores can change between pages;
