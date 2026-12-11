@@ -193,8 +193,8 @@
 | SC-QUA-001 | A Member quarantines a test with a reason and assignee | ACTIVE; `slaDueAt = now + slaDays`; `isQuarantined = true`; `quarantine:changed` published | I | FR-QUA-01 | — |
 | SC-QUA-002 | A Viewer quarantines a test in their org; anyone targets another org's test | 403; 404 | I | FR-QUA-01 | — |
 | SC-QUA-003 | Two concurrent quarantine requests for the same test | One 201, one 409; a single open record | I | FR-QUA-01 | — |
-| SC-QUA-004 | Every valid transition in master plan §5 / Phase 06 | Succeeds and appends a `QuarantineTransition` with actor and timestamp | U | FR-QUA-02 | — |
-| SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | — |
+| SC-QUA-004 | Every valid transition in master plan §5 / Phase 06 | Returns the expected from/to status and normalized transition text | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
+| SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | — |
 | SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and comments | E | FR-QUA-03 | — |
 | SC-QUA-008 | A bulk resolve of 10 items, 2 of which are invalid | 8 succeed; 2 reported as failed with reasons; the UI shows which | I | FR-QUA-04 | — |
@@ -203,6 +203,7 @@
 | SC-QUA-011 | The process sleeps across both the 80% and 100% thresholds (free-tier catch-up) | On wake, both markers are set in order, once each | I | FR-QUA-05, FR-OPS-03 | — |
 | SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 | — |
 | SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | — |
+| SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | — |
 
 ## ANN — Annotations
 
