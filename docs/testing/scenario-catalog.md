@@ -309,6 +309,7 @@
 | SC-NOT-013 | A user opens the bell with unread, empty or failing notifications | Latest list with unread marked; opening one marks it read and follows its link; Mark all read clears the badge; empty and retry states; no axe violations in light or dark | E | FR-NOT-02 | `apps/web/e2e/notifications.spec.ts` |
 | SC-NOT-014 | The daily cleanup runs over read, unread and recent notifications | Read notifications older than 90 days are deleted; unread ones and those read within 90 days stay; a second run changes nothing | I | FR-NOT-02 | `apps/api/test/notifications/notification-cleanup.acceptance.test.ts` |
 | SC-NOT-015 | The router writes notifications while live updates are on, including when a push fails | One `notification:new` per new row, sent only to `user:{id}` with id, type, title and link; a retry pushes nothing; a failed push keeps the row | I | FR-NOT-02 | `apps/api/test/notifications/notification-push.acceptance.test.ts` |
+| SC-NOT-016 | Account email goes out through Resend, and the provider refuses or cannot be reached | Verification, reset and invitation mail reach Resend with the configured sender and escaped HTML; failures raise an error without the API key or message; Resend is used only when its key and sender are set | U | FR-NOT-03 | `apps/api/test/lib/resend-mailer.test.ts` |
 
 ## GH — GitHub CI reporting
 

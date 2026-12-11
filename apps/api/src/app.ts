@@ -7,7 +7,7 @@ import { getSystemDb, type PrismaClient } from "@testpulse/db";
 import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import type { ApiEnv } from "./env";
-import { ConsoleMailer, type Mailer } from "./lib/mailer";
+import { createMailer, type Mailer } from "./lib/mailer";
 import { LOG_REDACT_PATHS, redactRequestUrl } from "./log-redaction";
 import { AuthService, authRoutes } from "./modules/auth";
 import { MemoryRateLimitStore, type RateLimitStore } from "./modules/auth/rate-limiter";
@@ -158,8 +158,8 @@ export async function buildApp({
   );
 
   if (activeDb) {
-    const mailer = injectedMailer ?? new ConsoleMailer({ revealSecrets: env.NODE_ENV !== "production" });
-    if (!injectedMailer && env.NODE_ENV === "production") {
+    const mailer = injectedMailer ?? createMailer(env);
+    if (!injectedMailer && env.NODE_ENV === "production" && env.MAIL_TRANSPORT === "console") {
       app.log.warn("No mail transport configured: verification and reset emails are not delivered (task.md G9)");
     }
     const authService = new AuthService({
