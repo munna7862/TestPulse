@@ -1,10 +1,11 @@
 import { createTenantDb, type PrismaClient } from "@testpulse/db";
-import { can } from "@testpulse/shared";
+import { can, type AnnotationBody } from "@testpulse/shared";
 import { ApiError } from "../../lib/api-error";
+import { recordAnnotationMentions, resolveMentionRecipients } from "./annotation-mentions";
 
 type Scope = { orgId: string; projectId: string; userId: string };
 type Target = { testCaseId: string; annotationId: string };
-type Mutation = { kind: "edit"; body: string } | { kind: "delete" };
+type Mutation = ({ kind: "edit" } & AnnotationBody) | { kind: "delete" };
 
 const missing = () => new ApiError(404, "Annotation not found.", "NOT_FOUND");
 const forbidden = () => new ApiError(403, "Your role does not allow changing this annotation.", "FORBIDDEN");
@@ -42,11 +43,24 @@ export async function modifyAnnotation(
         if (note.authorId !== userId && !canModerate) throw forbidden();
 
         const changedAt = new Date();
+        const mentionedUserIds =
+          mutation.kind === "edit" && mutation.mentionUserIds !== undefined
+            ? await resolveMentionRecipients(tx, mutation.mentionUserIds)
+            : undefined;
         const updated = await tx.annotation.updateMany({
           where: { ...activeNote, ...(canModerate ? {} : { authorId: userId }) },
-          data: mutation.kind === "edit" ? { body: mutation.body, editedAt: changedAt } : { deletedAt: changedAt },
+          data:
+            mutation.kind === "edit"
+              ? {
+                  body: mutation.body,
+                  editedAt: changedAt,
+                  ...(mentionedUserIds === undefined ? {} : { mentionedUserIds }),
+                }
+              : { deletedAt: changedAt },
         });
         if (updated.count !== 1) throw missing();
+        if (mentionedUserIds !== undefined)
+          await recordAnnotationMentions(tx, projectId, annotationId, mentionedUserIds);
         return { createdAt: note.createdAt, changedAt, authorName: actor.user.name };
       },
       { isolationLevel: "Serializable" },

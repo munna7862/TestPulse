@@ -1,6 +1,7 @@
 import { createTenantDb, type PrismaClient } from "@testpulse/db";
-import { can, type CreateAnnotationBody } from "@testpulse/shared";
+import { can, type AnnotationBody } from "@testpulse/shared";
 import { ApiError } from "../../lib/api-error";
+import { recordAnnotationMentions, resolveMentionRecipients } from "./annotation-mentions";
 
 type Scope = { orgId: string; projectId: string; userId: string };
 
@@ -8,7 +9,7 @@ export async function createAnnotation(
   db: PrismaClient,
   scope: Scope,
   testCaseId: string,
-  { body }: CreateAnnotationBody,
+  { body, mentionUserIds = [] }: AnnotationBody,
 ) {
   const { orgId, projectId, userId } = scope;
   return createTenantDb(db, scope).$transaction(
@@ -27,10 +28,12 @@ export async function createAnnotation(
       });
       if (!testCase) throw new ApiError(404, "Test case not found.", "NOT_FOUND");
 
+      const mentionedUserIds = await resolveMentionRecipients(tx, mentionUserIds);
       const record = await tx.annotation.create({
-        data: { projectId, testCaseId, authorId: userId, body },
+        data: { projectId, testCaseId, authorId: userId, body, mentionedUserIds },
         select: { id: true, createdAt: true, body: true },
       });
+      await recordAnnotationMentions(tx, projectId, record.id, mentionedUserIds);
       return { record, authorName: actor.user.name };
     },
     { isolationLevel: "Serializable" },

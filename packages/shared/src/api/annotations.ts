@@ -18,9 +18,14 @@ export const ProjectAnnotationParamsSchema = ProjectTestCaseParamsSchema.extend(
 
 export const AnnotationBodySchema = z.strictObject({
   body: z.string().trim().min(1).max(5000).refine(hasNoNul),
+  mentionUserIds: z
+    .array(z.string().toLowerCase().pipe(z.uuid()))
+    .max(20)
+    .refine((ids) => new Set(ids).size === ids.length, "Mention recipients must be distinct.")
+    .optional(),
 });
 
-export type CreateAnnotationBody = z.infer<typeof AnnotationBodySchema>;
+export type AnnotationBody = z.infer<typeof AnnotationBodySchema>;
 
 const AnnotationItemSchema = ProjectTestCaseParamsSchema.extend({
   id: z.uuid(),

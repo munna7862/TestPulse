@@ -177,6 +177,12 @@ author’s comment, but cannot edit it. PATCH returns the revised feed item (`20
 row deleted and returns `204`. Removed comments no longer appear in the feed. A missing, unrelated,
 or removed note returns `404`; a concurrent write can return `409` (refresh before retrying).
 
+**Select mention recipients.** POST and PATCH accept an optional `mentionUserIds` list of up to 20 distinct
+user IDs selected from the workspace. The server ignores unknown, removed, and out-of-workspace candidates
+without identifying them in the response. Literal text alone does not address a recipient. On PATCH, omit
+the list to keep the existing selection or pass an empty list to clear it. The annotation and its pending
+mention events commit together; queue delivery is separate.
+
 **Flaky test ranking.** Only `FLAKY` and `SUSPECTED` cases in the selected project are listed,
 ordered by score descending and case ID ascending. `limit` defaults to 25 and caps at 100.
 Pass the returned `meta.cursor` unchanged to continue. Scores can change between pages;
