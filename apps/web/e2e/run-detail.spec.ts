@@ -1332,3 +1332,127 @@ test("[SC-QUA-051] rereads the current quarantine then catches up to a replaceme
   await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
   await expect(panel).toHaveCount(0);
 });
+
+const quarantineListApi = `/api/v1/projects/${linkedProject}/quarantines`;
+const quarantineDashboard = "/o/example/p/service/quarantines";
+const investigationId = "01950000-0000-7000-8000-000000000231";
+const quarantineListRow = {
+  id: quarantineId,
+  projectId: linkedProject,
+  testCaseId: linkedCaseId,
+  testCaseTitle: "<strong>Checkout totals</strong>",
+  status: "ACTIVE",
+  assigneeId: null,
+  createdAt: startedAt,
+  closedAt: null,
+  slaDueAt: "2026-12-19T08:00:00.000Z",
+  warnedAt: startedAt,
+  escalatedAt: null,
+  overdueFlaggedAt: null,
+};
+const investigationRow = {
+  ...quarantineListRow,
+  id: investigationId,
+  testCaseTitle: "Investigate delayed receipt",
+  status: "INVESTIGATING",
+  assigneeId: quarantineActor,
+  escalatedAt: startedAt,
+};
+
+test("[SC-QUA-055] opens project quarantine groups, pages independently and links to a case", async ({ page }) => {
+  await mockWorkspace(page, true);
+  await page.route(
+    (url) => url.pathname === runsApi,
+    (route) => route.fulfill({ json: paged([]) }),
+  );
+  const investigationCursors: Array<string | null> = [];
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const cursor = query.get("cursor");
+      if (query.get("status") === "INVESTIGATING") {
+        investigationCursors.push(cursor);
+        return route.fulfill({ json: paged([investigationRow]) });
+      }
+      expect(query.get("status")).toBe("ACTIVE");
+      return route.fulfill({ json: cursor ? paged([]) : paged([quarantineListRow], quarantineId) });
+    },
+  );
+  await page.goto("/runs");
+  const link = page.getByRole("link", { name: "View quarantines" });
+  await expect(link).toHaveAttribute("href", quarantineDashboard);
+  await link.press("Enter");
+  await expect(page.getByRole("heading", { name: "Quarantine dashboard" })).toBeVisible();
+  await expect(page.getByText("Example Org / Service", { exact: true })).toBeVisible();
+  const active = page.getByRole("region", { name: "Active" });
+  const investigating = page.getByRole("region", { name: "Investigating" });
+  const row = active.getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true });
+  await expect(row).toHaveAttribute("href", casePath);
+  await expect(active.locator("strong")).toHaveCount(0);
+  await expect(active.getByText("Unassigned", { exact: true })).toBeVisible();
+  await expect(active.locator(`time[datetime="${quarantineListRow.slaDueAt}"]`)).toBeVisible();
+  await expect(investigating.getByText("Escalated", { exact: true })).toBeVisible();
+  const before = [...investigationCursors];
+  await active.getByRole("button", { name: "Next page" }).press("Enter");
+  await expect(active.getByText("No quarantines on this page.")).toBeVisible();
+  await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle })).toBeVisible();
+  await active.getByRole("button", { name: "Previous page" }).click();
+  await expect(row).toBeVisible();
+  expect(investigationCursors).toEqual(before);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await mockQuarantineCase(page, false);
+  await row.click();
+  await expect(page.getByRole("heading", { name: caseInfo.title })).toBeVisible();
+});
+
+test("[SC-QUA-056] rejects wrong-project rows and clears both groups when paging loses access", async ({ page }) => {
+  await mockWorkspace(page);
+  let attempts = 0;
+  let release: () => void = () => undefined;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      if (query.get("status") === "INVESTIGATING") return route.fulfill({ json: paged([investigationRow]) });
+      if (query.has("cursor"))
+        return route.fulfill({
+          status: 403,
+          json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } },
+        });
+      if (++attempts === 1) {
+        await pending;
+        return route.fulfill({
+          json: paged([{ ...quarantineListRow, projectId: listProject, testCaseTitle: "Foreign row" }]),
+        });
+      }
+      return route.fulfill({ json: paged([quarantineListRow], quarantineId) });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const active = page.getByRole("region", { name: "Active" });
+  const investigating = page.getByRole("region", { name: "Investigating" });
+  try {
+    await expect(active.getByRole("status")).toContainText("Loading quarantines");
+  } finally {
+    release();
+  }
+  await expect(active.getByRole("alert")).toContainText("Couldn’t load quarantines.");
+  await expect(page.getByText("Foreign row")).toHaveCount(0);
+  await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle })).toBeVisible();
+  await active.getByRole("button", { name: "Retry" }).click();
+  await expect(active.getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true })).toBeVisible();
+  await active.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();
+  await expect(active).toHaveCount(0);
+  await expect(investigating).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Check access again" })).toBeEnabled();
+});
