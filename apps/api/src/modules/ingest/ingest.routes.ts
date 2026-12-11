@@ -5,6 +5,8 @@ import {
   CompleteRunResponseSchema,
   INGEST_RESULT_BATCH_BYTES,
   IngestRunParamsSchema,
+  QuarantinedTestsQuerySchema,
+  QuarantinedTestsResponseSchema,
   ResultsBatchBodySchema,
   ResultsBatchResponseSchema,
   StartRunBodySchema,
@@ -19,6 +21,7 @@ import { dispatchRunCompletion } from "../../queues/run-completion";
 import type { RealtimePublisher } from "../../realtime/publisher";
 import type { RateLimitStore } from "../auth/rate-limiter";
 import { registerIngestJsonParser } from "./ingest-json";
+import { listQuarantinedIdentifiers } from "./quarantined-tests.service";
 import { completeRun } from "./run-complete.service";
 import { ingestResultBatch } from "./run-results.service";
 import { RunStartService } from "./run-start.service";
@@ -44,6 +47,24 @@ export function ingestRoutes({
   return async (app) => {
     registerIngestJsonParser(app);
     app.addHook("onRequest", createApiKeyAuthHook({ db, rateLimitStore, now }));
+
+    app.get("/api/v1/ingest/quarantined-tests", {
+      schema: {
+        querystring: QuarantinedTestsQuerySchema,
+        response: {
+          200: QuarantinedTestsResponseSchema,
+          400: ApiFailureSchema,
+          401: ApiFailureSchema,
+          429: ApiFailureSchema,
+        },
+      },
+      handler: async (request, reply) => {
+        const identifiers = await listQuarantinedIdentifiers(db, apiKeyContextOf(request));
+        return reply
+          .header("cache-control", "private, no-store")
+          .send({ identifiers, generatedAt: now().toISOString() });
+      },
+    });
 
     app.post("/api/v1/ingest/runs", {
       schema: {

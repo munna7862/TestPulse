@@ -107,3 +107,10 @@ export const CompleteRunResponseSchema = apiSuccess(
 
 export type CompleteRunBody = z.infer<typeof CompleteRunBodySchema>;
 export type CompleteRunResponse = z.infer<typeof CompleteRunResponseSchema>["data"];
+
+export const QuarantinedTestsQuerySchema = z.strictObject({});
+
+export const QuarantinedTestsResponseSchema = z.strictObject({
+  identifiers: z.array(z.string()),
+  generatedAt: z.iso.datetime(),
+});

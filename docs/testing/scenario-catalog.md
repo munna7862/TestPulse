@@ -224,6 +224,8 @@
 | SC-QUA-032 | A quarantine job supplies the wrong scope or kind, repeats receipt, or targets a deleted project | Only correct live jobs record the first receipt | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.acceptance.test.ts` |
 | SC-QUA-033 | A quarantine enqueue fails while sweeping two committed events | Both events remain unreceived; the sweep attempts later events as well | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.acceptance.test.ts` |
 | SC-QUA-034 | A waiting quarantine job is lost in Redis before receipt; completed jobs are later removed | Worker recovers under the same job ID and the committed receipt prevents replay | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.contract.test.ts` |
+| SC-QUA-035 | Reporter requests open quarantine fingerprints with project or sibling keys | Scoped stable fingerprints for actual open records only, never private metadata | I | FR-REP-08 | `apps/api/test/ingest/quarantined-tests.acceptance.test.ts` |
+| SC-QUA-036 | Reporter uses an empty project, invalid or expired key, or requests a different project in query | Empty list for valid scope, 401 for denied keys, 400 for unsupported query | I | FR-REP-08 | `apps/api/test/ingest/quarantined-tests.acceptance.test.ts` |
 
 ## ANN — Annotations
 

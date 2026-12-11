@@ -107,7 +107,7 @@ CompleteRunResponse = { runStatus: "RUNNING" | "PASSED" | "FAILED" | "CANCELLED"
 
 ## 4. Quarantined tests (reporter quarantine mode)
 
-`GET /api/v1/ingest/quarantined-tests` → `{ identifiers: string[], generatedAt }`. Lists the fingerprints of tests with an open (ACTIVE/INVESTIGATING) quarantine in the key's project. Clients cache it for the duration of the run.
+`GET /api/v1/ingest/quarantined-tests` → `{ identifiers: string[], generatedAt }`. The success body is unwrapped for this endpoint; failures use the common error envelope. It returns unique, sorted fingerprints with a currently open (ACTIVE/INVESTIGATING) record in the key's project. An empty project returns an empty list. No query parameters are accepted. The response is private and not stored by HTTP caches; reporter clients can keep their per-run snapshot in memory.
 
 ## 5. Run summary (CI-side GitHub reporting)
 
