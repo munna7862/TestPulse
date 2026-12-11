@@ -6,6 +6,7 @@ import {
   type PrismaClient,
 } from "@testpulse/db";
 import { quarantineSlaThresholds } from "@testpulse/shared";
+import { notifyQuarantineSla } from "../modules/notifications/quarantine-sla-notifications";
 import type { JobData, QueueClient } from "./registry";
 
 export type QuarantineSlaJobName = "quarantine.sla_warning" | "quarantine.sla_escalated" | "quarantine.overdue";
@@ -91,13 +92,18 @@ export async function receiveQuarantineSlaEvent(
   now: Date,
 ): Promise<void> {
   const receipt = RECEIPTS[name];
-  await createTenantDb(db, data).quarantineRecord.updateMany({
-    where: {
-      id: data.quarantineId,
-      project: { orgId: data.orgId, deletedAt: null, org: { deletedAt: null } },
-      ...receipt.where,
-    },
-    data: { [receipt.set]: now },
+  // The receipt and the notifications commit together: a failed attempt leaves both for the retry, and a
+  // delivered receipt stops a late duplicate job before it reaches the router.
+  await createTenantDb(db, data).$transaction(async (tx) => {
+    const { count } = await tx.quarantineRecord.updateMany({
+      where: {
+        id: data.quarantineId,
+        project: { orgId: data.orgId, deletedAt: null, org: { deletedAt: null } },
+        ...receipt.where,
+      },
+      data: { [receipt.set]: now },
+    });
+    if (count) await notifyQuarantineSla(tx, data, name);
   });
 }
 
