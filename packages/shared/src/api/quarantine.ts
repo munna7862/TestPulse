@@ -35,10 +35,40 @@ export const ChangeQuarantineBodySchema = z.union([
   }),
 ]);
 
-export const ChangeQuarantineResponseSchema = apiSuccess(
-  QuarantineSummarySchema.extend({
-    updatedAt: z.iso.datetime(),
-    closedAt: z.iso.datetime().nullable(),
-    closingNote: z.string().min(1).max(1000).nullable(),
+const QuarantineRecordSchema = QuarantineSummarySchema.extend({
+  updatedAt: z.iso.datetime(),
+  closedAt: z.iso.datetime().nullable(),
+  closingNote: z.string().min(1).max(1000).nullable(),
+});
+
+export const ChangeQuarantineResponseSchema = apiSuccess(QuarantineRecordSchema);
+
+export const QuarantineDetailQuerySchema = z.strictObject({
+  cursor: z.uuid().optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d{0,2}$/u)
+    .transform(Number)
+    .pipe(z.int().max(100))
+    .default(20),
+});
+
+const QuarantineTransitionItemSchema = z.strictObject({
+  id: z.uuid(),
+  fromStatus: QuarantineStatusSchema.nullable(),
+  toStatus: QuarantineStatusSchema,
+  actorUserId: z.uuid().nullable(),
+  note: z.string().max(1000).nullable(),
+  createdAt: z.iso.datetime(),
+});
+
+export const QuarantineDetailResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: QuarantineRecordSchema.extend({
+    warnedAt: z.iso.datetime().nullable(),
+    escalatedAt: z.iso.datetime().nullable(),
+    overdueFlaggedAt: z.iso.datetime().nullable(),
+    transitions: z.array(QuarantineTransitionItemSchema).max(100),
   }),
-);
+  meta: z.strictObject({ cursor: z.uuid().nullable(), limit: z.int().min(1).max(100) }),
+});

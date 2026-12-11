@@ -214,6 +214,9 @@
 | SC-QUA-022 | Quarantine PATCH is called anonymously, by a Viewer, from another org, or with a sibling-project ID | 401, 403 or 404; no write or event | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine-route.acceptance.test.ts` |
 | SC-QUA-023 | Quarantine PATCH receives an invalid body, an ineligible assignee, or missing resolution text | 400 with a useful error; no write or event | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine-route.acceptance.test.ts` |
 | SC-QUA-024 | Member assigns or closes a quarantine, repeats a no-op, or realtime delivery fails | 200 for committed changes; lean event after commit only for changes; cannot reopen a closed record | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine-route.acceptance.test.ts` |
+| SC-QUA-025 | A project Viewer reads closed quarantine detail and its transitions | Returns attributed status, notes and timestamps without user profile data | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
+| SC-QUA-026 | Quarantine detail is requested without access, or with an invalid or unrelated cursor | Anonymous 401, missing/out-of-scope 404, malformed query 400 | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
+| SC-QUA-027 | A quarantine audit page has multiple transitions with the same timestamp | Uses descending timestamp and ID with no duplicate or skipped items | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
 
 ## ANN — Annotations
 

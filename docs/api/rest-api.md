@@ -151,6 +151,16 @@ API key behavior (S-008a; schemas in `packages/shared/src/api/api-keys.ts`):
 - `DELETE /projects/:projectId/api-keys/:keyId` (Admin+) immediately sets `revokedAt` (`204`; missing/cross-project/already-revoked/malformed → `404`).
 - Ingestion routes (`/ingest/*`) ignore session cookies and authenticate exclusively via `Authorization: Bearer tp_live_<...>` (`createApiKeyAuthHook`), resolving `{ orgId, projectId, apiKeyId }`, returning `401 INVALID_API_KEY` on missing/unknown/revoked/expired/soft-deleted tenant keys, throttling `lastUsedAt` writes to at most once per minute per key, and applying fail-open per-key and per-project rate limits (`429 RATE_LIMITED` + `Retry-After`). All non-ingest routes return `401 UNAUTHENTICATED` when given an API key.
 
+#### Read quarantine detail
+
+`GET /projects/:projectId/quarantines/:quarantineId` is available to project Viewers and above, including for closed
+records. The response includes the record, nullable SLA markers, and `data.transitions` with actor ID, from/to states,
+timestamp, and note. It does not include actor email or profile details.
+
+The transition page defaults to 20 rows (maximum 100) and sorts by timestamp, then ID, newest first. Pass
+`meta.cursor` as `cursor` for the next page; null means no more rows. A missing record or a cursor that does not belong
+to the requested record returns 404. Malformed queries return 400.
+
 #### Update a quarantine
 
 `PATCH /projects/:projectId/quarantines/:quarantineId` requires a Member or higher in the owning organization.
