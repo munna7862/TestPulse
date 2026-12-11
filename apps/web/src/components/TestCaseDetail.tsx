@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { TestCaseDetail as CaseData, TestCaseHistoryItem } from "@testpulse/shared";
+import type { TestCaseDetail as CaseData, TestCaseHistoryItem, FlakyReason } from "@testpulse/shared";
 import { Button, Input, StatusBadge } from "@testpulse/ui";
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -20,6 +20,62 @@ const formatDate = (iso: string) => new Date(iso).toLocaleString();
 
 type Slugs = { orgSlug: string; projectSlug: string };
 type ChildProps = Slugs & { data: CaseData; scope: string; deny: () => void };
+
+function FlakyReasonText({ reason }: { reason: FlakyReason }) {
+  switch (reason.kind) {
+    case "retry-flakes":
+      return (
+        <>
+          Passed on retry in {reason.count} {reason.count === 1 ? "execution" : "executions"}.
+        </>
+      );
+    case "same-commit":
+      return (
+        <>
+          Both passed and failed on {reason.count} {reason.count === 1 ? "commit" : "commits"}.
+        </>
+      );
+    case "transitions":
+      return (
+        <>
+          Switched between passing and failing {reason.count} times on{" "}
+          <code className="break-all">{reason.branch}</code>.
+        </>
+      );
+    case "awaiting-clean-passes":
+      return (
+        <>
+          Kept its previous classification: {reason.count} of 20 consecutive passes without retries on tracked branches.
+        </>
+      );
+  }
+}
+
+function WhyFlaky({ reasons }: { reasons: CaseData["flakyReasons"] }) {
+  return (
+    <section aria-labelledby="case-flaky-heading" className={panel}>
+      <h2 id="case-flaky-heading" className="text-lg font-semibold">
+        Why flaky?
+      </h2>
+      {!reasons ? (
+        <p className="text-sm text-muted-foreground">No explanation has been recorded yet.</p>
+      ) : reasons.length === 0 ? (
+        <p className="text-sm text-muted-foreground">The latest assessment found no signs of flakiness.</p>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">Signals saved with the latest flaky assessment.</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {reasons.map((reason, index) => (
+              <li key={index}>
+                <FlakyReasonText reason={reason} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
 
 function DurationTrend({ rows }: { rows: TestCaseHistoryItem[] }) {
   const durations = rows.map((row) => row.durationMs).reverse();
@@ -353,6 +409,7 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
           {copyStatus}
         </p>
       </header>
+      {data.flakyState !== "STABLE" && <WhyFlaky reasons={data.flakyReasons} />}
       <History {...child} />
       <Failure {...child} />
     </>
