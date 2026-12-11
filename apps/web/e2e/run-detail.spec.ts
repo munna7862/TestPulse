@@ -1094,3 +1094,137 @@ test("[SC-QUA-046] keeps Viewer read-only and clears the case after a denied upd
   await expect(panel).toHaveCount(0);
   expect(patches).toBe(1);
 });
+
+for (const action of ["Resolve", "Dismiss"] as const) {
+  test(`[SC-QUA-047] Member can cancel or ${action.toLowerCase()} with required text`, async ({ page }) => {
+    const updateCase = await mockInvestigationCase(page, "MEMBER");
+    const note = "<strong>Checked the failing runs.</strong>";
+    const status = action === "Resolve" ? "RESOLVED" : "DISMISSED";
+    const closed = {
+      ...quarantineFixture,
+      status,
+      closingNote: note,
+      transitions: [
+        {
+          ...quarantineFixture.transitions[0],
+          id: "01950000-0000-7000-8000-000000000229",
+          fromStatus: "ACTIVE",
+          toStatus: status,
+          note,
+          actorUserId: quarantineActor,
+          createdAt: startedAt,
+        },
+      ],
+    };
+    const {
+      transitions: _ignored,
+      warnedAt: _warned,
+      escalatedAt: _escalated,
+      overdueFlaggedAt: _overdue,
+      ...changed
+    } = closed;
+    const writes: unknown[] = [];
+    await page.route(
+      (url) => url.pathname === quarantineApi,
+      (route) => {
+        if (route.request().method() === "GET")
+          return route.fulfill({ json: { ...quarantineResponse, data: writes.length ? closed : activeFixture } });
+        expect(route.request().method()).toBe("PATCH");
+        writes.push(route.request().postDataJSON());
+        updateCase({ ...activeFixture, status });
+        return route.fulfill({ json: ok(changed) });
+      },
+    );
+    await page.goto(casePath);
+    const panel = page.getByRole("region", { name: "Quarantine" });
+    const trigger = panel.getByRole("button", { name: "Close quarantine", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Close quarantine" });
+    await trigger.press("Enter");
+    await expect(dialog.getByRole("radio", { name: "Resolve" })).toBeFocused();
+    await dialog.getByLabel("Resolution note").fill("Discard this draft.");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(trigger).toBeFocused();
+    expect(writes).toHaveLength(0);
+    await trigger.press("Enter");
+    await dialog.getByRole("radio", { name: action }).check();
+    const input = dialog.getByLabel(action === "Resolve" ? "Resolution note" : "Dismissal reason");
+    await expect(input).toHaveValue("");
+    if (action === "Resolve") {
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.evaluate(async () => {
+        document.documentElement.classList.add("dark");
+        await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+      });
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    }
+    const submit = dialog.getByRole("button", { name: `${action} quarantine` });
+    await submit.click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      action === "Resolve" ? "Enter a resolution note" : "Enter a dismissal reason",
+    );
+    expect(writes).toHaveLength(0);
+    await input.fill(` ${note} `);
+    await submit.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(panel.locator("dd").filter({ hasText: note })).toBeVisible();
+    await expect(panel.getByRole("list", { name: "Recent quarantine activity" })).toContainText(
+      action === "Resolve" ? "Active → Resolved" : "Active → Dismissed",
+    );
+    await expect(panel.getByRole("heading", { name: "Quarantine", exact: true })).toBeFocused();
+    await expect(trigger).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Quarantine test", exact: true })).toBeVisible();
+    expect(writes).toEqual([{ status, note }]);
+  });
+}
+
+for (const denied of [false, true]) {
+  test(`[SC-QUA-048] [SC-QUA-049] handles ${denied ? "denial" : "conflict"} and keeps Viewers read-only`, async ({
+    page,
+  }) => {
+    await mockInvestigationCase(page, "VIEWER");
+    let closed = false;
+    let writes = 0;
+    await page.route(
+      (url) => url.pathname === quarantineApi,
+      (route) => {
+        if (route.request().method() === "GET")
+          return route.fulfill({ json: { ...quarantineResponse, data: closed ? quarantineFixture : activeFixture } });
+        writes++;
+        if (denied)
+          return route.fulfill({
+            status: 403,
+            json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } },
+          });
+        closed = true;
+        updateCase({ ...activeFixture, status: "RESOLVED" });
+        return route.fulfill({
+          status: 409,
+          json: { success: false, error: { code: "CONFLICT", message: "Closed." } },
+        });
+      },
+    );
+    await page.goto(casePath);
+    const panel = page.getByRole("region", { name: "Quarantine" });
+    const trigger = panel.getByRole("button", { name: "Close quarantine", exact: true });
+    await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+    await expect(trigger).toHaveCount(0);
+    const updateCase = await mockInvestigationCase(page, "MEMBER");
+    await page.reload();
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Close quarantine" });
+    await dialog.getByLabel("Resolution note").fill("Checked the failing runs.");
+    await dialog.getByRole("button", { name: "Resolve quarantine" }).click();
+    if (denied) {
+      await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+      await expect(panel).toHaveCount(0);
+    } else {
+      await expect(
+        panel.getByText("This quarantine changed. Check its current status before trying again."),
+      ).toBeVisible();
+      await expect(panel.getByText("Resolved", { exact: true })).toBeVisible();
+      await expect(trigger).toHaveCount(0);
+    }
+    await expect(dialog).toHaveCount(0);
+    expect(writes).toBe(1);
+  });
+}
