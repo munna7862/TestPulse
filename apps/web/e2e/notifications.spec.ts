@@ -153,3 +153,50 @@ test("[SC-NOT-013] shows an empty bell and recovers from a failed load", async (
   await expect(page.getByRole("menuitem", { name: "Mark all read" })).toBeDisabled();
   await expectNoAxeViolations(page);
 });
+
+test("[SC-NOT-003] updates the bell as soon as the page's live connection hears of a new notification", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    route.fulfill({ json: { ticket: "a".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } }),
+  );
+  let send: ((type: string, body: unknown) => void) | undefined;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((message) => {
+      if (typeof message !== "string") return;
+      if (message.startsWith("40")) ws.send('40{"sid":"bell"}');
+      const packet = /^42(\d+)(\[.*\])$/.exec(message);
+      if (!packet?.[2]) return;
+      ws.send(`43${packet[1]}[{"ok":true}]`);
+      send = (type, body) => ws.send(`42${JSON.stringify([type, body])}`);
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+  let rows = [notification(firstId, "Quarantine SLA reached", "/o/example/p/web/flaky", null)];
+  await page.route("**/api/v1/notifications**", (route) =>
+    route.fulfill({
+      json: { success: true, data: rows, meta: { cursor: null, limit: 10, unreadCount: rows.length } },
+    }),
+  );
+
+  await page.goto("/o/example/p/api/flaky");
+  await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+  await expect.poll(() => send !== undefined).toBe(true);
+
+  rows = [notification(secondId, "Asha mentioned you", "/o/example/p/api/flaky", null), ...rows];
+  send?.("notification:new", {
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    type: "notification:new",
+    version: 1,
+    occurredAt: createdAt,
+    orgId,
+    payload: {
+      notificationId: secondId,
+      type: "annotation.mentioned",
+      title: "Asha mentioned you",
+      linkPath: "/o/example/p/api/flaky",
+    },
+  });
+  await expect(page.getByRole("button", { name: "Notifications, 2 unread" })).toBeVisible({ timeout: 5_000 });
+});
