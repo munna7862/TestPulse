@@ -1554,3 +1554,166 @@ test("[SC-QUA-058] treats repeated or invalid URL values as unset without forwar
   expect(requests).toContainEqual({ status: "RESOLVED", overdue: "false" });
   expect(requests).toContainEqual({ status: "DISMISSED", overdue: "false" });
 });
+
+const quarantineBulkApi = quarantineListApi + "/bulk";
+
+test("[SC-QUA-061] confirms a bulk resolve, shows partial outcomes, and reloads the first page", async ({ page }) => {
+  await mockWorkspace(page, false, "MEMBER");
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([eligibleMember]) }),
+  );
+  const activeCursors: Array<string | null> = [];
+  let submitted = false;
+  let writes = 0;
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get("status") === "INVESTIGATING") return route.fulfill({ json: paged([investigationRow]) });
+      activeCursors.push(params.get("cursor"));
+      return route.fulfill({
+        json: submitted || params.has("cursor") ? paged([]) : paged([quarantineListRow], quarantineId),
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === quarantineBulkApi,
+    async (route) => {
+      writes++;
+      expect(route.request().method()).toBe("POST");
+      expect(route.request().postDataJSON()).toEqual({
+        quarantineIds: [quarantineId, investigationId],
+        action: { status: "RESOLVED", note: "Verified by rerun" },
+      });
+      submitted = true;
+      await route.fulfill({
+        json: ok([
+          { id: quarantineId, ok: true, status: "RESOLVED", assigneeId: null, changed: true },
+          {
+            id: investigationId,
+            ok: false,
+            error: { code: "CONFLICT", message: "This quarantine cannot make that transition." },
+          },
+        ]),
+      });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const active = page.getByRole("region", { name: "Active" });
+  await active.getByRole("checkbox", { name: "Select " + quarantineListRow.testCaseTitle }).check();
+  await active.getByRole("button", { name: "Next page" }).click();
+  await expect(active.getByText("Page 2", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select " + investigationRow.testCaseTitle }).press("Space");
+  const form = page.getByRole("form", { name: "Bulk quarantine action" });
+  await expect(form.getByRole("listitem").filter({ hasText: quarantineListRow.testCaseTitle })).toBeVisible();
+  await expect(form.getByRole("listitem").filter({ hasText: investigationRow.testCaseTitle })).toBeVisible();
+  await form.getByLabel("Action").selectOption("RESOLVED");
+  await expect(form.getByRole("button", { name: "Apply to 2 quarantines" })).toBeDisabled();
+  await form.getByLabel("Closing note").fill(" Verified by rerun ");
+  expect(writes).toBe(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await form.getByRole("button", { name: "Apply to 2 quarantines" }).press("Enter");
+  await expect(page.getByText("1 changed, 0 unchanged, 1 failed, 0 need verification.")).toBeFocused();
+  await expect(
+    page.getByText(investigationRow.testCaseTitle + ": This quarantine cannot make that transition."),
+  ).toBeVisible();
+  await expect(active.getByText("No active quarantines.")).toBeVisible();
+  await expect(form).toHaveCount(0);
+  expect(writes).toBe(1);
+  expect(activeCursors).toEqual([null, quarantineId, null]);
+});
+
+test("[SC-QUA-062] resets bulk selection on filter changes and hides controls from Viewers and closed views", async ({
+  page,
+}) => {
+  await mockWorkspace(page, false, "MEMBER");
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([eligibleMember]) }),
+  );
+  let writes = 0;
+  await page.route(
+    (url) => url.pathname === quarantineBulkApi,
+    (route) => {
+      writes++;
+      return route.abort();
+    },
+  );
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const status = new URL(route.request().url()).searchParams.get("status");
+      return route.fulfill({ json: paged([{ ...quarantineListRow, status }]) });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const active = page.getByRole("region", { name: "Active" });
+  const selection = active.getByRole("checkbox");
+  await selection.check();
+  const filters = page.getByRole("form", { name: "Quarantine filters" });
+  await filters.getByLabel("Status").selectOption("ACTIVE");
+  await filters.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/\?status=ACTIVE$/);
+  await expect(selection).not.toBeChecked();
+  await expect(page.getByRole("form", { name: "Bulk quarantine action" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Closed quarantines" }).click();
+  await expect(page.getByRole("region", { name: "Resolved" }).getByRole("link")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await mockWorkspace(page, false, "VIEWER");
+  await page.goto(quarantineDashboard + "?status=ACTIVE");
+  await expect(active.getByRole("link")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  expect(writes).toBe(0);
+});
+
+test("[SC-QUA-063] offers eligible bulk assignees and clears stale UI when submission loses access", async ({
+  page,
+}) => {
+  await mockWorkspace(page, false, "MEMBER");
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) =>
+      route.fulfill({
+        json: ok([eligibleMember, { ...eligibleMember, userId: orgId, name: "Lee Viewer", role: "VIEWER" }]),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const status = new URL(route.request().url()).searchParams.get("status");
+      return route.fulfill({ json: paged(status === "ACTIVE" ? [quarantineListRow] : [investigationRow]) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === quarantineBulkApi,
+    (route) => {
+      expect(route.request().postDataJSON()).toEqual({
+        quarantineIds: [quarantineId],
+        action: { assigneeId: eligibleMember.userId },
+      });
+      return route.fulfill({
+        status: 403,
+        json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } },
+      });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  await page.getByRole("checkbox", { name: "Select " + quarantineListRow.testCaseTitle }).check();
+  const form = page.getByRole("form", { name: "Bulk quarantine action" });
+  await form.getByLabel("Action").selectOption("assign");
+  const assignee = form.getByLabel("New assignee");
+  await expect(assignee.getByRole("option", { name: eligibleMember.name })).toBeAttached();
+  await expect(assignee.getByRole("option", { name: "Lee Viewer" })).toHaveCount(0);
+  await assignee.selectOption(eligibleMember.userId);
+  await form.getByRole("button", { name: "Apply to 1 quarantine" }).click();
+  await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText(quarantineListRow.testCaseTitle)).toHaveCount(0);
+});

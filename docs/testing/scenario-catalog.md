@@ -250,6 +250,9 @@
 | SC-QUA-058 | Dashboard URL contains repeated, malformed or incompatible filters | Only valid compatible filters are forwarded and no unrelated project is queried | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-059 | Anonymous, Viewer and outsider submit a quarantine bulk action | 401, 403, and 404 respectively; no writes or events | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
 | SC-QUA-060 | Project Member repeats IDs, exceeds 100, or assigns a batch at the limit | Invalid batches make no changes; valid batches report one result per ID and no-op assignments do not publish | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
+| SC-QUA-061 | A Member resolves selected quarantines across two open lists and one is rejected | Confirmed action includes only selected IDs, names the rejected item and resets the list cursor | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-062 | A dashboard filter changes, a closed view opens, or a Viewer visits | Old selection clears and closed views and Viewers cannot select items | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-063 | A Member assigns selected quarantines and access is revoked before the write | Eligible assignees only; denied write clears the lists and editing controls | E | FR-QUA-04 | `apps/web/e2e/run-detail.spec.ts` |
 
 ## ANN — Annotations
 

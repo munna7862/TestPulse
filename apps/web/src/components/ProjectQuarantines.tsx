@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { QuarantineStatus } from "@testpulse/shared";
+import { can, type QuarantineStatus } from "@testpulse/shared";
 import { Button } from "@testpulse/ui";
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -14,6 +14,7 @@ import {
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { quarantineStatusLabels } from "./quarantine-labels";
+import { QuarantineBulkControls } from "./QuarantineBulkControls";
 import { QuarantineViewFilters } from "./QuarantineViewFilters";
 
 const l = "font-medium text-primary-link hover:underline";
@@ -26,6 +27,7 @@ type GroupProps = Slugs & {
   status: QuarantineStatus;
   options: QuarantineViewOptions;
   deny: () => void;
+  selection?: { rows: ReadonlyMap<string, string>; busy: boolean; toggle: (id: string, title: string) => void };
 };
 type ViewProps = Slugs & { options: QuarantineViewOptions; retry: () => void };
 
@@ -33,7 +35,7 @@ function Timestamp({ value }: { value: string }) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>;
 }
 
-function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny }: GroupProps) {
+function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, selection }: GroupProps) {
   const heading = useId();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors.at(-1) ?? null;
@@ -81,6 +83,18 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny }
             const title = row.testCaseTitle || "Untitled test case";
             return (
               <li key={row.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                {selection && (
+                  <label className="flex w-fit items-start gap-2 break-all text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1 accent-primary"
+                      checked={selection.rows.has(row.id)}
+                      disabled={selection.busy || (selection.rows.size === 100 && !selection.rows.has(row.id))}
+                      onChange={() => selection.toggle(row.id, title)}
+                    />
+                    Select {title}
+                  </label>
+                )}
                 {href ? (
                   <Link className={`${l} [overflow-wrap:anywhere]`} prefetch={false} href={href}>
                     {title}
@@ -164,11 +178,57 @@ function Unavailable({ retry }: { retry: () => void }) {
 }
 
 function WorkspaceLists({ workspace, retry, options, ...slugs }: ViewProps & { workspace: Workspace }) {
-  const scope = useId();
   const [denied, setDenied] = useState(false);
+  const [writeDenied, setWriteDenied] = useState(false);
   if (denied) return <Unavailable retry={retry} />;
-  const groups = { ...slugs, options, scope, projectId: workspace.project.id, deny: () => setDenied(true) };
-  const filterKey = JSON.stringify(options);
+  const deny = () => setDenied(true);
+  return (
+    <ScopedLists
+      key={JSON.stringify(options)}
+      {...slugs}
+      options={options}
+      workspace={workspace}
+      deny={deny}
+      writeDenied={writeDenied}
+      blockWrites={() => setWriteDenied(true)}
+    />
+  );
+}
+
+function ScopedLists({
+  workspace,
+  options,
+  deny,
+  writeDenied,
+  blockWrites,
+  ...slugs
+}: Slugs & {
+  workspace: Workspace;
+  options: QuarantineViewOptions;
+  deny: () => void;
+  writeDenied: boolean;
+  blockWrites: () => void;
+}) {
+  const scope = useId();
+  const [rows, setRows] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const canBulk = options.view === "open" && can(workspace.project.role, "quarantine.transition");
+  const selection =
+    canBulk && !writeDenied
+      ? {
+          rows,
+          busy,
+          toggle: (id: string, title: string) =>
+            setRows((previous) => {
+              const next = new Map(previous);
+              if (next.has(id)) next.delete(id);
+              else if (next.size < 100) next.set(id, title);
+              return next;
+            }),
+        }
+      : undefined;
+  const groups = { ...slugs, options, scope: `${scope}:${revision}`, projectId: workspace.project.id, deny, selection };
   const statuses = options.status ? [options.status] : quarantineGroups[options.view];
   return (
     <>
@@ -176,7 +236,6 @@ function WorkspaceLists({ workspace, retry, options, ...slugs }: ViewProps & { w
         {workspace.org.name} / {workspace.project.name}
       </p>
       <QuarantineViewFilters
-        key={filterKey}
         base={quarantineDashboardPath(slugs.orgSlug, slugs.projectSlug)}
         options={options}
         scope={scope}
@@ -184,9 +243,26 @@ function WorkspaceLists({ workspace, retry, options, ...slugs }: ViewProps & { w
         orgId={workspace.org.id}
         deny={groups.deny}
       />
+      {canBulk && (
+        <QuarantineBulkControls
+          rows={rows}
+          busy={busy}
+          enabled={!writeDenied}
+          setBusy={setBusy}
+          scope={scope}
+          projectId={workspace.project.id}
+          orgId={workspace.org.id}
+          deny={deny}
+          clear={() => setRows(new Map())}
+          refresh={(lostWriteAccess) => {
+            if (lostWriteAccess) blockWrites();
+            setRevision((value) => value + 1);
+          }}
+        />
+      )}
       <div className={statuses.length > 1 ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
         {statuses.map((status) => (
-          <Group key={status + filterKey} {...groups} status={status} />
+          <Group key={status + revision} {...groups} status={status} />
         ))}
       </div>
     </>
