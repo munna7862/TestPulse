@@ -422,6 +422,11 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
         {...child}
         headingRef={quarantineHeading}
         notice={quarantineNotice}
+        orgId={workspace.org.id}
+        canTransition={can(workspace.project.role, "quarantine.transition")}
+        notify={setQuarantineNotice}
+        focusPanel={() => quarantineHeading.current?.focus()}
+        refreshCase={() => lookup.refetch()}
         actions={
           can(workspace.project.role, "quarantine.create") && (
             <OpenQuarantineDialog

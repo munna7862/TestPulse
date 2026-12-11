@@ -1,4 +1,6 @@
 import {
+  type ChangeQuarantineBodySchema,
+  ChangeQuarantineResponseSchema,
   type CreateQuarantineBody,
   OpenQuarantineResponseSchema,
   ProjectTestCaseParamsSchema,
@@ -6,6 +8,7 @@ import {
   TestCaseDetailResponseSchema,
   TestCaseHistoryResponseSchema,
 } from "@testpulse/shared";
+import type { z } from "zod";
 import { createApiClient } from "./api-client";
 
 const request = createApiClient();
@@ -38,6 +41,10 @@ export function getTestCaseHistory(projectId: string, testCaseId: string, branch
   });
 }
 
+function quarantineApiPath(projectId: string, quarantineId: string): string {
+  return `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/${encodeURIComponent(quarantineId)}`;
+}
+
 export async function getCaseQuarantine(
   projectId: string,
   testCaseId: string,
@@ -45,7 +52,7 @@ export async function getCaseQuarantine(
   signal: AbortSignal,
 ) {
   const detail = await request({
-    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/${encodeURIComponent(quarantineId)}`,
+    path: quarantineApiPath(projectId, quarantineId),
     schema: QuarantineDetailResponseSchema,
     parseEnvelope: true,
     signal,
@@ -70,6 +77,26 @@ export async function openCaseQuarantine(
     signal,
   });
   if (record.projectId !== projectId || record.testCaseId !== testCaseId) {
+    throw new Error("Mismatched quarantine record");
+  }
+  return record;
+}
+
+export async function changeCaseQuarantine(
+  projectId: string,
+  testCaseId: string,
+  quarantineId: string,
+  body: z.infer<typeof ChangeQuarantineBodySchema>,
+  signal: AbortSignal,
+) {
+  const record = await request({
+    path: quarantineApiPath(projectId, quarantineId),
+    method: "PATCH",
+    schema: ChangeQuarantineResponseSchema.shape.data,
+    body,
+    signal,
+  });
+  if (record.id !== quarantineId || record.projectId !== projectId || record.testCaseId !== testCaseId) {
     throw new Error("Mismatched quarantine record");
   }
   return record;
