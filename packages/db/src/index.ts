@@ -2,6 +2,7 @@ export { checkDatabase, createPrismaClient, disconnectSystemDb, getSystemDb, typ
 export { assessFinalizedRunBatch } from "./flaky-analysis";
 export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./quarantine-metrics";
 export { deleteReadNotificationsBefore } from "./notification-cleanup";
+export { isUnsubscribedFromEmail, unsubscribeFromEmail } from "./email-unsubscribes";
 export { findPendingAnnotationMentionEvents } from "./pending-annotation-mention-events";
 export { findPendingQuarantineLifecycleEvents } from "./pending-quarantine-lifecycle-events";
 export { lockProjectSlaDays, recomputeOpenQuarantineSlaDueAt } from "./project-sla";

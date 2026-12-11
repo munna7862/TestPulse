@@ -39,12 +39,15 @@ export const LOG_REDACT_PATHS: string[] = [
 const OAUTH_PATH_PREFIX = "/api/v1/auth/oauth/";
 
 /**
- * OAuth callbacks carry the one-time authorization `code` and the `state` value in the query string.
+ * OAuth callbacks carry the one-time authorization `code` and the `state` value in the query string, and unsubscribe
+ * links carry a signed token.
  * Request logs keep the path (useful for debugging) but drop the query for those routes.
  */
 export function redactRequestUrl(url: string): string {
   const queryStart = url.indexOf("?");
   if (queryStart === -1) return url;
   const path = url.slice(0, queryStart);
-  return path.startsWith(OAUTH_PATH_PREFIX) || path === "/api/v1/realtime/ticket" ? `${path}?[REDACTED]` : url;
+  return path.startsWith(OAUTH_PATH_PREFIX) || path === "/api/v1/realtime/ticket" || path === "/api/v1/unsubscribe"
+    ? `${path}?[REDACTED]`
+    : url;
 }

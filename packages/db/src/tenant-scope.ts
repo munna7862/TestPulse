@@ -18,6 +18,7 @@ export const MODEL_SCOPE = {
   OAuthAccount: "global",
   Session: "global",
   VerificationToken: "global",
+  EmailUnsubscribe: "global",
   // The tenant itself: reads are pinned to ctx.orgId; creation happens via systemDb (P03-S03).
   Organization: "org-self",
   // Org-scoped.

@@ -10,6 +10,7 @@ erDiagram
   User ||--o{ OAuthAccount : has
   User ||--o{ Session : has
   User ||--o{ VerificationToken : has
+  User ||--o{ EmailUnsubscribe : sets
   User ||--o{ OrgMember : "member of"
   Organization ||--o{ OrgMember : has
   Organization ||--o{ Invitation : has
@@ -41,7 +42,7 @@ erDiagram
 
 | Class | Tables | Tenant key(s) | Access path |
 | :--- | :--- | :--- | :--- |
-| Global (identity) | `User`, `OAuthAccount`, `Session`, `VerificationToken` | — (scoped by `userId`) | `systemDb` inside the auth modules only |
+| Global (identity) | `User`, `OAuthAccount`, `Session`, `VerificationToken`, `EmailUnsubscribe` | — (scoped by `userId`) | `systemDb` inside the auth modules only (`EmailUnsubscribe`: the signed unsubscribe route and mail sending) |
 | Org-scoped | `Organization`¹, `OrgMember`, `Invitation`, `Project`, `AuditEvent`, `Notification`² | `orgId` | `createTenantDb({ orgId })` |
 | Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `TestResultBatch`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `AnnotationMentionEvent`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
 
@@ -61,6 +62,7 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `OAuthAccount` | `(provider, providerAccountId)` | `userId` | |
 | `Session` | `refreshTokenHash` | `(userId, revokedAt)`, `familyId` | |
 | `VerificationToken` | `tokenHash` | `(userId, type)` | Deleted after use or expiry (cleanup job) |
+| `EmailUnsubscribe` | `(userId, category)` (primary key) | — | Kept until the user is deleted |
 | `Organization` | `slug` | — | `deletedAt` for soft delete |
 | `OrgMember` | `(orgId, userId)` | `userId` | Exactly one OWNER per org (enforced in the service and a partial unique index `WHERE role = 'OWNER'`) |
 | `Invitation` | `tokenHash` | `(orgId, email)` | Partial unique `(orgId, email) WHERE acceptedAt IS NULL AND revokedAt IS NULL` |
