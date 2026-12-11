@@ -305,6 +305,7 @@
 | SC-NOT-009 | The notification's project, recipient or organization is permanently removed | Its notifications are removed; other recipients' rows stay | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 | SC-NOT-010 | A user lists notifications across orgs, by org, unread only and page by page | Only their own rows in live orgs they still belong to, newest first, with the unread count | I | FR-NOT-02 | `apps/api/test/notifications/notification-center.acceptance.test.ts` |
 | SC-NOT-011 | A user marks one, several or all notifications read, including ids that are not theirs | Only their own unread rows change; others' stay unread; CSRF and empty lists are refused | I | FR-NOT-02 | `apps/api/test/notifications/notification-center.acceptance.test.ts` |
+| SC-NOT-014 | The daily cleanup runs over read, unread and recent notifications | Read notifications older than 90 days are deleted; unread ones and those read within 90 days stay; a second run changes nothing | I | FR-NOT-02 | `apps/api/test/notifications/notification-cleanup.acceptance.test.ts` |
 
 ## GH — GitHub CI reporting
 

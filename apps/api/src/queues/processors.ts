@@ -3,6 +3,7 @@ import type { Redis } from "ioredis";
 import type { RealtimePublisher } from "../realtime/publisher";
 import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
+import { cleanUpReadNotifications } from "./notification-cleanup";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
@@ -59,6 +60,9 @@ export const processors: ProcessorMap = {
   },
   "system.quarantine-sla-sweep": async (_data, deps) => {
     await applyQuarantineSlaMarkers(requireDb(deps), deps.now());
+  },
+  "system.notification-cleanup": async (_data, deps) => {
+    await cleanUpReadNotifications(requireDb(deps), deps.now());
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
