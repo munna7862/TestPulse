@@ -12,6 +12,7 @@ import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./a
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
+import { sweepStaleRuns } from "./run-reaper";
 
 /** Minimal Redis surface processors may use (keeps them testable with ioredis-mock). */
 export type ProcessorRedis = Pick<Redis, "get" | "set" | "del">;
@@ -21,7 +22,9 @@ export interface ProcessorDeps {
   now: () => Date;
   db?: PrismaClient;
   queue?: Pick<QueueClient, "enqueue">;
-  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew">;
+  /** `emit` is optional so callers that only push flaky changes or notifications need not provide it. */
+  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew"> &
+    Partial<Pick<RealtimePublisher, "emit">>;
   /** Present only when notification email can be delivered (see `notificationEmailDeps`). */
   notificationEmail?: NotificationEmailDeps;
 }
@@ -61,6 +64,7 @@ export const processors: ProcessorMap = {
       sweepQuarantineLifecycleEvents(db, deps.queue),
       sweepAnnotationMentionEvents(db, deps.queue),
       sweepQuarantineSlaEvents(db, deps.queue),
+      sweepStaleRuns(db, deps.now(), deps.realtime),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
       ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
     ]);
