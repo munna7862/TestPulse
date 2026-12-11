@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { OnboardingChecklist } from "../../../components/OnboardingChecklist";
 import { ProjectRunList, RunListLoading } from "../../../components/ProjectRunList";
 import { flakyTestsDashboardPath } from "../../../lib/flaky-tests";
+import { testCasesDashboardPath } from "../../../lib/test-cases";
 import { quarantineDashboardPath } from "../../../lib/quarantines";
 import { getOnboardingStep } from "../../../lib/workspace";
 import { useWorkspace } from "../../../providers/WorkspaceProvider";
@@ -60,6 +61,13 @@ export default function RunsPage() {
               prefetch={false}
             >
               View quarantines
+            </Link>
+            <Link
+              className="hover:underline"
+              href={testCasesDashboardPath(activeOrg.slug, activeProject.slug)}
+              prefetch={false}
+            >
+              Search test cases
             </Link>
           </nav>
         )}
