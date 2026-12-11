@@ -301,6 +301,8 @@
 | SC-NOT-005 | A user clicks a category's unsubscribe link | That category stops; security emails (verify, reset, invite) still send | I | FR-NOT-04 | — |
 | SC-NOT-006 | A user turns email off for an event type; another member has no preferences | First: in-app only; second: project defaults apply | I | FR-NOT-05 | — |
 | SC-NOT-007 | 20 `run.failed` events in an hour, plus one SLA escalation | One digest email for the failures; the escalation email is sent immediately | I | FR-NOT-06 | — |
+| SC-NOT-008 | A notification is stored twice for the same user and event, or read from another organization | One row per user and dedupe key; other organizations cannot read or mark it | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
+| SC-NOT-009 | The notification's project, recipient or organization is permanently removed | Its notifications are removed; other recipients' rows stay | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 
 ## GH — GitHub CI reporting
 
