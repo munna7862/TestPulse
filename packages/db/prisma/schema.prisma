@@ -56,6 +56,7 @@ model User {
   receivedAnnotationMentions AnnotationMentionEvent[]
   notifications              Notification[]
   emailUnsubscribes          EmailUnsubscribe[]
+  notificationPreferences    NotificationPreference[]
 }
 
 /// Global (identity) table — OAuth accounts linked to users.
@@ -106,22 +107,23 @@ model VerificationToken {
 
 /// Tenant boundary.
 model Organization {
-  id                    String         @id @default(uuid(7))
-  name                  String
-  slug                  String         @unique
-  planTier              PlanTier       @default(FREE)
-  runQuotaMonth         DateTime?
-  runQuotaCount         Int            @default(0)
-  realtimeAccessVersion Int            @default(0)
-  deletedAt             DateTime?
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
-  members               OrgMember[]
-  invitations           Invitation[]
-  projects              Project[]
-  apiKeys               ApiKey[]
-  auditEvents           AuditEvent[]
-  notifications         Notification[]
+  id                      String                   @id @default(uuid(7))
+  name                    String
+  slug                    String                   @unique
+  planTier                PlanTier                 @default(FREE)
+  runQuotaMonth           DateTime?
+  runQuotaCount           Int                      @default(0)
+  realtimeAccessVersion   Int                      @default(0)
+  deletedAt               DateTime?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  members                 OrgMember[]
+  invitations             Invitation[]
+  projects                Project[]
+  apiKeys                 ApiKey[]
+  auditEvents             AuditEvent[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 }
 
 /// Org-scoped. Single-use team invitation bound to normalized lowercase email with 7-day expiry.
@@ -160,34 +162,35 @@ model OrgMember {
 
 /// Org-scoped. Settings defaults: master plan §5; retentionDays 30 (effective = min(project, plan max), §8).
 model Project {
-  id                    String                 @id @default(uuid(7))
-  orgId                 String
-  name                  String
-  slug                  String
-  description           String?
-  defaultBranch         String                 @default("main")
+  id                      String                   @id @default(uuid(7))
+  orgId                   String
+  name                    String
+  slug                    String
+  description             String?
+  defaultBranch           String                   @default("main")
   /// Incremented atomically per run (P04).
-  runCounter            Int                    @default(0)
-  slaDays               Int                    @default(14)
-  retentionDays         Int                    @default(30)
-  flakyWindow           Int                    @default(10)
-  flakyThreshold        Int                    @default(3)
-  trackedBranches       String[]               @default(["main"])
+  runCounter              Int                      @default(0)
+  slaDays                 Int                      @default(14)
+  retentionDays           Int                      @default(30)
+  flakyWindow             Int                      @default(10)
+  flakyThreshold          Int                      @default(3)
+  trackedBranches         String[]                 @default(["main"])
   /// Soft delete; the purge job (S-003) removes the row and its data.
-  deletedAt             DateTime?
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
-  org                   Organization           @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  apiKeys               ApiKey[]
-  testRuns              TestRun[]
-  testSuites            TestSuite[]
-  testCases             TestCase[]
-  testResults           TestResult[]
-  flakyStateChanges     FlakyStateChange[]
-  quarantineRecords     QuarantineRecord[]
-  quarantineTransitions QuarantineTransition[]
-  annotations           Annotation[]
-  notifications         Notification[]
+  deletedAt               DateTime?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  org                     Organization             @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  apiKeys                 ApiKey[]
+  testRuns                TestRun[]
+  testSuites              TestSuite[]
+  testCases               TestCase[]
+  testResults             TestResult[]
+  flakyStateChanges       FlakyStateChange[]
+  quarantineRecords       QuarantineRecord[]
+  quarantineTransitions   QuarantineTransition[]
+  annotations             Annotation[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -547,6 +550,30 @@ model Notification {
   @@index([orgId, userId, createdAt, id])
   @@index([projectId])
   @@index([emailHandledAt, createdAt])
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+/// A member's own choice of channels for one notification type in one project (P07-S03 task 1).
+/// No row means the defaults apply. Security email is never governed by preferences.
+model NotificationPreference {
+  id             String                @id @default(uuid(7))
+  projectId      String
+  userId         String
+  eventType      String
+  channels       NotificationChannel[]
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  project        Project               @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  organization   Organization?         @relation(fields: [organizationId], references: [id])
+  organizationId String?
+
+  @@unique([projectId, userId, eventType])
+  @@index([userId])
 }
 
 /// Notification email categories a user has unsubscribed from (P07-S02 task 5), via a signed one-click link.
