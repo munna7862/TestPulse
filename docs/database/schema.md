@@ -77,7 +77,7 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `QuarantineTransition` | — | `(quarantineId, createdAt)` | Append-only |
 | `Annotation` | `(projectId, id)` | `(projectId, testCaseId, createdAt, id)`, `(authorId)` | Soft delete; parent case/project purge cascades |
 | `AnnotationMentionEvent` | `(annotationId, recipientId)` | `(domainReceivedAt, createdAt, id)`, `(projectId, annotationId)`, `(recipientId)` | Stable event ID; parent annotation or recipient purge cascades |
-| `Notification` | `(userId, dedupeKey)` | `(userId, readAt, createdAt)`, `(orgId, userId, createdAt, id)`, `(projectId)`, `(emailHandledAt, createdAt)` | `dedupeKey = eventId:type`; `emailHandledAt` is set once the email was sent or skipped; project, recipient or org purge cascades |
+| `Notification` | `(userId, dedupeKey)` | `(userId, readAt, createdAt)`, `(orgId, userId, createdAt, id)`, `(projectId)`, `(emailHandledAt, createdAt)` | `dedupeKey = eventId:type`; `emailHandledAt` is set once the email was sent or skipped (at once when the recipient turned email off for the type); `inApp = false` keeps a row for email only, hidden from the bell and removed by cleanup after 90 days; project, recipient or org purge cascades |
 | `NotificationPreference` | `(projectId, userId, eventType)` | `userId` | `channels` is a `NotificationChannel[]` (`IN_APP`, `EMAIL`); `[]` turns the type off |
 | `Webhook` | — | `projectId` | `secretCiphertext` (AES-256-GCM) |
 | `WebhookDelivery` | `(webhookId, eventId, attempt)` | `(webhookId, createdAt)` | 30-day retention |

@@ -1,5 +1,6 @@
 import type { TenantTransaction } from "@testpulse/db";
 import { createdNotificationSelect, type CreatedNotification } from "./notification-delivery";
+import { applyNotificationPreferences } from "./notification-preference-routing";
 import { clipNotificationText } from "./quarantine-notification-context";
 
 interface MentionScope {
@@ -48,19 +49,21 @@ export async function notifyAnnotationMention(
     : null;
 
   const who = author?.user.name?.trim() || "Someone";
+  const rows = await applyNotificationPreferences(tx, [
+    {
+      orgId: scope.orgId,
+      projectId: scope.projectId,
+      userId: member.userId,
+      type: "annotation.mentioned",
+      title: clipNotificationText(`${who} mentioned you`),
+      body: clipNotificationText(`On “${annotation.testCase.title}” in ${annotation.project.name}.`),
+      linkPath: `/o/${annotation.project.org.slug}/p/${annotation.project.slug}/tests/${annotation.testCase.id}`,
+      dedupeKey: `${annotation.id}:annotation.mentioned`,
+    },
+  ]);
+  if (!rows.length) return [];
   return await tx.notification.createManyAndReturn({
-    data: [
-      {
-        orgId: scope.orgId,
-        projectId: scope.projectId,
-        userId: member.userId,
-        type: "annotation.mentioned",
-        title: clipNotificationText(`${who} mentioned you`),
-        body: clipNotificationText(`On “${annotation.testCase.title}” in ${annotation.project.name}.`),
-        linkPath: `/o/${annotation.project.org.slug}/p/${annotation.project.slug}/tests/${annotation.testCase.id}`,
-        dedupeKey: `${annotation.id}:annotation.mentioned`,
-      },
-    ],
+    data: rows,
     skipDuplicates: true,
     select: createdNotificationSelect,
   });

@@ -1,5 +1,6 @@
 import type { TenantTransaction } from "@testpulse/db";
 import { createdNotificationSelect, type CreatedNotification } from "./notification-delivery";
+import { applyNotificationPreferences } from "./notification-preference-routing";
 import { clipNotificationText, readQuarantineNotificationContext } from "./quarantine-notification-context";
 
 export type QuarantineLifecycleNotificationType = "quarantine.created" | "quarantine.closed";
@@ -46,19 +47,21 @@ export async function notifyQuarantineLifecycle(
     type === "quarantine.created"
       ? { title: "Quarantine assigned to you", body: `${test} was quarantined and assigned to you.` }
       : { title: `Quarantine ${closed}`, body: `${test} was ${closed}.` };
+  const rows = await applyNotificationPreferences(tx, [
+    {
+      orgId: scope.orgId,
+      projectId: scope.projectId,
+      userId: member.userId,
+      type,
+      title,
+      body: clipNotificationText(body),
+      linkPath: context.linkPath,
+      dedupeKey: `${scope.eventId}:${type}`,
+    },
+  ]);
+  if (!rows.length) return [];
   return await tx.notification.createManyAndReturn({
-    data: [
-      {
-        orgId: scope.orgId,
-        projectId: scope.projectId,
-        userId: member.userId,
-        type,
-        title,
-        body: clipNotificationText(body),
-        linkPath: context.linkPath,
-        dedupeKey: `${scope.eventId}:${type}`,
-      },
-    ],
+    data: rows,
     skipDuplicates: true,
     select: createdNotificationSelect,
   });

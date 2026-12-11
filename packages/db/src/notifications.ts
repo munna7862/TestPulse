@@ -8,6 +8,8 @@ import type { Prisma } from "./generated/prisma/client";
 export function userNotificationScope(userId: string, orgId?: string): Prisma.NotificationWhereInput {
   return {
     userId,
+    // Rows kept only for email (the bell is off for that type) never reach the bell, its count or mark-read.
+    inApp: true,
     ...(orgId ? { orgId } : {}),
     org: { deletedAt: null, members: { some: { userId } } },
   };

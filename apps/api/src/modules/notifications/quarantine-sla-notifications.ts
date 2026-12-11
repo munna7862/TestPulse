@@ -1,5 +1,6 @@
 import type { TenantTransaction } from "@testpulse/db";
 import { createdNotificationSelect, type CreatedNotification } from "./notification-delivery";
+import { applyNotificationPreferences } from "./notification-preference-routing";
 import { clipNotificationText, readQuarantineNotificationContext } from "./quarantine-notification-context";
 
 export type QuarantineSlaNotificationType =
@@ -59,8 +60,9 @@ export async function notifyQuarantineSla(
   const recipients = [...new Set(members.map((member) => member.userId))];
   if (!recipients.length) return [];
 
-  return await tx.notification.createManyAndReturn({
-    data: recipients.map((userId) => ({
+  const rows = await applyNotificationPreferences(
+    tx,
+    recipients.map((userId) => ({
       orgId: scope.orgId,
       projectId: scope.projectId,
       userId,
@@ -70,6 +72,10 @@ export async function notifyQuarantineSla(
       linkPath: record.linkPath,
       dedupeKey: `${scope.quarantineId}:${type}`,
     })),
+  );
+  if (!rows.length) return [];
+  return await tx.notification.createManyAndReturn({
+    data: rows,
     skipDuplicates: true,
     select: createdNotificationSelect,
   });
