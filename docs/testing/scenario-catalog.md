@@ -257,6 +257,8 @@
 | SC-QUA-065 | A quarantine export is anonymous, out of scope, empty, or over 2,000 matches | Denied or oversized requests send no attachment; zero matches exports the header | I | FR-QUA-07 | `apps/api/test/quarantine/quarantine-export-route.acceptance.test.ts` |
 | SC-QUA-066 | A Viewer downloads a filtered CSV from a later dashboard page by keyboard | One scoped file, with a fixed name and filters but no page cursor | E | FR-QUA-07 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-067 | The CSV exceeds the cap or project access is lost | Clear filter guidance for the cap; revoked access clears project data and saves no file | E | FR-QUA-07 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-068 | A Viewer opens an archived quarantine from its dashboard row | Exact quarantine and paged transitions load without substituting another record for the same test case | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-069 | The quarantine history response identifies the wrong record or the Viewer loses access between pages | Mismatched or unauthorized information stays hidden | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts` |
 
 ## ANN — Annotations
 

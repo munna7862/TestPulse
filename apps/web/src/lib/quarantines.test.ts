@@ -4,7 +4,9 @@ import {
   fetchQuarantineCsv,
   listProjectQuarantines,
   quarantineDashboardPath,
+  quarantineHistoryPath,
   quarantineViewPath,
+  readProjectQuarantine,
   readQuarantineView,
 } from "./quarantines";
 
@@ -138,4 +140,35 @@ it("preserves status for failed exports and never saves a non-CSV response", asy
   await expect(fetchQuarantineCsv("project", {}, signal)).rejects.toMatchObject({ status: 413 });
   await expect(fetchQuarantineCsv("project", {}, signal)).rejects.toThrow("The server did not return a CSV file.");
   expect(requestCsv).toHaveBeenCalledTimes(2);
+});
+
+it("generates history links only for a validated quarantine UUID", () => {
+  const id = "01950000-0000-7000-8000-000000000abc";
+  expect(quarantineHistoryPath("org name", "project/test", id.toUpperCase())).toBe(
+    "/o/org%20name/p/project%2Ftest/quarantines/" + id,
+  );
+  expect(quarantineHistoryPath("org", "project", "../another")).toBeNull();
+});
+
+it("requests a cursor from the exact project record and rejects mismatched records", async () => {
+  const signal = new AbortController().signal;
+  const response = { data: { id: "record", projectId: "project/a" }, meta: { cursor: null, limit: 20 } };
+  request.mockResolvedValueOnce(response);
+  await expect(readProjectQuarantine("project/a", "record", "cursor+1", signal)).resolves.toEqual(response);
+  expect(request).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: "/api/v1/projects/project%2Fa/quarantines/record?cursor=cursor%2B1",
+      parseEnvelope: true,
+      signal,
+    }),
+  );
+  for (const data of [
+    { ...response.data, id: "other" },
+    { ...response.data, projectId: "other" },
+  ]) {
+    request.mockResolvedValueOnce({ ...response, data });
+    await expect(readProjectQuarantine("project/a", "record", null, signal)).rejects.toThrow(
+      "Mismatched quarantine record",
+    );
+  }
 });
