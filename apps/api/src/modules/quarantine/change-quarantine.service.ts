@@ -93,7 +93,7 @@ export async function changeQuarantine(
     }
 
     const transition = decision?.transition;
-    if (!transition && current.assigneeId === assigneeId) return current;
+    if (!transition && current.assigneeId === assigneeId) return { ...current, changed: false };
     const closing = transition !== undefined && isClosed(transition.toStatus);
     const result = await tx.quarantineRecord.updateMany({
       where: { ...whereRecord, status: current.status },
@@ -125,6 +125,6 @@ export async function changeQuarantine(
     }
     const record = await tx.quarantineRecord.findFirst({ where: whereRecord });
     if (!record) throw notFound();
-    return record;
+    return { ...record, changed: true };
   });
 }

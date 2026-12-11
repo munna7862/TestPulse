@@ -211,6 +211,9 @@
 | SC-QUA-019 | The opening route receives invalid input or the committed change cannot be published | Invalid requests do not write; a realtime outage does not change the committed success response | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
 | SC-QUA-020 | A quarantine change is attempted by a low role or for another project, or references an ineligible assignee | 403, 404, or 400 respectively; no write | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-021 | Two overlapping changes try to close the same quarantine | One succeeds and clears the case flag; the other receives 409; one closing audit | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
+| SC-QUA-022 | Quarantine PATCH is called anonymously, by a Viewer, from another org, or with a sibling-project ID | 401, 403 or 404; no write or event | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine-route.acceptance.test.ts` |
+| SC-QUA-023 | Quarantine PATCH receives an invalid body, an ineligible assignee, or missing resolution text | 400 with a useful error; no write or event | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine-route.acceptance.test.ts` |
+| SC-QUA-024 | Member assigns or closes a quarantine, repeats a no-op, or realtime delivery fails | 200 for committed changes; lean event after commit only for changes; cannot reopen a closed record | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine-route.acceptance.test.ts` |
 
 ## ANN — Annotations
 

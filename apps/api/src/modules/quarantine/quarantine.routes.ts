@@ -1,18 +1,46 @@
 import type { PrismaClient } from "@testpulse/db";
 import {
+  ChangeQuarantineBodySchema,
+  ChangeQuarantineResponseSchema,
   CreateQuarantineBodySchema,
   OpenQuarantineResponseSchema,
+  ProjectQuarantineParamsSchema,
   ProjectTestCaseParamsSchema,
+  type QuarantineChangeInput,
+  type QuarantineStatus,
 } from "@testpulse/shared";
+import type { FastifyBaseLogger } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { projectIdOf, tenantContextOf } from "../../plugins/tenant-context";
 import type { RealtimePublisher } from "../../realtime/publisher";
+import { changeQuarantine } from "./change-quarantine.service";
 import { openQuarantine } from "./open-quarantine.service";
 
-export function quarantineRoutes(
-  db: PrismaClient,
-  publisher?: Partial<Pick<RealtimePublisher, "emitQuarantineChange">>,
-): FastifyPluginAsyncZod {
+type QuarantinePublisher = Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
+
+function publishCommittedChange(
+  publisher: QuarantinePublisher | undefined,
+  log: FastifyBaseLogger,
+  scope: Pick<QuarantineChangeInput, "orgId" | "projectId" | "occurredAt">,
+  record: { id: string; testCaseId: string; status: QuarantineStatus; assigneeId: string | null },
+) {
+  // A delivery failure must not affect the response to an already committed change.
+  void publisher
+    ?.emitQuarantineChange?.({
+      ...scope,
+      payload: {
+        quarantineId: record.id,
+        testCaseId: record.testCaseId,
+        status: record.status,
+        ...(record.assigneeId === null ? {} : { assigneeId: record.assigneeId }),
+      },
+    })
+    .catch(() => {
+      log.warn({ projectId: scope.projectId, quarantineId: record.id }, "quarantine realtime delivery failed");
+    });
+}
+
+export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublisher): FastifyPluginAsyncZod {
   return async (app) => {
     app.post("/api/v1/projects/:projectId/test-cases/:testCaseId/quarantine", {
       schema: {
@@ -26,23 +54,7 @@ export function quarantineRoutes(
         const projectId = projectIdOf(ctx);
         const record = await openQuarantine(db, { orgId, userId, projectId }, request.params.testCaseId, request.body);
         const createdAt = record.createdAt.toISOString();
-
-        // An outage must not change the result of an already committed action or hold up the response.
-        void publisher
-          ?.emitQuarantineChange?.({
-            orgId,
-            projectId,
-            occurredAt: createdAt,
-            payload: {
-              quarantineId: record.id,
-              testCaseId: record.testCaseId,
-              status: record.status,
-              ...(record.assigneeId === null ? {} : { assigneeId: record.assigneeId }),
-            },
-          })
-          .catch(() => {
-            request.log.warn({ projectId, quarantineId: record.id }, "quarantine realtime delivery failed");
-          });
+        publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt: createdAt }, record);
 
         return reply.code(201).send({
           success: true,
@@ -56,6 +68,46 @@ export function quarantineRoutes(
             createdById: record.createdById,
             slaDueAt: record.slaDueAt.toISOString(),
             createdAt,
+          },
+        });
+      },
+    });
+
+    app.patch("/api/v1/projects/:projectId/quarantines/:quarantineId", {
+      schema: {
+        params: ProjectQuarantineParamsSchema,
+        body: ChangeQuarantineBodySchema,
+        response: { 200: ChangeQuarantineResponseSchema },
+      },
+      handler: async (request, reply) => {
+        const ctx = tenantContextOf(request);
+        const { orgId, userId } = ctx;
+        const projectId = projectIdOf(ctx);
+        const record = await changeQuarantine(
+          db,
+          { orgId, userId, projectId },
+          request.params.quarantineId,
+          request.body,
+        );
+        const updatedAt = record.updatedAt.toISOString();
+        if (record.changed) {
+          publishCommittedChange(publisher, request.log, { orgId, projectId, occurredAt: updatedAt }, record);
+        }
+        return reply.code(200).send({
+          success: true,
+          data: {
+            id: record.id,
+            projectId,
+            testCaseId: record.testCaseId,
+            status: record.status,
+            reason: record.reason,
+            assigneeId: record.assigneeId,
+            createdById: record.createdById,
+            slaDueAt: record.slaDueAt.toISOString(),
+            createdAt: record.createdAt.toISOString(),
+            updatedAt,
+            closedAt: record.closedAt?.toISOString() ?? null,
+            closingNote: record.closingNote,
           },
         });
       },
