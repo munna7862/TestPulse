@@ -134,6 +134,8 @@ export const NON_TENANT_ROUTES: readonly NonTenantRouteEntry[] = [
   { method: "GET", url: "/api/v1/notifications", category: "auth-user" },
   { method: "POST", url: "/api/v1/notifications/read", category: "auth-user" },
   { method: "POST", url: "/api/v1/notifications/read-all", category: "auth-user" },
+  { method: "GET", url: "/api/v1/unsubscribe", category: "public" },
+  { method: "POST", url: "/api/v1/unsubscribe", category: "public" },
   { method: "GET", url: "/api/v1/ingest/quarantined-tests", category: "api-key" },
   { method: "POST", url: "/api/v1/ingest/runs", category: "api-key" },
   { method: "POST", url: "/api/v1/ingest/runs/:runId/results", category: "api-key" },

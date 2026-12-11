@@ -16,6 +16,7 @@ import { apiKeyRoutes } from "./modules/api-keys";
 import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { notificationRoutes } from "./modules/notifications/notifications.routes";
+import { unsubscribeRoutes } from "./modules/email/unsubscribe.routes";
 import { orgRoutes } from "./modules/orgs";
 import { projectRoutes } from "./modules/projects";
 import { annotationRoutes } from "./modules/annotations/annotation.routes";
@@ -180,6 +181,7 @@ export async function buildApp({
       orgRoutes({ db: activeDb, env, rateLimitStore, ...(queueClient ? { queueClient, onEnqueueError } : {}) }),
     );
     await app.register(notificationRoutes({ db: activeDb, env, rateLimitStore }));
+    await app.register(unsubscribeRoutes({ db: activeDb, env, rateLimitStore }));
     await app.register(projectRoutes({ db: activeDb, ...(queueClient ? { queueClient, onEnqueueError } : {}) }));
     await app.register(runRoutes(activeDb));
     await app.register(runDetailRoutes(activeDb));

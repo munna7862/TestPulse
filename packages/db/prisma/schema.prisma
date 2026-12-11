@@ -55,6 +55,7 @@ model User {
   authoredAnnotations        Annotation[]
   receivedAnnotationMentions AnnotationMentionEvent[]
   notifications              Notification[]
+  emailUnsubscribes          EmailUnsubscribe[]
 }
 
 /// Global (identity) table — OAuth accounts linked to users.
@@ -543,4 +544,15 @@ model Notification {
   @@index([userId, readAt, createdAt])
   @@index([orgId, userId, createdAt, id])
   @@index([projectId])
+}
+
+/// Notification email categories a user has unsubscribed from (P07-S02 task 5), via a signed one-click link.
+/// Global identity data: security email (verification, reset, invitations) has no category and is always sent.
+model EmailUnsubscribe {
+  userId    String
+  category  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([userId, category])
 }

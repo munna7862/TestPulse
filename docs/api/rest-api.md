@@ -43,7 +43,7 @@ Roles: **A** = any authenticated user · **V** Viewer+ · **M** Member+ · **Ad*
 | `POST /realtime/ticket` | A | Single-use socket ticket (60 s); unwrapped success body `{ ticket, expiresAt }` | P05-S01 |
 | `GET /notifications` · `POST /notifications/read` · `POST /notifications/read-all` | A (own only) | Notification center. List: newest first, `?orgId=&unread=true&limit=1..100&cursor=`, `meta.unreadCount` counts unread in the same org filter. Only the caller's rows in live orgs they still belong to. `read` takes `{ ids }` (1–100) and `read-all` an optional `{ orgId }`; both return `{ updated }` and silently skip ids that are not the caller's | P07-S01 |
 | `GET /me/notification-preferences` · `PUT /me/notification-preferences` | A | Preferences | P07-S03 |
-| `GET /unsubscribe?token=` · `POST /unsubscribe` | public (signed token) | Email unsubscribe | P07-S02 |
+| `GET /unsubscribe?token=` · `POST /unsubscribe?token=` | public (signed token, per-IP limit) | One-click email unsubscribe for a notification category (`quarantine`, `mentions`). GET only checks the link and returns `{ category, unsubscribed: false }`; POST records it (JSON or the RFC 8058 `List-Unsubscribe=One-Click` form body) and returns `unsubscribed: true`, also when repeated. A forged, altered or malformed token → `400` naming nothing; a valid token for a deleted account answers the same as any other. Security email cannot be unsubscribed | P07-S02 |
 
 ### Organizations
 

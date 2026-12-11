@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { apiSuccess } from "./envelope";
 import { OrgIdSchema } from "./orgs";
 
 const notificationId = z.uuid();
@@ -60,3 +61,26 @@ export const MarkNotificationsReadResponseSchema = z.strictObject({
 
 export type Notification = z.infer<typeof NotificationSchema>;
 export type NotificationListResponse = z.infer<typeof NotificationListResponseSchema>;
+
+/**
+ * Notification email categories a user can unsubscribe from with one click (P07-S02 task 5).
+ * Security email (verification, password reset, invitations) has no category and cannot be unsubscribed.
+ */
+export const EmailCategorySchema = z.enum(["quarantine", "mentions"]);
+export type EmailCategory = z.infer<typeof EmailCategorySchema>;
+
+const unsubscribeToken = z
+  .string()
+  .min(1)
+  .max(512)
+  .regex(/^[A-Za-z0-9._-]+$/u);
+
+/** `GET /api/v1/unsubscribe?token=`: checks a link without changing anything (mail scanners prefetch links). */
+export const UnsubscribeQuerySchema = z.strictObject({ token: unsubscribeToken });
+
+/** `POST /api/v1/unsubscribe?token=`: RFC 8058 one-click (`List-Unsubscribe=One-Click` form body) or the web page. */
+export const UnsubscribeBodySchema = z.object({ "List-Unsubscribe": z.literal("One-Click").optional() }).nullish();
+
+export const UnsubscribeResponseSchema = apiSuccess(
+  z.strictObject({ category: EmailCategorySchema, unsubscribed: z.boolean() }),
+);
