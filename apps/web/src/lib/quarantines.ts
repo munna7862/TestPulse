@@ -6,6 +6,7 @@ import {
   QuarantineDetailResponseSchema,
   QuarantineListQuerySchema,
   QuarantineListResponseSchema,
+  QuarantineMetricsResponseSchema,
   QuarantineStatusSchema,
   type QuarantineListQuery,
   type QuarantineStatus,
@@ -147,4 +148,34 @@ export async function readProjectQuarantine(
     throw new Error("Mismatched quarantine record");
   }
   return result;
+}
+
+export async function readQuarantineMetrics(projectId: string, signal: AbortSignal) {
+  const response = await request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/metrics`,
+    schema: QuarantineMetricsResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+  return response.data;
+}
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** A mean duration in words, or a dash when there is nothing to average. */
+export function formatQuarantineDuration(ms: number | null): string {
+  if (ms === null) return "—";
+  if (ms < HOUR_MS) return "under 1 hour";
+  if (ms < DAY_MS) {
+    const hours = Math.round(ms / HOUR_MS);
+    return hours === 24 ? "1 day" : `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  }
+  const days = Math.round((ms / DAY_MS) * 10) / 10;
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** A 0–1 rate as a whole percentage, or a dash when nothing has closed yet. */
+export function formatQuarantineRate(rate: number | null): string {
+  return rate === null ? "—" : `${Math.round(rate * 100)}%`;
 }

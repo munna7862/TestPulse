@@ -263,6 +263,9 @@
 | SC-QUA-071 | A quarantine opening has read the SLA when an Admin changes it | The change waits for the opening and then moves its due date; later openings use the new SLA | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla-days.acceptance.test.ts` |
 | SC-QUA-072 | A Viewer reads quarantine metrics for a project with open, resolved and dismissed records, or none | Counts match the records; MTTR uses resolved only; an empty project gets null means and rates | I | FR-QUA-06 | `apps/api/test/quarantine/quarantine-metrics.acceptance.test.ts` |
 | SC-QUA-073 | Quarantine metrics are requested for a deleted, foreign or unknown project, or anonymously | Out-of-scope projects answer 404 and anonymous calls 401, with no metric values | I | FR-QUA-06 | `apps/api/test/quarantine/quarantine-metrics.acceptance.test.ts` |
+| SC-QUA-074 | The dashboard client reads quarantine metrics and formats means and rates | Encoded project path; durations in words and whole percentages; a dash when there is no data | U | FR-QUA-06 | `apps/web/src/lib/quarantines.test.ts` |
+| SC-QUA-075 | A Viewer opens the quarantine dashboard for a project with and without resolved quarantines | Health strip shows counts, mean time to resolve and rates; no data shows dashes, never 0; no axe violations in light or dark | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-076 | The health read fails, then project access is lost | Lists stay usable with a retry for the strip; lost access hides the project and its numbers | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
 
 ## ANN — Annotations
 

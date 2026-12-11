@@ -17,6 +17,7 @@ import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { quarantineStatusLabels } from "./quarantine-labels";
 import { QuarantineCsvDownload } from "./QuarantineCsvDownload";
 import { QuarantineBulkControls } from "./QuarantineBulkControls";
+import { QuarantineHealth } from "./QuarantineHealth";
 import { QuarantineViewFilters } from "./QuarantineViewFilters";
 
 const l = "font-medium text-primary-link hover:underline";
@@ -248,6 +249,7 @@ function ScopedLists({
       <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
         {workspace.org.name} / {workspace.project.name}
       </p>
+      <QuarantineHealth scope={`${scope}:${revision}`} projectId={workspace.project.id} deny={deny} />
       <QuarantineViewFilters
         base={quarantineDashboardPath(slugs.orgSlug, slugs.projectSlug)}
         options={options}
