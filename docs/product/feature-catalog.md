@@ -149,7 +149,7 @@
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-NOT-01 | Notification router from domain events (dedupe per event+user) | P07-S01 | SC-NOT-001, SC-NOT-002, SC-NOT-008, SC-NOT-009 | Planned |
+| FR-NOT-01 | Notification router from domain events (dedupe per event+user) | P07-S01 | SC-NOT-001, SC-NOT-002, SC-NOT-008, SC-NOT-009 | In progress |
 | FR-NOT-02 | In-app notification center (unread count, mark read, click-through) | P07-S01 | SC-NOT-003, SC-NOT-014, SC-E2E-005 | In progress |
 | FR-NOT-03 | Queued templated email with retries and idempotency | P07-S02 | SC-NOT-004 | Planned |
 | FR-NOT-04 | One-click unsubscribe (security emails exempt) | P07-S02 | SC-NOT-005 | Planned |
