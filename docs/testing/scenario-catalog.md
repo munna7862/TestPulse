@@ -195,7 +195,7 @@
 | SC-QUA-003 | Two concurrent quarantine requests for the same test | One 201, one 409; a single open record | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
 | SC-QUA-004 | Every valid transition in master plan §5 / Phase 06 | Returns the expected from/to status and normalized transition text | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
-| SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | — |
+| SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and comments | E | FR-QUA-03 | — |
 | SC-QUA-008 | A bulk resolve of 10 items, 2 of which are invalid | 8 succeed; 2 reported as failed with reasons; the UI shows which | I | FR-QUA-04 | — |
 | SC-QUA-009 | Fake clock passes 80%, 100%, and 200% of the SLA | `warnedAt` / `escalatedAt` / `overdueFlaggedAt` set, and each matching domain event enqueued exactly once | I | FR-QUA-05 | — |
@@ -203,12 +203,14 @@
 | SC-QUA-011 | The process sleeps across both the 80% and 100% thresholds (free-tier catch-up) | On wake, both markers are set in order, once each | I | FR-QUA-05, FR-OPS-03 | — |
 | SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 | — |
 | SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | — |
-| SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | — |
+| SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-015 | Two database writes try to open quarantine for the same case; after closure the case is re-quarantined | Exactly one open record; a separate later record preserves the old history | I | FR-QUA-01 | `packages/db/test/quarantine-storage.int.test.ts` |
 | SC-QUA-016 | A scoped client references a sibling project case or quarantine row | PostgreSQL rejects the references and scoped reads hide the sibling history | I | FR-QUA-02 | `packages/db/test/quarantine-storage.int.test.ts` |
 | SC-QUA-017 | A contributor opens a quarantine; another open competes, or the audit insert fails | Case flag, record, due date and opening audit commit together; duplicate or failed audit does not leave extra writes | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine.acceptance.test.ts` |
 | SC-QUA-018 | The scoped opening service receives a viewer, foreign case, or ineligible assignee; quarantine ownership is targeted through nested relations | Refuses the operation without writes and requires scoped quarantine delegates | I,U | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine.acceptance.test.ts`, `packages/db/src/tenant-scope.test.ts` |
 | SC-QUA-019 | The opening route receives invalid input or the committed change cannot be published | Invalid requests do not write; a realtime outage does not change the committed success response | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
+| SC-QUA-020 | A quarantine change is attempted by a low role or for another project, or references an ineligible assignee | 403, 404, or 400 respectively; no write | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
+| SC-QUA-021 | Two overlapping changes try to close the same quarantine | One succeeds and clears the case flag; the other receives 409; one closing audit | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 
 ## ANN — Annotations
 
