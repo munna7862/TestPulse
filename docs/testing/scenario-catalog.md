@@ -233,6 +233,9 @@
 | SC-QUA-041 | Viewer or case with an open quarantine | Creation control is hidden and assignees are not fetched | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-042 | Concurrent quarantine opens first | Conflict is explained and refreshed status is displayed without a duplicate request | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-043 | Create fails temporarily, then access is denied | Reason is preserved for retry; denied access hides the dialog and case | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-044 | Member assigns then clears the assignee on an open quarantine | Scoped patch moves Active to Investigating; authoritative assignee and audit refresh; keyboard and light/dark axe pass | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-045 | Member starts an unassigned investigation while another actor closes it | Conflict refreshes the case and hides write controls for the closed record | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-046 | Viewer reads an active quarantine, or a Member loses access during a patch | Viewer sees read-only detail; revoked case and controls are removed | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 
 ## ANN — Annotations
 

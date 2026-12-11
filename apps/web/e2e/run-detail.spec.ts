@@ -920,3 +920,177 @@ test("[SC-QUA-043] preserves the draft on a temporary error and hides the case o
   await expect(dialog).toHaveCount(0);
   expect(posts).toBe(2);
 });
+
+async function mockInvestigationCase(page: Page, role: "VIEWER" | "MEMBER") {
+  await mockWorkspace(page, false, role);
+  type RecordFixture = typeof activeFixture;
+  let record: RecordFixture = activeFixture;
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...caseInfo,
+          latestFailure: null,
+          isQuarantined: record.status === "ACTIVE" || record.status === "INVESTIGATING",
+          quarantine: { id: quarantineId, status: record.status },
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => route.fulfill({ json: ok([]) }),
+  );
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) =>
+      route.fulfill({
+        json: ok([eligibleMember, { ...eligibleMember, userId: orgId, name: "Lee Viewer", role: "VIEWER" }]),
+      }),
+  );
+  return (next: RecordFixture) => {
+    record = next;
+  };
+}
+
+test("[SC-QUA-044] assigns and clears an investigator using the scoped panel", async ({ page }) => {
+  const updateCase = await mockInvestigationCase(page, "MEMBER");
+  const changes: unknown[] = [];
+  let record: Omit<typeof activeFixture, "assigneeId" | "transitions"> & {
+    assigneeId: string | null;
+    transitions: {
+      id: string;
+      fromStatus: string | null;
+      toStatus: string;
+      actorUserId: string | null;
+      note: string | null;
+      createdAt: string;
+    }[];
+  } = {
+    ...activeFixture,
+    assigneeId: null,
+    transitions: quarantineFixture.transitions.slice(1),
+  };
+  let memberRequests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === membersApi) memberRequests++;
+  });
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { ...quarantineResponse, data: record } });
+      expect(route.request().method()).toBe("PATCH");
+      changes.push(route.request().postDataJSON());
+      record = {
+        ...record,
+        status: "INVESTIGATING",
+        assigneeId: changes.length === 1 ? quarantineActor : null,
+        transitions:
+          changes.length > 1
+            ? record.transitions
+            : [
+                {
+                  id: "01950000-0000-7000-8000-000000000228",
+                  fromStatus: "ACTIVE",
+                  toStatus: "INVESTIGATING",
+                  actorUserId: quarantineActor,
+                  note: null,
+                  createdAt: startedAt,
+                },
+                ...record.transitions,
+              ],
+      };
+      updateCase({ ...activeFixture, status: record.status });
+      const {
+        transitions: _rows,
+        warnedAt: _warned,
+        escalatedAt: _escalated,
+        overdueFlaggedAt: _overdue,
+        ...changed
+      } = record;
+      return route.fulfill({ json: ok(changed) });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  expect(memberRequests).toBe(0);
+  await panel.getByRole("button", { name: "Manage investigation" }).press("Enter");
+  const select = panel.getByLabel("Investigation assignee");
+  await expect(select.getByRole("option", { name: eligibleMember.name })).toHaveCount(1);
+  await expect(select.getByRole("option", { name: "Lee Viewer" })).toHaveCount(0);
+  await expect(select).toHaveValue("");
+  const submit = panel.getByRole("button", { name: "Save investigation" });
+  await expect(submit).toBeDisabled();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await select.selectOption(quarantineActor);
+  await submit.click();
+  await expect(panel.getByText("Investigating", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Active → Investigating", { exact: true })).toBeVisible();
+  await expect(panel.getByLabel("Start investigation without assigning")).toHaveCount(0);
+  await expect(select).toHaveValue(quarantineActor);
+  await select.selectOption("");
+  await submit.click();
+  await expect(panel.locator("dd").getByText("Unassigned", { exact: true })).toBeVisible();
+  await expect(submit).toBeDisabled();
+  expect(changes).toEqual([{ assigneeId: quarantineActor }, { assigneeId: null }]);
+});
+
+test("[SC-QUA-045] refreshes a quarantine that closed before investigation could start", async ({ page }) => {
+  const updateCase = await mockInvestigationCase(page, "MEMBER");
+  let closed = false;
+  let patches = 0;
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      if (route.request().method() === "GET")
+        return route.fulfill({ json: { ...quarantineResponse, data: closed ? quarantineFixture : activeFixture } });
+      patches++;
+      expect(route.request().method()).toBe("PATCH");
+      expect(route.request().postDataJSON()).toEqual({ status: "INVESTIGATING" });
+      closed = true;
+      updateCase({ ...activeFixture, status: "RESOLVED" });
+      return route.fulfill({ status: 409, json: { success: false, error: { code: "CONFLICT", message: "Closed." } } });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await panel.getByRole("button", { name: "Manage investigation" }).click();
+  await panel.getByLabel("Start investigation without assigning").check();
+  await panel.getByRole("button", { name: "Save investigation" }).click();
+  await expect(panel.getByText("This quarantine changed. Check its current status before trying again.")).toBeVisible();
+  await expect(panel.getByText("Resolved", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Manage investigation" })).toHaveCount(0);
+  expect(patches).toBe(1);
+});
+
+test("[SC-QUA-046] keeps Viewer read-only and clears the case after a denied update", async ({ page }) => {
+  await mockInvestigationCase(page, "VIEWER");
+  let patches = 0;
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      if (route.request().method() === "GET")
+        return route.fulfill({ json: { ...quarantineResponse, data: activeFixture } });
+      patches++;
+      return route.fulfill({ status: 403, json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } } });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Manage investigation" })).toHaveCount(0);
+  await mockInvestigationCase(page, "MEMBER");
+  await page.reload();
+  await panel.getByRole("button", { name: "Manage investigation" }).click();
+  await panel.getByLabel("Start investigation without assigning").check();
+  await panel.getByRole("button", { name: "Save investigation" }).click();
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  expect(patches).toBe(1);
+});

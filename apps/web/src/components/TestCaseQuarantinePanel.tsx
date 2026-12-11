@@ -6,6 +6,7 @@ import { Button } from "@testpulse/ui";
 import type { ReactNode, Ref } from "react";
 import { isRunAccessError } from "../lib/run-detail";
 import { getCaseQuarantine } from "../lib/test-case-detail";
+import { QuarantineInvestigationControls } from "./QuarantineInvestigationControls";
 
 const statusLabels: Record<QuarantineStatus, string> = {
   ACTIVE: "Active",
@@ -18,10 +19,29 @@ function Timestamp({ value }: { value: string }) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>;
 }
 
-type Props = { data: TestCaseDetail; scope: string; deny: () => void };
+type Props = {
+  data: TestCaseDetail;
+  scope: string;
+  orgId: string;
+  canTransition: boolean;
+  deny: () => void;
+  notify: (message: string) => void;
+  focusPanel: () => void;
+  refreshCase: () => Promise<unknown>;
+};
 type RecordProps = Props & { quarantineId: string };
 
-function QuarantineRecord({ data, scope, deny, quarantineId }: RecordProps) {
+function QuarantineRecord({
+  data,
+  scope,
+  deny,
+  quarantineId,
+  orgId,
+  canTransition,
+  notify,
+  focusPanel,
+  refreshCase,
+}: RecordProps) {
   const detail = useQuery({
     queryKey: ["test-case", scope, data.projectId, data.id, "quarantine", quarantineId],
     retry: false,
@@ -85,6 +105,23 @@ function QuarantineRecord({ data, scope, deny, quarantineId }: RecordProps) {
           </div>
         )}
       </dl>
+      {canTransition && (record.status === "ACTIVE" || record.status === "INVESTIGATING") && (
+        <QuarantineInvestigationControls
+          orgId={orgId}
+          projectId={data.projectId}
+          testCaseId={data.id}
+          quarantineId={quarantineId}
+          scope={scope}
+          isActive={record.status === "ACTIVE"}
+          assigneeId={record.assigneeId}
+          deny={deny}
+          notify={notify}
+          focusPanel={focusPanel}
+          refresh={async () => {
+            await Promise.all([detail.refetch(), refreshCase()]);
+          }}
+        />
+      )}
       <h3 id="quarantine-audit-heading" className="font-semibold">
         Recent quarantine activity
       </h3>
