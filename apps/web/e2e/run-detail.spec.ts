@@ -475,3 +475,83 @@ test("[SC-FLK-015] identifies flaky tests separately from their individual run o
   });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("[SC-FLK-017] explains all saved scoring signs in light and dark", async ({ page }) => {
+  await mockWorkspace(page);
+  const branch = "Release/<strong>KeepCase</strong>";
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...caseInfo,
+          flakyState: "FLAKY",
+          flakyScore: 90,
+          latestFailure: null,
+          flakyReasons: [
+            { kind: "retry-flakes", count: 1 },
+            { kind: "same-commit", count: 2 },
+            { kind: "transitions", branch, count: 5 },
+            { kind: "awaiting-clean-passes", count: 3 },
+          ],
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => route.fulfill({ json: ok([]) }),
+  );
+  await page.goto(casePath);
+  const why = page.getByRole("region", { name: "Why flaky?" });
+  await expect(why.getByRole("listitem")).toHaveCount(4);
+  await expect(why).toContainText("Passed on retry in 1 execution.");
+  await expect(why).toContainText("Both passed and failed on 2 commits.");
+  await expect(why).toContainText("Switched between passing and failing 5 times on " + branch);
+  await expect(why).toContainText("3 of 20 consecutive passes without retries on tracked branches.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("[SC-FLK-017] distinguishes missing, empty, and stable assessments and hides evidence on denial", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  let summary: Record<string, unknown> = { ...caseInfo, latestFailure: null };
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) => route.fulfill({ json: ok(summary) }),
+  );
+  let denied = false;
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) =>
+      denied
+        ? route.fulfill({ status: 403, json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } } })
+        : route.fulfill({ json: ok([]) }),
+  );
+  await page.goto(casePath);
+  const why = page.getByRole("region", { name: "Why flaky?" });
+  await expect(why).toContainText("No explanation has been recorded yet.");
+  summary = { ...summary, flakyReasons: null };
+  await page.reload();
+  await expect(why).toContainText("No explanation has been recorded yet.");
+  summary = { ...summary, flakyReasons: [] };
+  await page.reload();
+  await expect(why).toContainText("The latest assessment found no signs of flakiness.");
+  summary = { ...summary, flakyState: "STABLE", flakyScore: 0 };
+  await page.reload();
+  await expect(page.getByRole("heading", { name: caseResult.title })).toBeVisible();
+  await expect(why).toHaveCount(0);
+  summary = { ...summary, flakyState: "SUSPECTED", flakyScore: 35, flakyReasons: [{ kind: "retry-flakes", count: 1 }] };
+  await page.reload();
+  await expect(why).toContainText("Passed on retry");
+  denied = true;
+  await page.getByLabel("Branch").fill("main");
+  await page.getByRole("button", { name: "Filter history" }).click();
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  await expect(why).toHaveCount(0);
+});
