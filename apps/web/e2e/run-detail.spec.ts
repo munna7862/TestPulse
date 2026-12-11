@@ -73,14 +73,12 @@ function result(id: string, title: string, status: "FAILED" | "PASSED" | "FLAKY"
   };
 }
 
-async function mockWorkspace(page: Page, linkedProjectFirst = false) {
+async function mockWorkspace(page: Page, linkedProjectFirst = false, role: "VIEWER" | "MEMBER" = "VIEWER") {
   const web = project(listProject, "Web", "web");
-  const service = project(linkedProject, "Service", "service");
+  const service = { ...project(linkedProject, "Service", "service"), role };
   await page.route("**/api/v1/orgs", (route) =>
     route.fulfill({
-      json: ok([
-        { id: orgId, name: "Example Org", slug: "example", planTier: "FREE", role: "VIEWER", createdAt: startedAt },
-      ]),
+      json: ok([{ id: orgId, name: "Example Org", slug: "example", planTier: "FREE", role, createdAt: startedAt }]),
     }),
   );
   await page.route("**/api/v1/orgs/" + orgId + "/projects", (route) =>
@@ -711,4 +709,214 @@ test("[SC-QUA-039] shows quarantine loading and retry, and removes case details 
   await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole("heading", { name: caseInfo.title })).toHaveCount(0);
+});
+
+const openQuarantineApi = caseApi + "/quarantine";
+const openReason = "Confirm the intermittent checkout failure.";
+const activeReference = { id: quarantineId, status: "ACTIVE" };
+const activeFixture = {
+  ...quarantineFixture,
+  status: "ACTIVE",
+  reason: openReason,
+  closedAt: null,
+  closingNote: null,
+  transitions: [quarantineFixture.transitions[1]],
+};
+const membersApi = `/api/v1/orgs/${orgId}/members`;
+const eligibleMember = {
+  userId: quarantineActor,
+  name: "Ari Member",
+  email: "ari@example.test",
+  role: "MEMBER",
+  joinedAt: startedAt,
+};
+
+async function mockOpenableCase(page: Page, role: "VIEWER" | "MEMBER", alreadyOpen = false) {
+  await mockWorkspace(page, false, role);
+  let opened = alreadyOpen;
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...caseInfo,
+          isQuarantined: opened,
+          quarantine: opened ? activeReference : null,
+          latestFailure: null,
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => route.fulfill({ json: ok([]) }),
+  );
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => route.fulfill({ json: { ...quarantineResponse, data: activeFixture } }),
+  );
+  return () => {
+    opened = true;
+  };
+}
+
+test("[SC-QUA-040] opens a quarantine as Member with a scoped assignee and keyboard focus", async ({ page }) => {
+  const markOpened = await mockOpenableCase(page, "MEMBER");
+  let membersRequests = 0;
+  const posts: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => {
+      membersRequests++;
+      return route.fulfill({
+        json: ok([eligibleMember, { ...eligibleMember, userId: orgId, name: "Lee Viewer", role: "VIEWER" }]),
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === openQuarantineApi,
+    (route) => {
+      expect(route.request().method()).toBe("POST");
+      posts.push(route.request().postDataJSON());
+      markOpened();
+      const {
+        updatedAt: _updated,
+        closedAt: _closed,
+        closingNote: _note,
+        warnedAt: _warned,
+        escalatedAt: _escalated,
+        overdueFlaggedAt: _overdue,
+        transitions: _transitions,
+        ...record
+      } = activeFixture;
+      return route.fulfill({ status: 201, json: ok({ ...record, assigneeId: quarantineActor }) });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(panel).toContainText("No quarantine has been recorded for this test.");
+  expect(membersRequests).toBe(0);
+  const trigger = panel.getByRole("button", { name: "Quarantine test" });
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Quarantine test" });
+  const reason = dialog.getByLabel("Reason");
+  await expect(reason).toBeFocused();
+  const assignee = dialog.getByLabel("Assignee (optional)");
+  await expect(assignee.getByRole("option", { name: eligibleMember.name })).toHaveCount(1);
+  await expect(assignee.getByRole("option", { name: "Lee Viewer" })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  const submit = dialog.getByRole("button", { name: "Open quarantine" });
+  await reason.fill("   ");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("Enter a reason");
+  expect(posts).toHaveLength(0);
+  await reason.fill(` ${openReason} `);
+  await assignee.selectOption(quarantineActor);
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("status").filter({ hasText: "Quarantine opened." })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Quarantine", exact: true })).toBeFocused();
+  await expect(trigger).toHaveCount(0);
+  expect(posts).toEqual([{ reason: openReason, assigneeId: quarantineActor }]);
+});
+
+test("[SC-QUA-041] hides creation for Viewers and for open cases", async ({ page }) => {
+  let requests = 0;
+  await page.route(
+    (url) => [membersApi, openQuarantineApi].includes(url.pathname),
+    (route) => {
+      requests++;
+      return route.fulfill({ status: 500 });
+    },
+  );
+  await mockOpenableCase(page, "VIEWER");
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(panel).toContainText("No quarantine has been recorded for this test.");
+  await expect(panel.getByRole("button", { name: "Quarantine test" })).toHaveCount(0);
+  await mockOpenableCase(page, "MEMBER", true);
+  await page.reload();
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Quarantine test" })).toHaveCount(0);
+  expect(requests).toBe(0);
+});
+
+test("[SC-QUA-042] explains a concurrent quarantine and refreshes the case", async ({ page }) => {
+  const markOpened = await mockOpenableCase(page, "MEMBER");
+  let posts = 0;
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([]) }),
+  );
+  await page.route(
+    (url) => url.pathname === openQuarantineApi,
+    (route) => {
+      posts++;
+      expect(route.request().postDataJSON()).toEqual({ reason: openReason });
+      markOpened();
+      return route.fulfill({
+        status: 409,
+        json: { success: false, error: { code: "CONFLICT", message: "Already open." } },
+      });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await panel.getByRole("button", { name: "Quarantine test" }).click();
+  const dialog = page.getByRole("dialog", { name: "Quarantine test" });
+  await dialog.getByLabel("Reason").fill(openReason);
+  await dialog.getByRole("button", { name: "Open quarantine" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    panel.getByRole("status").filter({ hasText: "This test already has an open quarantine." }),
+  ).toBeVisible();
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Quarantine test" })).toHaveCount(0);
+  expect(posts).toBe(1);
+});
+
+test("[SC-QUA-043] preserves the draft on a temporary error and hides the case on denial", async ({ page }) => {
+  await mockOpenableCase(page, "MEMBER");
+  let posts = 0;
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Unavailable." } },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === openQuarantineApi,
+    (route) => {
+      posts++;
+      return posts === 1
+        ? route.fulfill({
+            status: 503,
+            json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Try again." } },
+          })
+        : route.fulfill({ status: 403, json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } } });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await panel.getByRole("button", { name: "Quarantine test" }).click();
+  const dialog = page.getByRole("dialog", { name: "Quarantine test" });
+  await expect(dialog.getByText("Couldn’t load assignees.")).toBeVisible();
+  await dialog.getByLabel("Reason").fill(openReason);
+  const submit = dialog.getByRole("button", { name: "Open quarantine" });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("Couldn’t open quarantine.");
+  await expect(dialog.getByLabel("Reason")).toHaveValue(openReason);
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  expect(posts).toBe(2);
 });
