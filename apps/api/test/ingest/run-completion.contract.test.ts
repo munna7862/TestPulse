@@ -1,7 +1,11 @@
 import { useTestDatabase } from "@testpulse/db/testing";
 import { expect, it } from "vitest";
 import { createRedis } from "../../src/lib/redis";
-import { createQueueClient, RUN_COMPLETION_SWEEP_SCHEDULER_ID } from "../../src/queues/registry";
+import {
+  createQueueClient,
+  QUARANTINE_SLA_SWEEP_SCHEDULER_ID,
+  RUN_COMPLETION_SWEEP_SCHEDULER_ID,
+} from "../../src/queues/registry";
 import { dispatchRunCompletion } from "../../src/queues/run-completion";
 import { startWorkers } from "../../src/worker";
 
@@ -83,6 +87,7 @@ it("[SC-ING-024] a restarted worker recovers pending completion jobs without que
     const workers = await startWorkers({ db: database.db, redisUrl, prefix, log: console });
     try {
       expect(await queue.queue("system").getJobScheduler(RUN_COMPLETION_SWEEP_SCHEDULER_ID)).toBeDefined();
+      expect(await queue.queue("system").getJobScheduler(QUARANTINE_SLA_SWEEP_SCHEDULER_ID)).toBeDefined();
       await expect.poll(async () => (await saved()).completionDispatchPending, { timeout: 15_000 }).toBe(false);
       await expect.poll(async () => (await saved()).completionDomainReceivedAt).not.toBeNull();
       const analysisQueue = queue.queue("flaky-analysis");

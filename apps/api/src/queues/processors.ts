@@ -5,6 +5,7 @@ import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChang
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
+import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
 
@@ -52,8 +53,12 @@ export const processors: ProcessorMap = {
       sweepRunCompletions(db, deps.queue),
       sweepFlakyAnalyses(db, deps.queue),
       sweepQuarantineLifecycleEvents(db, deps.queue),
+      sweepQuarantineSlaEvents(db, deps.queue),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
     ]);
+  },
+  "system.quarantine-sla-sweep": async (_data, deps) => {
+    await applyQuarantineSlaMarkers(requireDb(deps), deps.now());
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
@@ -76,6 +81,15 @@ export const processors: ProcessorMap = {
   },
   "quarantine.closed": async (data, deps) => {
     await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.closed", deps.now());
+  },
+  "quarantine.sla_warning": async (data, deps) => {
+    await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.sla_warning", deps.now());
+  },
+  "quarantine.sla_escalated": async (data, deps) => {
+    await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.sla_escalated", deps.now());
+  },
+  "quarantine.overdue": async (data, deps) => {
+    await receiveQuarantineSlaEvent(requireDb(deps), data, "quarantine.overdue", deps.now());
   },
   /** Socket room eviction on membership removal/downgrade attaches in P05-S01. */
   "member.access_changed": async () => undefined,
