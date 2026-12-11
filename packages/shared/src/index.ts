@@ -27,3 +27,4 @@ export * from "./quarantine/metrics";
 export * from "./api/quarantine";
 export * from "./events/quarantine";
 export * from "./api/notifications";
+export * from "./events/notification";
