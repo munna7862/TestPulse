@@ -9,7 +9,7 @@ export interface PlaywrightReporterOptions {
   repositoryRoot?: string;
   disabled?: boolean;
   finalFlushTimeoutMs?: number;
-  github?: { jobSummary?: boolean };
+  github?: { jobSummary?: boolean; prComment?: boolean };
 }
 
 export interface IngestConfig {
