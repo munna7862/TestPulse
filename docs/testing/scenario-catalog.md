@@ -294,8 +294,8 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-NOT-001 | Each domain event type is routed with default preferences | Recipients match the default routing table; nobody outside the org is notified | I | FR-NOT-01 | `apps/api/test/notifications/quarantine-sla-notifications.acceptance.test.ts`, `apps/api/test/notifications/quarantine-lifecycle-notifications.acceptance.test.ts` (quarantine events; mentions follow) |
-| SC-NOT-002 | The router job is retried for the same event | No duplicate notifications | I | FR-NOT-01 | `apps/api/test/notifications/quarantine-sla-notifications.acceptance.test.ts`, `apps/api/test/notifications/quarantine-lifecycle-notifications.acceptance.test.ts` (quarantine events; mentions follow) |
+| SC-NOT-001 | Each domain event type is routed with default preferences | Recipients match the default routing table; nobody outside the org is notified | I | FR-NOT-01 | `apps/api/test/notifications/quarantine-sla-notifications.acceptance.test.ts`, `apps/api/test/notifications/quarantine-lifecycle-notifications.acceptance.test.ts`, `apps/api/test/notifications/annotation-mention-notifications.acceptance.test.ts` |
+| SC-NOT-002 | The router job is retried for the same event | No duplicate notifications | I | FR-NOT-01 | `apps/api/test/notifications/quarantine-sla-notifications.acceptance.test.ts`, `apps/api/test/notifications/quarantine-lifecycle-notifications.acceptance.test.ts`, `apps/api/test/notifications/annotation-mention-notifications.acceptance.test.ts`, `packages/db/test/annotation-mention-storage.int.test.ts` |
 | SC-NOT-003 | A notification arrives while the user is online | Bell count updates live; mark-read (single and all) works; click-through opens the linked page | E | FR-NOT-02 | — |
 | SC-NOT-004 | Email sending fails transiently, then succeeds | Retried; exactly one email delivered | I | FR-NOT-03 | — |
 | SC-NOT-005 | A user clicks a category's unsubscribe link | That category stops; security emails (verify, reset, invite) still send | I | FR-NOT-04 | — |

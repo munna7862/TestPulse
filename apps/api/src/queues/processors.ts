@@ -7,6 +7,7 @@ import { analyzeCompletedRun } from "./flaky-analysis";
 import { cleanUpReadNotifications } from "./notification-cleanup";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
+import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./annotation-mention-delivery";
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
@@ -55,6 +56,7 @@ export const processors: ProcessorMap = {
       sweepRunCompletions(db, deps.queue),
       sweepFlakyAnalyses(db, deps.queue),
       sweepQuarantineLifecycleEvents(db, deps.queue),
+      sweepAnnotationMentionEvents(db, deps.queue),
       sweepQuarantineSlaEvents(db, deps.queue),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
     ]);
@@ -92,6 +94,9 @@ export const processors: ProcessorMap = {
       deps.realtime,
       await receiveQuarantineLifecycleEvent(requireDb(deps), data, "quarantine.closed", deps.now()),
     );
+  },
+  "annotation.mentioned": async (data, deps) => {
+    await pushNotifications(deps.realtime, await receiveAnnotationMentionEvent(requireDb(deps), data, deps.now()));
   },
   "quarantine.sla_warning": async (data, deps) => {
     await pushNotifications(
