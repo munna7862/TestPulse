@@ -91,6 +91,7 @@ const EXECUTION_MODELS = new Set([
   "FlakyStateChange",
   "QuarantineRecord",
   "QuarantineTransition",
+  "Annotation",
 ]);
 const EXECUTION_COLLECTIONS = new Set([
   "testRuns",
@@ -103,6 +104,10 @@ const EXECUTION_COLLECTIONS = new Set([
   "quarantineRecords",
   "quarantineTransitions",
   "transitions",
+  "annotations",
+  "authoredAnnotations",
+  // User attribution is resolved separately within the workspace, never as a nested identity row.
+  "author",
 ]);
 const EXECUTION_PARENTS = new Set(["project", "projects", "run", "suite", "testCase", "quarantine"]);
 
@@ -147,7 +152,7 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
   const scalarCount = operation === "aggregate" || operation === "groupBy";
   if (usesExecutionRelation(base, model === "Project" || (isExecutionModel && model !== "TestResult"), scalarCount)) {
     throw new TenantScopeError(
-      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch, FlakyStateChange, QuarantineRecord and QuarantineTransition through their project-scoped delegates.",
+      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch, FlakyStateChange, QuarantineRecord and QuarantineTransition through their project-scoped delegates. Access Annotation through its project-scoped delegate and resolve authors separately.",
     );
   }
 
@@ -160,6 +165,7 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
     if (
       isRecord(base.data) &&
       ((isExecutionModel && "projectId" in base.data) ||
+        (model === "Annotation" && ("testCaseId" in base.data || "authorId" in base.data)) ||
         (model === "Project" && ("orgId" in base.data || "id" in base.data)))
     ) {
       throw new TenantScopeError(`${model} ownership cannot be reassigned.`);

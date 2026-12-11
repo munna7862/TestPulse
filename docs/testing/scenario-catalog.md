@@ -270,6 +270,10 @@
 | SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | — |
 | SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I | FR-ANN-04 | — |
 | SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | — |
+| SC-ANN-007 | A scoped annotation is created, edited or soft-deleted | Body length enforced; mention IDs and lifecycle timestamps persist; active reads exclude deleted rows | I | FR-ANN-01, FR-ANN-03 | `packages/db/test/annotation-storage.int.test.ts` |
+| SC-ANN-008 | An annotation refers to a sibling or foreign case, or is queried from another project | Wrong case references fail; scoped reads and writes cannot reach the other project’s annotations | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
+| SC-ANN-009 | An annotation’s author leaves the workspace, is deleted, or the case is purged | Membership removal preserves history; user deletion clears attribution; case purge removes the note | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
+| SC-ANN-010 | A tenant attempts a nested annotation operation or ownership change | Only project-scoped delegate operations can access notes; ownership cannot be reassigned | U | FR-ANN-01 | `packages/db/src/annotation-scope.test.ts` |
 
 ## NOT — Notifications
 

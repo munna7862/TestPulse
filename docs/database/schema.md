@@ -72,7 +72,7 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `TestResultBatch` | `(projectId, runId, batchId)` | | Receipt for an accepted batch, deleted with the run |
 | `QuarantineRecord` | partial `(testCaseId) WHERE status IN ('ACTIVE','INVESTIGATING')` | `(projectId, status)`, `(status, slaDueAt)` | Partial index created in raw SQL migration |
 | `QuarantineTransition` | — | `(quarantineId, createdAt)` | Append-only |
-| `Annotation` | — | `(testCaseId, createdAt)` | Soft delete |
+| `Annotation` | — | `(projectId, testCaseId, createdAt, id)`, `(authorId)` | Soft delete; parent case/project purge cascades |
 | `Notification` | `(userId, dedupeKey)` | `(userId, readAt, createdAt)` | `dedupeKey = eventId:type` |
 | `NotificationPreference` | `(userId, projectId, eventType)` | — | |
 | `Webhook` | — | `projectId` | `secretCiphertext` (AES-256-GCM) |
@@ -80,6 +80,11 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `AuditEvent` | — | `(orgId, createdAt)` | Append-only |
 | `ProjectDailyMetric` | `(projectId, date, branch)` | — | `branch = '*'` row for the all-branches total |
 | `TestCaseDailyMetric` | `(testCaseId, date)` | `(projectId, date)` | |
+
+Annotation bodies are plain stored text (1–5,000 characters). The composite project/case foreign key
+prevents cross-project references. Author attribution survives membership removal; a physical user deletion
+clears `authorId` without removing project-owned history. Read authors and resolve mentions only through
+the requesting workspace, not by looking up raw IDs in the global User table.
 
 ## 4. Additional run fields (from PRD §6 and the ingestion contract)
 

@@ -37,21 +37,22 @@ enum OAuthProvider {
 
 /// Global (identity) table — accessed via systemDb in auth modules only.
 model User {
-  id                 String              @id @default(uuid(7))
-  email              String              @unique
-  emailVerifiedAt    DateTime?
-  passwordHash       String?
-  name               String
-  avatarUrl          String?
-  deletedAt          DateTime?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  memberships        OrgMember[]
-  sessions           Session[]
-  verificationTokens VerificationToken[]
-  oauthAccounts      OAuthAccount[]
-  sentInvitations    Invitation[]        @relation("InvitedBy")
-  createdApiKeys     ApiKey[]            @relation("CreatedApiKeys")
+  id                  String              @id @default(uuid(7))
+  email               String              @unique
+  emailVerifiedAt     DateTime?
+  passwordHash        String?
+  name                String
+  avatarUrl           String?
+  deletedAt           DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  memberships         OrgMember[]
+  sessions            Session[]
+  verificationTokens  VerificationToken[]
+  oauthAccounts       OAuthAccount[]
+  sentInvitations     Invitation[]        @relation("InvitedBy")
+  createdApiKeys      ApiKey[]            @relation("CreatedApiKeys")
+  authoredAnnotations Annotation[]
 }
 
 /// Global (identity) table — OAuth accounts linked to users.
@@ -181,6 +182,7 @@ model Project {
   flakyStateChanges     FlakyStateChange[]
   quarantineRecords     QuarantineRecord[]
   quarantineTransitions QuarantineTransition[]
+  annotations           Annotation[]
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -331,6 +333,7 @@ model TestCase {
   testResults       TestResult[]
   flakyStateChanges FlakyStateChange[]
   quarantineRecords QuarantineRecord[]
+  annotations       Annotation[]
 
   @@unique([projectId, id])
   @@unique([projectId, identifier])
@@ -408,6 +411,25 @@ model QuarantineTransition {
 
   @@index([projectId, quarantineId, createdAt, id])
   @@index([domainReceivedAt, createdAt, id])
+}
+
+/// Project-scoped collaboration note. Author attribution may be removed without deleting the note.
+model Annotation {
+  id               String    @id @default(uuid(7))
+  projectId        String
+  testCaseId       String
+  authorId         String?
+  body             String
+  mentionedUserIds String[]  @default([])
+  createdAt        DateTime  @default(now())
+  editedAt         DateTime?
+  deletedAt        DateTime?
+  project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  testCase         TestCase  @relation(fields: [projectId, testCaseId], references: [projectId, id], onDelete: Cascade, onUpdate: Restrict)
+  author           User?     @relation(fields: [authorId], references: [id], onDelete: SetNull, onUpdate: Restrict)
+
+  @@index([projectId, testCaseId, createdAt, id])
+  @@index([authorId])
 }
 
 model TestResult {
