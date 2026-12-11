@@ -122,7 +122,13 @@ test("[SC-NOT-013] shows unread notifications, marks them read and follows the l
   expect(posts[0]).toEqual({ url: "/api/v1/notifications/read", body: { ids: [firstId] } });
 
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
-  await page.getByRole("menuitem", { name: "Mark all read" }).click();
+  const markAll = page.getByRole("menuitem", { name: "Mark all read" });
+  await markAll.click();
+  // The menu stays open so the rows visibly turn read; the open menu hides the page, including the bell, from
+  // assistive technology, so close it before looking at the bell's label.
+  await expect(markAll).toBeDisabled();
+  await expect(page.getByRole("menu").getByText("Unread:")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   expect(posts.at(-1)).toEqual({ url: "/api/v1/notifications/read-all", body: {} });
 });
