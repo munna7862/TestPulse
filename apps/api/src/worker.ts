@@ -10,6 +10,7 @@ import {
   type ProcessorDeps,
   type ProcessorMap,
 } from "./queues/processors";
+import type { NotificationEmailDeps } from "./queues/notification-email";
 import {
   createQueueClient,
   HEARTBEAT_SCHEDULER_ID,
@@ -37,6 +38,8 @@ export interface StartWorkersOptions {
   prefix?: string;
   now?: () => Date;
   signal?: AbortSignal;
+  /** Turns on notification email (P07-S02); see `notificationEmailDeps`. */
+  notificationEmail?: NotificationEmailDeps | undefined;
 }
 
 function isProcessedJobName(name: string): name is ProcessedJobName {
@@ -57,6 +60,7 @@ export async function startWorkers({
   prefix = "tp",
   now = () => new Date(),
   signal,
+  notificationEmail,
 }: StartWorkersOptions): Promise<WorkerHandle> {
   signal?.throwIfAborted();
   if (!redisUrl) {
@@ -77,7 +81,13 @@ export async function startWorkers({
         log.warn({ err: error }, "worker realtime Redis connection failed; delivery remains pending"),
       );
   }
-  const deps: ProcessorDeps = { redis: connection, now, queue: client, ...(db ? { db } : {}) };
+  const deps: ProcessorDeps = {
+    redis: connection,
+    now,
+    queue: client,
+    ...(db ? { db } : {}),
+    ...(db && notificationEmail ? { notificationEmail } : {}),
+  };
   if (db && realtimeRedis) {
     deps.realtime = createVersionedRealtimePublisher(realtimeRedis.publish.bind(realtimeRedis), (orgId, projectId) =>
       resolveProjectRoomVersion(db, orgId, projectId),

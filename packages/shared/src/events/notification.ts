@@ -18,3 +18,7 @@ export const NotificationNewEventSchema = z.strictObject({
 
 export type NotificationNewEvent = z.infer<typeof NotificationNewEventSchema>;
 export type NotificationNewInput = Pick<NotificationNewEvent, "orgId" | "occurredAt" | "payload">;
+
+/** `notification.email` job: send (or deliberately skip) the email for one notification. Tenant-bound by `orgId`. */
+export const NotificationEmailJobSchema = z.strictObject({ orgId: OrgIdSchema, notificationId: z.uuid() });
+export type NotificationEmailJob = z.infer<typeof NotificationEmailJobSchema>;

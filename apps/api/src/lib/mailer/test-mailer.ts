@@ -1,6 +1,7 @@
 import type {
   Mailer,
   SendInvitationEmailOptions,
+  SendNotificationEmailOptions,
   SendPasswordResetEmailOptions,
   SendVerificationEmailOptions,
 } from "./types";
@@ -54,6 +55,17 @@ export class TestMailer implements Mailer {
     });
   }
 
+  private notifications: SendNotificationEmailOptions[] = [];
+
+  async sendNotificationEmail(options: SendNotificationEmailOptions): Promise<void> {
+    this.notifications.push(options);
+  }
+
+  /** Notification emails, kept apart from the token-bearing security emails above. */
+  getNotificationEmails(): readonly SendNotificationEmailOptions[] {
+    return this.notifications;
+  }
+
   getSentEmails(): readonly SentEmail[] {
     return this.sent;
   }
@@ -68,5 +80,6 @@ export class TestMailer implements Mailer {
 
   clear(): void {
     this.sent = [];
+    this.notifications = [];
   }
 }

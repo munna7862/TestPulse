@@ -2,6 +2,7 @@ import {
   AnnotationMentionJobSchema,
   AssignableOrgRoleSchema,
   FlakyStateEventJobSchema,
+  NotificationEmailJobSchema,
   OrgIdSchema,
   OrgRoleSchema,
   ProjectIdSchema,
@@ -55,6 +56,7 @@ export const JOBS = {
   "quarantine.created": { queue: "domain-events", schema: QuarantineLifecycleJobSchema },
   "quarantine.closed": { queue: "domain-events", schema: QuarantineLifecycleJobSchema },
   "annotation.mentioned": { queue: "domain-events", schema: AnnotationMentionJobSchema },
+  "notification.email": { queue: "domain-events", schema: NotificationEmailJobSchema },
   "quarantine.sla_warning": { queue: "domain-events", schema: QuarantineSlaJobSchema },
   "quarantine.sla_escalated": { queue: "domain-events", schema: QuarantineSlaJobSchema },
   "quarantine.overdue": { queue: "domain-events", schema: QuarantineSlaJobSchema },
@@ -164,6 +166,7 @@ export function createQueueClient(
         name === "quarantine.created" ||
         name === "quarantine.closed" ||
         name === "annotation.mentioned" ||
+        name === "notification.email" ||
         name === "quarantine.sla_warning" ||
         name === "quarantine.sla_escalated" ||
         name === "quarantine.overdue" ||

@@ -54,6 +54,9 @@ const app = await buildApp({
     async sendInvitationEmail({ to, token }) {
       send({ kind: "invitation", to, token });
     },
+    async sendNotificationEmail() {
+      // The journey server runs no workers, so notification email is never sent here.
+    },
   },
 });
 registerRedisRealtimeGateway(app, {

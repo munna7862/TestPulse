@@ -3,6 +3,14 @@ export { assessFinalizedRunBatch } from "./flaky-analysis";
 export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./quarantine-metrics";
 export { deleteReadNotificationsBefore } from "./notification-cleanup";
 export { isUnsubscribedFromEmail, unsubscribeFromEmail } from "./email-unsubscribes";
+export {
+  findNotificationEmail,
+  findPendingNotificationEmails,
+  markNotificationEmailHandled,
+  NOTIFICATION_EMAIL_CATEGORIES,
+  notificationEmailCategory,
+  type NotificationEmailCategory,
+} from "./notification-emails";
 export { findPendingAnnotationMentionEvents } from "./pending-annotation-mention-events";
 export { findPendingQuarantineLifecycleEvents } from "./pending-quarantine-lifecycle-events";
 export { lockProjectSlaDays, recomputeOpenQuarantineSlaDueAt } from "./project-sla";

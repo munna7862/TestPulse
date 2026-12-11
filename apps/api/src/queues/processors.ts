@@ -5,6 +5,7 @@ import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChang
 import { pushNotifications } from "../modules/notifications/notification-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { cleanUpReadNotifications } from "./notification-cleanup";
+import { deliverNotificationEmail, sweepNotificationEmails, type NotificationEmailDeps } from "./notification-email";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
 import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./annotation-mention-delivery";
@@ -21,6 +22,8 @@ export interface ProcessorDeps {
   db?: PrismaClient;
   queue?: Pick<QueueClient, "enqueue">;
   realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew">;
+  /** Present only when notification email can be delivered (see `notificationEmailDeps`). */
+  notificationEmail?: NotificationEmailDeps;
 }
 
 export type Processor<N extends JobName> = (data: JobData<N>, deps: ProcessorDeps) => Promise<void>;
@@ -59,6 +62,7 @@ export const processors: ProcessorMap = {
       sweepAnnotationMentionEvents(db, deps.queue),
       sweepQuarantineSlaEvents(db, deps.queue),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
+      ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
     ]);
   },
   "system.quarantine-sla-sweep": async (_data, deps) => {
@@ -97,6 +101,11 @@ export const processors: ProcessorMap = {
   },
   "annotation.mentioned": async (data, deps) => {
     await pushNotifications(deps.realtime, await receiveAnnotationMentionEvent(requireDb(deps), data, deps.now()));
+  },
+  "notification.email": async (data, deps) => {
+    // Without delivery configured the sweep never enqueues; a job left from before stays pending, not skipped.
+    if (!deps.notificationEmail) throw new Error("Notification email is not configured in this worker");
+    await deliverNotificationEmail(requireDb(deps), deps.notificationEmail, data, deps.now());
   },
   "quarantine.sla_warning": async (data, deps) => {
     await pushNotifications(

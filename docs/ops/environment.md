@@ -60,6 +60,8 @@ Legend: **W** = apps/web, **A** = apps/api (server and in-process workers), **T*
 | `MAIL_FROM` | A | Required for `resend`, e.g. `TestPulse <noreply@…>`; the domain must be verified in Resend |
 | `RESEND_API_KEY` (S) | A | Required for `resend` |
 | `MAIL_PROVIDER_TIMEOUT_MS` | A | Default `10000`. Upper bound for one call to the mail provider |
+
+Notification email (quarantine updates, comment mentions) is sent only when it can be delivered and unsubscribed from: in production that needs `MAIL_TRANSPORT=resend`, `UNSUBSCRIBE_SIGNING_SECRET` and `APP_URL`; outside production the console mailer prints it. Only notifications from the last 24 hours are emailed, so turning it on never sends a backlog.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (S) | A | Planned for `MAIL_TRANSPORT=smtp`; not read yet |
 
 ## Observability
