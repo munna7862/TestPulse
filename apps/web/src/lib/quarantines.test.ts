@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { listProjectQuarantines, quarantineDashboardPath } from "./quarantines";
+import { listProjectQuarantines, quarantineDashboardPath, quarantineViewPath, readQuarantineView } from "./quarantines";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("./api-client", () => ({ createApiClient: () => request }));
@@ -31,4 +31,23 @@ it("rejects an unexpected status group or project before rendering", async () =>
       "Mismatched quarantine page",
     );
   }
+});
+
+it("sanitizes repeated and incompatible filters and keeps a false marker", () => {
+  expect(
+    readQuarantineView({
+      view: "closed",
+      status: "ACTIVE",
+      assigneeId: "invalid",
+      overdue: "false",
+      escalated: ["true", "false"],
+      cursor: "foreign",
+    }),
+  ).toEqual({ view: "closed", status: undefined, assigneeId: undefined, escalated: undefined, overdue: false });
+});
+
+it("drops a status from the other view but keeps compatible filters in the URL", () => {
+  expect(
+    quarantineViewPath("/quarantines", { view: "closed", status: "ACTIVE", assigneeId: "unassigned", overdue: false }),
+  ).toBe("/quarantines?view=closed&assigneeId=unassigned&overdue=false");
 });
