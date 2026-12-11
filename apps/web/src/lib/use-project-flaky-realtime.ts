@@ -22,7 +22,14 @@ export function useProjectFlakyRealtime({
   useEffect(() => {
     if (!projectId || !orgId) return;
     const accessKey = testCaseId ? ["test-case", scope] : ["ranked-flaky-tests", scope, projectId];
-    const queryKey = testCaseId ? [...accessKey, "summary"] : accessKey;
+    const liveReads = testCaseId
+      ? {
+          queryKey: accessKey,
+          predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+            queryKey[2] === "summary" ||
+            (queryKey[2] === projectId && queryKey[3] === testCaseId && queryKey[4] === "quarantine"),
+        }
+      : { queryKey: accessKey };
     let active = true;
     let refreshing = false;
     let dirty = false;
@@ -36,8 +43,8 @@ export function useProjectFlakyRealtime({
       try {
         do {
           // A hint during an existing fetch needs a read after that fetch; don't cancel pagination.
-          dirty = queryClient.isFetching({ queryKey, type: "active" }) > 0;
-          await queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
+          dirty = queryClient.isFetching({ ...liveReads, type: "active" }) > 0;
+          await queryClient.invalidateQueries(liveReads, { cancelRefetch: false });
         } while (active && dirty);
       } finally {
         refreshing = false;

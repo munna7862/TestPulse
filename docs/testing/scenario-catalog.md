@@ -239,6 +239,8 @@
 | SC-QUA-047 | Member resolves or dismisses an open quarantine | Required note or reason, no writes on cancel, scoped PATCH, focus and light/dark axe | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-048 | Closure races with another close or loses access | Conflict refreshes without a duplicate mutation; denial hides protected content | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-049 | Viewer or closed record is displayed | No closure action; successful closed state preserves note and audit | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-050 | A case subscription receives quarantine hints before join, from another scope, malformed, or replayed | Only valid unseen hints for this joined case refresh | U | FR-QUA-02 | apps/web/src/lib/project-realtime.test.ts |
+| SC-QUA-051 | Quarantine detail changes from another session or while the client reconnects | Refresh authoritative case/visible audit without re-reading execution history, then hide case on revocation | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 
 ## ANN — Annotations
 
