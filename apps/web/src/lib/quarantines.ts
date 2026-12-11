@@ -2,6 +2,8 @@ import {
   ApiFailureSchema,
   BulkQuarantineBodySchema,
   BulkQuarantineResponseSchema,
+  ProjectQuarantineParamsSchema,
+  QuarantineDetailResponseSchema,
   QuarantineListQuerySchema,
   QuarantineListResponseSchema,
   QuarantineStatusSchema,
@@ -121,4 +123,28 @@ export async function fetchQuarantineCsv(projectId: string, filters: QuarantineF
     throw new Error("The server did not return a CSV file.");
   }
   return response.blob();
+}
+
+export function quarantineHistoryPath(orgSlug: string, projectSlug: string, quarantineId: string): string | null {
+  if (!ProjectQuarantineParamsSchema.shape.quarantineId.safeParse(quarantineId).success) return null;
+  return `${quarantineDashboardPath(orgSlug, projectSlug)}/${quarantineId.toLowerCase()}`;
+}
+
+export async function readProjectQuarantine(
+  projectId: string,
+  quarantineId: string,
+  cursor: string | null,
+  signal: AbortSignal,
+) {
+  const params = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+  const result = await request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines/${encodeURIComponent(quarantineId)}${params}`,
+    schema: QuarantineDetailResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+  if (result.data.projectId !== projectId || result.data.id !== quarantineId) {
+    throw new Error("Mismatched quarantine record");
+  }
+  return result;
 }

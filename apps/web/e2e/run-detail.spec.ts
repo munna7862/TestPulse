@@ -1397,7 +1397,7 @@ test("[SC-QUA-055] opens project quarantine groups, pages independently and link
   const before = [...investigationCursors];
   await active.getByRole("button", { name: "Next page" }).press("Enter");
   await expect(active.getByText("No quarantines on this page.")).toBeVisible();
-  await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle })).toBeVisible();
+  await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle, exact: true })).toBeVisible();
   await active.getByRole("button", { name: "Previous page" }).click();
   await expect(row).toBeVisible();
   expect(investigationCursors).toEqual(before);
@@ -1448,7 +1448,7 @@ test("[SC-QUA-056] rejects wrong-project rows and clears both groups when paging
   }
   await expect(active.getByRole("alert")).toContainText("Couldn’t load quarantines.");
   await expect(page.getByText("Foreign row")).toHaveCount(0);
-  await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle })).toBeVisible();
+  await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle, exact: true })).toBeVisible();
   await active.getByRole("button", { name: "Retry" }).click();
   await expect(active.getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true })).toBeVisible();
   await active.getByRole("button", { name: "Next page" }).click();
@@ -1491,7 +1491,10 @@ test("[SC-QUA-057] switches to closed results and preserves scoped URL filters a
   await page.getByRole("link", { name: "Closed quarantines" }).press("Enter");
   await expect(page).toHaveURL(/\?view=closed$/);
   const resolved = page.getByRole("region", { name: "Resolved" });
-  await expect(resolved.getByRole("link", { name: "Closed after rerun" })).toHaveAttribute("href", casePath);
+  await expect(resolved.getByRole("link", { name: "Closed after rerun", exact: true })).toHaveAttribute(
+    "href",
+    casePath,
+  );
   await expect(page.getByRole("region", { name: "Dismissed" })).toBeVisible();
   await expect(active).toHaveCount(0);
   await resolved.getByRole("button", { name: "Next page" }).click();
@@ -1506,7 +1509,7 @@ test("[SC-QUA-057] switches to closed results and preserves scoped URL filters a
   await expect(page).toHaveURL(
     new RegExp(`view=closed&status=RESOLVED&assigneeId=${quarantineActor}&escalated=true&overdue=false$`),
   );
-  await expect(resolved.getByRole("link", { name: "Closed after rerun" })).toBeVisible();
+  await expect(resolved.getByRole("link", { name: "Closed after rerun", exact: true })).toBeVisible();
   await expect(resolved.getByText("Page 1", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Dismissed" })).toHaveCount(0);
   expect(requested.at(-1)?.get("cursor")).toBeNull();
@@ -1516,7 +1519,7 @@ test("[SC-QUA-057] switches to closed results and preserves scoped URL filters a
   await page.reload();
   await expect(form.getByLabel("Status")).toHaveValue("RESOLVED");
   await expect(form.getByLabel("Assignee")).toHaveValue(quarantineActor);
-  await expect(resolved.getByRole("link", { name: "Closed after rerun" })).toBeVisible();
+  await expect(resolved.getByRole("link", { name: "Closed after rerun", exact: true })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.evaluate(async () => {
     document.documentElement.classList.add("dark");
@@ -1664,11 +1667,15 @@ test("[SC-QUA-062] resets bulk selection on filter changes and hides controls fr
   await expect(selection).not.toBeChecked();
   await expect(page.getByRole("form", { name: "Bulk quarantine action" })).toHaveCount(0);
   await page.getByRole("link", { name: "Closed quarantines" }).click();
-  await expect(page.getByRole("region", { name: "Resolved" }).getByRole("link")).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Resolved" })
+      .getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await mockWorkspace(page, false, "VIEWER");
   await page.goto(quarantineDashboard + "?status=ACTIVE");
-  await expect(active.getByRole("link")).toBeVisible();
+  await expect(active.getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   expect(writes).toBe(0);
 });
@@ -1835,4 +1842,127 @@ test("[SC-QUA-067] prompts for narrower CSV filters, then hides project data if 
   await expect(page.getByRole("region", { name: "Active" })).toHaveCount(0);
   expect(requests).toEqual(["", "?status=ACTIVE"]);
   expect(downloads).toBe(0);
+});
+
+const quarantineRecordHistory = quarantineDashboard + "/" + quarantineId;
+const olderActivityId = "01950000-0000-7000-8000-000000000226";
+
+test("[SC-QUA-068] opens the selected archived record and pages its transitions without substituting the active record", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([eligibleMember]) }),
+  );
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const status = new URL(route.request().url()).searchParams.get("status");
+      const archived = {
+        ...quarantineListRow,
+        testCaseTitle: "Archived checkout",
+        status: "RESOLVED",
+        closedAt: startedAt,
+      };
+      return route.fulfill({ json: paged(status === "RESOLVED" ? [archived] : []) });
+    },
+  );
+  const queries: Array<string | null> = [];
+  let otherRecord = 0;
+  await page.route(
+    (url) => url.pathname === quarantineListApi + "/" + investigationId,
+    (route) => {
+      otherRecord++;
+      return route.fulfill({
+        json: {
+          ...ok({ ...quarantineFixture, id: investigationId, reason: "New open quarantine", status: "ACTIVE" }),
+          meta: { cursor: null, limit: 20 },
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      const cursor = new URL(route.request().url()).searchParams.get("cursor");
+      queries.push(cursor);
+      return route.fulfill({
+        json: {
+          ...ok({
+            ...quarantineFixture,
+            transitions: cursor ? quarantineFixture.transitions.slice(1) : quarantineFixture.transitions.slice(0, 1),
+          }),
+          meta: { cursor: cursor ? null : olderActivityId, limit: 20 },
+        },
+      });
+    },
+  );
+  await page.goto(quarantineDashboard + "?view=closed");
+  await expect(page.getByRole("link", { name: "Archived checkout", exact: true })).toHaveAttribute("href", casePath);
+  const link = page.getByRole("link", { name: "View quarantine history for Archived checkout" });
+  await expect(link).toHaveAttribute("href", quarantineRecordHistory);
+  await link.press("Enter");
+  await expect(page.getByRole("heading", { name: "Quarantine history" })).toBeVisible();
+  await expect(page.getByText(quarantineFixture.reason, { exact: true })).toBeVisible();
+  await expect(page.getByText("New open quarantine")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View test case" })).toHaveAttribute("href", casePath);
+  await expect(
+    page.getByRole("list", { name: "Quarantine activity" }).getByText("<i>Fixed the race.</i>"),
+  ).toBeVisible();
+  await expect(page.getByRole("list", { name: "Quarantine activity" }).locator("i")).toHaveCount(0);
+  await page.getByRole("button", { name: "Older activity" }).press("Enter");
+  await expect(page.getByRole("list", { name: "Quarantine activity" }).getByText("Quarantine opened")).toBeVisible();
+  await page.getByRole("button", { name: "Newer activity" }).click();
+  await expect(
+    page.getByRole("list", { name: "Quarantine activity" }).getByText("<i>Fixed the race.</i>"),
+  ).toBeVisible();
+  expect(queries).toEqual([null, olderActivityId, null]);
+  expect(otherRecord).toBe(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("[SC-QUA-069] rejects wrong-record history and hides the selected record on later access loss", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      reads++;
+      if (reads === 1)
+        return route.fulfill({
+          json: {
+            ...ok({ ...quarantineFixture, id: investigationId, reason: "Unexpected record reason" }),
+            meta: { cursor: null, limit: 20 },
+          },
+        });
+      if (reads === 2)
+        return route.fulfill({
+          json: { ...quarantineResponse, meta: { cursor: olderActivityId, limit: 20 } },
+        });
+      return route.fulfill({ status: 403, json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } } });
+    },
+  );
+  await page.goto(quarantineRecordHistory);
+  await expect(page.getByRole("heading", { name: "Quarantine history" })).toBeVisible();
+  await expect(page.getByText("Couldn’t load quarantine history.")).toBeVisible();
+  await expect(page.getByText("Unexpected record reason")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry quarantine history" }).click();
+  await expect(page.getByText(quarantineFixture.reason, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Older activity" }).click();
+  await expect(page.getByText("This quarantine is unavailable or you no longer have access.")).toBeVisible();
+  await expect(page.getByText(quarantineFixture.reason, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View test case" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back to quarantine dashboard" })).toHaveAttribute(
+    "href",
+    quarantineDashboard,
+  );
+  expect(reads).toBe(3);
 });

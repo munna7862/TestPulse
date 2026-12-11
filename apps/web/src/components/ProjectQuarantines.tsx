@@ -9,6 +9,7 @@ import {
   listProjectQuarantines,
   quarantineDashboardPath,
   quarantineGroups,
+  quarantineHistoryPath,
   type QuarantineViewOptions,
 } from "../lib/quarantines";
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
@@ -82,6 +83,7 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, 
           {page.data.data.map((row) => {
             const href = testCaseDashboardPath(orgSlug, projectSlug, row.testCaseId);
             const title = row.testCaseTitle || "Untitled test case";
+            const history = quarantineHistoryPath(orgSlug, projectSlug, row.id);
             return (
               <li key={row.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
                 {selection && (
@@ -102,6 +104,16 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, 
                   </Link>
                 ) : (
                   <span className="[overflow-wrap:anywhere]">{title}</span>
+                )}
+                {history && (
+                  <Link
+                    className={`${l} block w-fit text-sm`}
+                    prefetch={false}
+                    href={history}
+                    aria-label={`View quarantine history for ${title}`}
+                  >
+                    View quarantine history
+                  </Link>
                 )}
                 <dl className="grid gap-x-2 gap-y-1 text-sm sm:grid-cols-2">
                   <div>
