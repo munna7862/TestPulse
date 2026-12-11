@@ -12,6 +12,7 @@ import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./a
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
 import { HEARTBEAT_KEY, type JobData, type JobName, type QueueClient } from "./registry";
 import { receiveRunCompletionEvent, sweepFlakyAnalyses, sweepRunCompletions } from "./run-completion";
+import { sweepStaleRuns } from "./run-reaper";
 import {
   attemptWebhookDelivery,
   cleanUpWebhookDeliveries,
@@ -27,7 +28,9 @@ export interface ProcessorDeps {
   now: () => Date;
   db?: PrismaClient;
   queue?: Pick<QueueClient, "enqueue">;
-  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew">;
+  /** `emit` is optional so callers that only push flaky changes or notifications need not provide it. */
+  realtime?: Pick<RealtimePublisher, "emitFlakyStateChange" | "emitNotificationNew"> &
+    Partial<Pick<RealtimePublisher, "emit">>;
   /** Present only when notification email can be delivered (see `notificationEmailDeps`). */
   notificationEmail?: NotificationEmailDeps;
   /** Present only when webhook secrets can be decrypted (see `webhookEncryptionKey`). */
@@ -69,6 +72,7 @@ export const processors: ProcessorMap = {
       sweepQuarantineLifecycleEvents(db, deps.queue),
       sweepAnnotationMentionEvents(db, deps.queue),
       sweepQuarantineSlaEvents(db, deps.queue),
+      sweepStaleRuns(db, deps.now(), deps.realtime),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
       ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
       ...(deps.webhooks ? [sweepWebhookDeliveries(db, deps.queue, deps.now())] : []),

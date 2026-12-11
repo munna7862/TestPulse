@@ -96,7 +96,7 @@
 | SC-ING-011 | Two shards insert the same brand-new test case concurrently | One TestCase; no error | I | FR-ING-05 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-012 | A project has open, closed, and other-project quarantines | `GET /ingest/quarantined-tests` returns only the open ones for the key's project | I | FR-ING-06 | — |
 | SC-ING-013 | A Free org starts its 501st run of the month | 429 `QUOTA_EXCEEDED`; batches for already-started runs are still accepted | I | FR-ING-07 | apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-results.acceptance.test.ts |
-| SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | — |
+| SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | apps/api/test/ingest/run-reaper.acceptance.test.ts |
 | SC-ING-015 | A second shard starts with a different `shardTotal`; a start call reuses the `externalRunId` of a completed run | `409 SHARD_MISMATCH`; `409 RUN_COMPLETED` | I | FR-ING-02 | apps/api/test/ingest/run-start.acceptance.test.ts |
 | SC-ING-016 | Migrate a database with Phase 03 identity, project, API-key, and audit rows | The run status enum and indexes are created and the existing rows survive | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts; packages/db/test/run-tenant-client.int.test.ts |
 | SC-ING-017 | Store duplicate run numbers and external IDs and delete a project | Duplicate values fail within a project, remain valid across projects, and only the deleted project's runs cascade | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts |
