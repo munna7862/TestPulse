@@ -226,6 +226,9 @@
 | SC-QUA-034 | A waiting quarantine job is lost in Redis before receipt; completed jobs are later removed | Worker recovers under the same job ID and the committed receipt prevents replay | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-domain-delivery.contract.test.ts` |
 | SC-QUA-035 | Reporter requests open quarantine fingerprints with project or sibling keys | Scoped stable fingerprints for actual open records only, never private metadata | I | FR-REP-08 | `apps/api/test/ingest/quarantined-tests.acceptance.test.ts` |
 | SC-QUA-036 | Reporter uses an empty project, invalid or expired key, or requests a different project in query | Empty list for valid scope, 401 for denied keys, 400 for unsupported query | I | FR-REP-08 | `apps/api/test/ingest/quarantined-tests.acceptance.test.ts` |
+| SC-QUA-037 | Viewer opens a case with a quarantine | Scoped record, plain-text notes, status and attributed audit render without write controls; light/dark axe passes | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-038 | Case has no quarantine or quarantine detail returns mismatched IDs | Empty state makes no detail request; mismatched detail is not rendered and can be retried | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-039 | Quarantine detail is temporarily unavailable then denied | Loading and retryable error differ; denied access removes protected content | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 
 ## ANN — Annotations
 

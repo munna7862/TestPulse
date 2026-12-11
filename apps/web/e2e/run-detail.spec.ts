@@ -555,3 +555,160 @@ test("[SC-FLK-017] distinguishes missing, empty, and stable assessments and hide
   await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
   await expect(why).toHaveCount(0);
 });
+
+const quarantineId = "01950000-0000-7000-8000-000000000225";
+const quarantineApi = `/api/v1/projects/${linkedProject}/quarantines/${quarantineId}`;
+const quarantineActor = "01950000-0000-7000-8000-000000000004";
+const quarantineFixture = {
+  id: quarantineId,
+  projectId: linkedProject,
+  testCaseId: linkedCaseId,
+  status: "RESOLVED",
+  reason: "<strong>Intermittent checkout failure</strong>",
+  assigneeId: null,
+  createdById: quarantineActor,
+  slaDueAt: startedAt,
+  createdAt: startedAt,
+  updatedAt: startedAt,
+  closedAt: startedAt,
+  closingNote: "Fixed the checkout race.",
+  warnedAt: null,
+  escalatedAt: null,
+  overdueFlaggedAt: null,
+  transitions: [
+    {
+      id: "01950000-0000-7000-8000-000000000226",
+      fromStatus: "INVESTIGATING",
+      toStatus: "RESOLVED",
+      actorUserId: quarantineActor,
+      note: "<i>Fixed the race.</i>",
+      createdAt: startedAt,
+    },
+    {
+      id: "01950000-0000-7000-8000-000000000227",
+      fromStatus: null,
+      toStatus: "ACTIVE",
+      actorUserId: null,
+      note: null,
+      createdAt: startedAt,
+    },
+  ],
+};
+const quarantineResponse = { ...ok(quarantineFixture), meta: { cursor: null, limit: 20 } };
+
+async function mockQuarantineCase(page: Page, referenced = true) {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...caseInfo,
+          latestFailure: null,
+          quarantine: referenced ? { id: quarantineId, status: "RESOLVED" } : null,
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => route.fulfill({ json: ok([]) }),
+  );
+}
+
+test("[SC-QUA-037] shows a Viewer the latest quarantine and attributed audit in both themes", async ({ page }) => {
+  await mockQuarantineCase(page);
+  const methods: string[] = [];
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      methods.push(route.request().method());
+      return route.fulfill({ json: quarantineResponse });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(panel.getByText("Resolved", { exact: true })).toBeVisible();
+  await expect(panel.getByText(quarantineFixture.reason, { exact: true })).toBeVisible();
+  await expect(panel.getByText(quarantineFixture.closingNote, { exact: true })).toBeVisible();
+  const audit = panel.getByRole("list", { name: "Recent quarantine activity" });
+  const rows = audit.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Investigating → Resolved");
+  await expect(rows.first()).toContainText(quarantineActor);
+  await expect(rows.first()).toContainText("<i>Fixed the race.</i>");
+  await expect(rows.last()).toContainText("System");
+  await expect(rows.first().locator("time")).toHaveAttribute("datetime", startedAt);
+  await expect(panel.getByRole("button")).toHaveCount(0);
+  expect(methods).toEqual(["GET"]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("[SC-QUA-038] avoids empty lookups and rejects audit data for a different case", async ({ page }) => {
+  await mockQuarantineCase(page, false);
+  let calls = 0;
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    (route) => {
+      calls++;
+      return route.fulfill({
+        json: {
+          ...quarantineResponse,
+          data: { ...quarantineFixture, testCaseId: "01950000-0000-7000-8000-000000000999" },
+        },
+      });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(panel).toContainText("No quarantine has been recorded for this test.");
+  expect(calls).toBe(0);
+  await mockQuarantineCase(page);
+  await page.reload();
+  await expect(panel.getByRole("alert")).toContainText("Couldn’t load quarantine details.");
+  await expect(panel.getByText(quarantineFixture.reason, { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Retry quarantine" })).toBeEnabled();
+  expect(calls).toBe(1);
+});
+
+test("[SC-QUA-039] shows quarantine loading and retry, and removes case details on denial", async ({ page }) => {
+  await mockQuarantineCase(page);
+  let calls = 0;
+  let release: () => void = () => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === quarantineApi,
+    async (route) => {
+      calls++;
+      if (calls === 1) {
+        await promise;
+        return route.fulfill({
+          status: 503,
+          json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Try again." } },
+        });
+      }
+      return route.fulfill({
+        status: 403,
+        json: { success: false, error: { code: "FORBIDDEN", message: "Denied." } },
+      });
+    },
+  );
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  try {
+    await expect(panel.getByRole("status")).toContainText("Loading quarantine details");
+  } finally {
+    release();
+  }
+  await expect(panel.getByRole("alert")).toContainText("Couldn’t load quarantine details.");
+  await panel.getByRole("button", { name: "Retry quarantine" }).click();
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: caseInfo.title })).toHaveCount(0);
+});
