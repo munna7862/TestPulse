@@ -122,6 +122,14 @@ export const ApiEnvSchema = z
     UNSUBSCRIBE_SIGNING_SECRET: optionalSecret.refine((value) => value === undefined || value.length >= 32, {
       message: "UNSUBSCRIBE_SIGNING_SECRET must be at least 32 characters.",
     }),
+    /**
+     * Encrypts webhook signing secrets at rest (P07-S05): 32 random bytes in base64. Outside production a fixed dev
+     * key is used when unset; in production, unset means webhooks can't be created or rotated.
+     */
+    WEBHOOK_SECRET_ENCRYPTION_KEY: optionalSecret.refine(
+      (value) => value === undefined || Buffer.from(value, "base64").length === 32,
+      { message: "WEBHOOK_SECRET_ENCRYPTION_KEY must be 32 bytes encoded as base64." },
+    ),
   })
   .superRefine((data, ctx) => {
     if (data.MAIL_TRANSPORT === "resend") {

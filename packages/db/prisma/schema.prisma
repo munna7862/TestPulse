@@ -52,6 +52,7 @@ model User {
   oauthAccounts              OAuthAccount[]
   sentInvitations            Invitation[]             @relation("InvitedBy")
   createdApiKeys             ApiKey[]                 @relation("CreatedApiKeys")
+  createdWebhooks            Webhook[]                @relation("CreatedWebhooks")
   authoredAnnotations        Annotation[]
   receivedAnnotationMentions AnnotationMentionEvent[]
   notifications              Notification[]
@@ -193,6 +194,7 @@ model Project {
   notifications               Notification[]
   notificationPreferences     NotificationPreference[]
   projectNotificationDefaults ProjectNotificationDefault[]
+  webhooks                    Webhook[]
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -508,6 +510,23 @@ model ApiKey {
 
   @@index([projectId, revokedAt])
   @@index([orgId])
+}
+
+/// Outgoing webhook (P07-S05). The signing secret is AES-256-GCM encrypted because delivery needs it to sign.
+model Webhook {
+  id               String   @id @default(uuid(7))
+  projectId        String
+  url              String
+  secretCiphertext String
+  events           String[]
+  active           Boolean  @default(true)
+  createdById      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy        User     @relation("CreatedWebhooks", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
 }
 
 /// Org-scoped append-only security audit trail (master plan §5.1, docs/database/schema.md).

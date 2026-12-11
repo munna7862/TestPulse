@@ -36,7 +36,8 @@ export function registerErrorHandling(app: FastifyInstance): void {
     }
 
     const status = typeof error.statusCode === "number" && error.statusCode >= 400 ? error.statusCode : 500;
-    if (status >= 500) {
+    // A deliberate 503 (a feature not configured on this server) keeps its status; other 5xx stay opaque.
+    if (status >= 500 && !(error instanceof ApiError && status === 503)) {
       request.log.error({ err: error }, "Unhandled error");
       return reply.status(500).send(failure("INTERNAL", "Something went wrong", request.id));
     }
