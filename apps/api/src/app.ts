@@ -17,6 +17,7 @@ import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { orgRoutes } from "./modules/orgs";
 import { projectRoutes } from "./modules/projects";
+import { annotationRoutes } from "./modules/annotations/annotation.routes";
 import { quarantineRoutes } from "./modules/quarantine/quarantine.routes";
 import { runDetailRoutes } from "./modules/runs/run-detail.routes";
 import { testCaseListRoutes } from "./modules/test-cases/test-case-list.routes";
@@ -181,6 +182,7 @@ export async function buildApp({
     await app.register(runDetailRoutes(activeDb));
     await app.register(testCaseListRoutes(activeDb));
     await app.register(testCaseHistoryRoutes(activeDb));
+    await app.register(annotationRoutes(activeDb));
     await app.register(quarantineRoutes(activeDb, realtimePublisher));
     await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));
