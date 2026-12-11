@@ -72,3 +72,44 @@ export const QuarantineDetailResponseSchema = z.strictObject({
   }),
   meta: z.strictObject({ cursor: z.uuid().nullable(), limit: z.int().min(1).max(100) }),
 });
+
+const QuarantineMarkerFilterSchema = z.enum(["true", "false"]).transform((value) => value === "true");
+
+export const ProjectQuarantineListParamsSchema = z.strictObject({ projectId: ProjectIdSchema });
+
+export const QuarantineListQuerySchema = z.strictObject({
+  status: QuarantineStatusSchema.optional(),
+  assigneeId: z.union([z.uuid(), z.literal("unassigned")]).optional(),
+  overdue: QuarantineMarkerFilterSchema.optional(),
+  escalated: QuarantineMarkerFilterSchema.optional(),
+  cursor: z.uuid().optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d{0,2}$/u)
+    .transform(Number)
+    .pipe(z.int().max(100))
+    .default(25),
+});
+
+export type QuarantineListQuery = z.infer<typeof QuarantineListQuerySchema>;
+
+export const QuarantineListItemSchema = z.strictObject({
+  id: z.uuid(),
+  projectId: ProjectIdSchema,
+  testCaseId: z.uuid(),
+  testCaseTitle: z.string().max(1024),
+  status: QuarantineStatusSchema,
+  assigneeId: z.uuid().nullable(),
+  createdAt: z.iso.datetime(),
+  closedAt: z.iso.datetime().nullable(),
+  slaDueAt: z.iso.datetime(),
+  warnedAt: z.iso.datetime().nullable(),
+  escalatedAt: z.iso.datetime().nullable(),
+  overdueFlaggedAt: z.iso.datetime().nullable(),
+});
+
+export const QuarantineListResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.array(QuarantineListItemSchema).max(100),
+  meta: z.strictObject({ cursor: z.uuid().nullable(), limit: z.int().min(1).max(100) }),
+});
