@@ -29,6 +29,7 @@ erDiagram
   TestCase ||--o{ TestResult : "results of"
   TestCase ||--o{ QuarantineRecord : quarantined
   TestCase ||--o{ Annotation : discussed
+  Annotation ||--o{ AnnotationMentionEvent : records
   TestCase ||--o{ TestCaseDailyMetric : aggregates
   QuarantineRecord ||--o{ QuarantineTransition : history
   Webhook ||--o{ WebhookDelivery : deliveries
@@ -42,7 +43,7 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | Global (identity) | `User`, `OAuthAccount`, `Session`, `VerificationToken` | — (scoped by `userId`) | `systemDb` inside the auth modules only |
 | Org-scoped | `Organization`¹, `OrgMember`, `Invitation`, `Project`, `AuditEvent`, `Notification`² | `orgId` | `createTenantDb({ orgId })` |
-| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `TestResultBatch`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
+| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `TestResultBatch`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `AnnotationMentionEvent`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
 
 ¹ `Organization` is looked up by membership, never by a raw ID from the client alone.
 ² `Notification` is additionally filtered by `userId = current user`.
@@ -72,7 +73,8 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `TestResultBatch` | `(projectId, runId, batchId)` | | Receipt for an accepted batch, deleted with the run |
 | `QuarantineRecord` | partial `(testCaseId) WHERE status IN ('ACTIVE','INVESTIGATING')` | `(projectId, status)`, `(status, slaDueAt)` | Partial index created in raw SQL migration |
 | `QuarantineTransition` | — | `(quarantineId, createdAt)` | Append-only |
-| `Annotation` | — | `(projectId, testCaseId, createdAt, id)`, `(authorId)` | Soft delete; parent case/project purge cascades |
+| `Annotation` | `(projectId, id)` | `(projectId, testCaseId, createdAt, id)`, `(authorId)` | Soft delete; parent case/project purge cascades |
+| `AnnotationMentionEvent` | `(annotationId, recipientId)` | `(domainReceivedAt, createdAt, id)`, `(projectId, annotationId)`, `(recipientId)` | Stable event ID; parent annotation or recipient purge cascades |
 | `Notification` | `(userId, dedupeKey)` | `(userId, readAt, createdAt)` | `dedupeKey = eventId:type` |
 | `NotificationPreference` | `(userId, projectId, eventType)` | — | |
 | `Webhook` | — | `projectId` | `secretCiphertext` (AES-256-GCM) |
@@ -80,6 +82,10 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `AuditEvent` | — | `(orgId, createdAt)` | Append-only |
 | `ProjectDailyMetric` | `(projectId, date, branch)` | — | `branch = '*'` row for the all-branches total |
 | `TestCaseDailyMetric` | `(testCaseId, date)` | `(projectId, date)` | |
+
+Mention event records contain IDs and dates only. The composite annotation foreign key keeps the event in
+the annotation’s project. A pending event is not authorization to contact a recipient: production resolution
+and delivery must use active membership in that project’s workspace.
 
 Annotation bodies are plain stored text (1–5,000 characters). The composite project/case foreign key
 prevents cross-project references. Author attribution survives membership removal; a physical user deletion

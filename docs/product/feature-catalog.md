@@ -141,7 +141,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-ANN-01 | Comments on test cases (create/edit/delete own; Admin+ delete any) | P06-S03 | SC-ANN-001, SC-ANN-002 | Planned |
 | FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008 | Planned |
-| FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004 | Planned |
+| FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016 | Planned |
 | FR-ANN-04 | User labels on test cases | P06-S03 | SC-ANN-005 | Planned |
 | FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003 | Planned |
 

@@ -56,12 +56,13 @@ describe("tenant scope rules", () => {
     expect(() => scopeFor("BrandNewModel")).toThrow(/no isolation class/);
   });
 
-  it("classifies every model of master plan §5", () => {
-    // Master plan §5 plus the flaky state-change delivery record.
-    expect(Object.keys(MODEL_SCOPE)).toHaveLength(26);
+  it("classifies master plan models and internal event records", () => {
+    // Master plan §5 plus the internal flaky-state and annotation mention event records.
+    expect(Object.keys(MODEL_SCOPE)).toHaveLength(27);
     expect(scopeFor("TestRunShard")).toBe("project");
     expect(scopeFor("TestResultBatch")).toBe("project");
     expect(scopeFor("FlakyStateChange")).toBe("project");
+    expect(scopeFor("AnnotationMentionEvent")).toBe("project");
   });
 
   it("scopes shard enrollment through its project delegate", () => {

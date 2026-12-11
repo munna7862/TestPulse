@@ -37,22 +37,23 @@ enum OAuthProvider {
 
 /// Global (identity) table — accessed via systemDb in auth modules only.
 model User {
-  id                  String              @id @default(uuid(7))
-  email               String              @unique
-  emailVerifiedAt     DateTime?
-  passwordHash        String?
-  name                String
-  avatarUrl           String?
-  deletedAt           DateTime?
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
-  memberships         OrgMember[]
-  sessions            Session[]
-  verificationTokens  VerificationToken[]
-  oauthAccounts       OAuthAccount[]
-  sentInvitations     Invitation[]        @relation("InvitedBy")
-  createdApiKeys      ApiKey[]            @relation("CreatedApiKeys")
-  authoredAnnotations Annotation[]
+  id                         String                   @id @default(uuid(7))
+  email                      String                   @unique
+  emailVerifiedAt            DateTime?
+  passwordHash               String?
+  name                       String
+  avatarUrl                  String?
+  deletedAt                  DateTime?
+  createdAt                  DateTime                 @default(now())
+  updatedAt                  DateTime                 @updatedAt
+  memberships                OrgMember[]
+  sessions                   Session[]
+  verificationTokens         VerificationToken[]
+  oauthAccounts              OAuthAccount[]
+  sentInvitations            Invitation[]             @relation("InvitedBy")
+  createdApiKeys             ApiKey[]                 @relation("CreatedApiKeys")
+  authoredAnnotations        Annotation[]
+  receivedAnnotationMentions AnnotationMentionEvent[]
 }
 
 /// Global (identity) table — OAuth accounts linked to users.
@@ -428,8 +429,28 @@ model Annotation {
   testCase         TestCase  @relation(fields: [projectId, testCaseId], references: [projectId, id], onDelete: Cascade, onUpdate: Restrict)
   author           User?     @relation(fields: [authorId], references: [id], onDelete: SetNull, onUpdate: Restrict)
 
+  mentionEvents AnnotationMentionEvent[]
+
+  @@unique([projectId, id])
   @@index([projectId, testCaseId, createdAt, id])
   @@index([authorId])
+}
+
+/// Committed source of annotation.mentioned; recipient membership is resolved by the producer and rechecked before delivery.
+model AnnotationMentionEvent {
+  id               String     @id @default(uuid(7))
+  projectId        String
+  annotationId     String
+  recipientId      String
+  createdAt        DateTime   @default(now())
+  domainReceivedAt DateTime?
+  annotation       Annotation @relation(fields: [projectId, annotationId], references: [projectId, id], onDelete: Cascade, onUpdate: Restrict)
+  recipient        User       @relation(fields: [recipientId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([annotationId, recipientId])
+  @@index([projectId, annotationId])
+  @@index([recipientId])
+  @@index([domainReceivedAt, createdAt, id])
 }
 
 model TestResult {
