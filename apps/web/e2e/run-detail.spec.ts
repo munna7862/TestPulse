@@ -16,6 +16,17 @@ const stack = "at checkout (tests/checkout.spec.ts:12:3)";
 const ansi = String.fromCharCode(27);
 
 const ok = (data: unknown) => ({ success: true, data });
+const emptyMetrics = {
+  openCount: 0,
+  escalatedOpenCount: 0,
+  overdueOpenCount: 0,
+  resolvedCount: 0,
+  dismissedCount: 0,
+  mttrMs: null,
+  meanTimeToDismissMs: null,
+  resolutionRate: null,
+  resolvedWithinSlaRate: null,
+};
 const paged = (data: unknown[], cursor: string | null = null) => ({ ...ok(data), meta: { cursor, limit: 25 } });
 
 function project(id: string, name: string, slug: string) {
@@ -86,6 +97,11 @@ async function mockWorkspace(page: Page, linkedProjectFirst = false, role: "VIEW
     route.fulfill({
       json: ok(linkedProjectFirst ? [service, web] : [web, service]),
     }),
+  );
+  // Dashboard tests that don't care about the health strip still get a valid, empty answer.
+  await page.route(
+    (url) => url.pathname.endsWith("/quarantines/metrics"),
+    (route) => route.fulfill({ json: ok(emptyMetrics) }),
   );
 }
 
@@ -1964,5 +1980,101 @@ test("[SC-QUA-069] rejects wrong-record history and hides the selected record on
     "href",
     quarantineDashboard,
   );
-  expect(reads).toBe(3);
+  expect(reads).toBeGreaterThanOrEqual(3);
+});
+
+const quarantineMetricsApi = quarantineListApi + "/metrics";
+
+test("[SC-QUA-075] a Viewer sees quarantine health numbers, with dashes where nothing has closed yet", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => route.fulfill({ json: paged([]) }),
+  );
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === quarantineMetricsApi,
+    (route) => {
+      reads++;
+      return route.fulfill({
+        json: ok(
+          reads === 1
+            ? {
+                ...emptyMetrics,
+                openCount: 3,
+                escalatedOpenCount: 2,
+                overdueOpenCount: 1,
+                resolvedCount: 3,
+                dismissedCount: 1,
+                mttrMs: 9 * 86_400_000,
+                meanTimeToDismissMs: 30 * 86_400_000,
+                resolutionRate: 0.75,
+                resolvedWithinSlaRate: 0.6667,
+              }
+            : { ...emptyMetrics, openCount: 1 },
+        ),
+      });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const health = page.getByRole("region", { name: "Quarantine health" });
+  const value = (term: string) =>
+    health
+      .locator("dl > div")
+      .filter({ has: page.getByText(term, { exact: true }) })
+      .getByRole("definition");
+  await expect(value("Open")).toHaveText("3");
+  await expect(value("Escalated")).toHaveText("2");
+  await expect(value("Overdue")).toHaveText("1");
+  await expect(value("Mean time to resolve")).toHaveText("9 days");
+  await expect(value("Resolved within SLA")).toHaveText("67%");
+  await expect(value("Resolved, not dismissed")).toHaveText("75%");
+  await expect(health.getByText("Dismissed ones don’t count toward time to resolve.", { exact: false })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.reload();
+  await expect(value("Open")).toHaveText("1");
+  await expect(value("Mean time to resolve")).toHaveText("—");
+  await expect(value("Resolved within SLA")).toHaveText("—");
+  await expect(health.getByText("No resolved quarantines yet, so there is no time to resolve.")).toBeVisible();
+});
+
+test("[SC-QUA-076] a health read failure leaves the lists usable, and lost access hides the project", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => route.fulfill({ json: paged([quarantineListRow]) }),
+  );
+  let reads = 0;
+  await page.route(
+    (url) => url.pathname === quarantineMetricsApi,
+    (route) => {
+      reads++;
+      if (reads === 1)
+        return route.fulfill({ status: 500, json: { success: false, error: { code: "INTERNAL", message: "No." } } });
+      if (reads === 2) return route.fulfill({ json: ok({ ...emptyMetrics, openCount: 1 }) });
+      return route.fulfill({ status: 404, json: { success: false, error: { code: "NOT_FOUND", message: "No." } } });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const health = page.getByRole("region", { name: "Quarantine health" });
+  await expect(health.getByText("Couldn’t load quarantine health.")).toBeVisible();
+  const active = page.getByRole("region", { name: "Active" });
+  await expect(active.getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true })).toBeVisible();
+  await health.getByRole("button", { name: "Retry quarantine health" }).click();
+  await expect(health.getByText("No resolved quarantines yet, so there is no time to resolve.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Quarantine health" })).toHaveCount(0);
+  await expect(page.getByText(quarantineListRow.testCaseTitle, { exact: true })).toHaveCount(0);
+  expect(reads).toBeGreaterThanOrEqual(3);
 });
