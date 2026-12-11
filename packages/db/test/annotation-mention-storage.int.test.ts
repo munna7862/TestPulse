@@ -1,3 +1,4 @@
+import { findPendingAnnotationMentionEvents } from "../src/pending-annotation-mention-events";
 import { expect, it } from "vitest";
 import { createTenantDb } from "../src/tenant-client";
 import { TenantScopeError } from "../src/tenant-scope";
@@ -85,4 +86,29 @@ it("[SC-ANN-015] removes mention records after case purge or permanent recipient
   await database.db.user.delete({ where: { id: recipient.id } });
   await expect(sibling.scoped.annotationMentionEvent.count()).resolves.toBe(0);
   await expect(sibling.scoped.annotation.count()).resolves.toBe(1);
+});
+
+it("[SC-NOT-002] lists only undelivered mention events in live projects, oldest first, for redelivery", async () => {
+  const { db } = database;
+  const { own, sibling, foreign, recipient } = await fixture("mention-pending");
+  const event = (note: typeof own, createdAt: Date) =>
+    note.scoped.annotationMentionEvent.create({
+      data: { projectId: note.projectId, annotationId: note.id, recipientId: recipient.id, createdAt },
+    });
+  const later = await event(own, new Date(now.getTime() + 60_000));
+  const earlier = await event(sibling, now);
+  const delivered = await event(foreign, now);
+  await db.annotationMentionEvent.update({ where: { id: delivered.id }, data: { domainReceivedAt: now } });
+  const mine = async () =>
+    (await findPendingAnnotationMentionEvents(db)).filter(({ data }) =>
+      [own.projectId, sibling.projectId, foreign.projectId].includes(data.projectId),
+    );
+
+  const pending = await mine();
+  expect(pending.map(({ data }) => data.eventId)).toEqual([earlier.id, later.id]);
+  expect(pending[0]?.name).toBe("annotation.mentioned");
+  expect(pending[0]?.data.projectId).toBe(sibling.projectId);
+
+  await db.project.update({ where: { id: sibling.projectId }, data: { deletedAt: now } });
+  expect((await mine()).map(({ data }) => data.eventId)).toEqual([later.id]);
 });
