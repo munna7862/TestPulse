@@ -56,10 +56,11 @@ Legend: **W** = apps/web, **A** = apps/api (server and in-process workers), **T*
 
 | Variable | Used by | Notes |
 | :--- | :--- | :--- |
-| `MAIL_TRANSPORT` | A | `console` (default in dev/test) \| `file` \| `resend` \| `smtp` |
-| `MAIL_FROM` | A | e.g. `TestPulse <noreply@…>` |
-| `RESEND_API_KEY` (S) | A | When `MAIL_TRANSPORT=resend` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (S) | A | When `MAIL_TRANSPORT=smtp` |
+| `MAIL_TRANSPORT` | A | `console` (default) \| `resend`. `console` prints mail to stdout and withholds links in production. `file` and `smtp` are planned and not accepted yet |
+| `MAIL_FROM` | A | Required for `resend`, e.g. `TestPulse <noreply@…>`; the domain must be verified in Resend |
+| `RESEND_API_KEY` (S) | A | Required for `resend` |
+| `MAIL_PROVIDER_TIMEOUT_MS` | A | Default `10000`. Upper bound for one call to the mail provider |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` (S) | A | Planned for `MAIL_TRANSPORT=smtp`; not read yet |
 
 ## Observability
 

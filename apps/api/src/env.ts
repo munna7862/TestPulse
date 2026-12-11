@@ -108,8 +108,31 @@ export const ApiEnvSchema = z
      * so response time cannot reveal whether an account exists (ADR-005 §9). 0 disables the floor.
      */
     AUTH_GENERIC_RESPONSE_MIN_MS: z.coerce.number().int().min(0).max(10_000).default(250),
+    /** How account email (verification, password reset, invitations) is delivered. `file` and `smtp` are not built yet. */
+    MAIL_TRANSPORT: z.enum(["console", "resend"]).default("console"),
+    /** Sender shown on account email, e.g. `TestPulse <noreply@example.com>`. Required for `resend`. */
+    MAIL_FROM: optionalSecret,
+    RESEND_API_KEY: optionalSecret,
+    /** Upper bound for one call to the mail provider. */
+    MAIL_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(10_000),
   })
   .superRefine((data, ctx) => {
+    if (data.MAIL_TRANSPORT === "resend") {
+      if (!data.RESEND_API_KEY) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["RESEND_API_KEY"],
+          message: "RESEND_API_KEY is required when MAIL_TRANSPORT=resend.",
+        });
+      }
+      if (!data.MAIL_FROM) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["MAIL_FROM"],
+          message: "MAIL_FROM is required when MAIL_TRANSPORT=resend.",
+        });
+      }
+    }
     if (data.NODE_ENV !== "production") return;
     if (data.JWT_ACCESS_SECRET === DEV_JWT_ACCESS_SECRET || data.JWT_ACCESS_SECRET.length < 32) {
       ctx.addIssue({
