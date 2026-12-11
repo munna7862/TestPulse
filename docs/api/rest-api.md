@@ -151,6 +151,19 @@ API key behavior (S-008a; schemas in `packages/shared/src/api/api-keys.ts`):
 - `DELETE /projects/:projectId/api-keys/:keyId` (Admin+) immediately sets `revokedAt` (`204`; missing/cross-project/already-revoked/malformed → `404`).
 - Ingestion routes (`/ingest/*`) ignore session cookies and authenticate exclusively via `Authorization: Bearer tp_live_<...>` (`createApiKeyAuthHook`), resolving `{ orgId, projectId, apiKeyId }`, returning `401 INVALID_API_KEY` on missing/unknown/revoked/expired/soft-deleted tenant keys, throttling `lastUsedAt` writes to at most once per minute per key, and applying fail-open per-key and per-project rate limits (`429 RATE_LIMITED` + `Retry-After`). All non-ingest routes return `401 UNAUTHENTICATED` when given an API key.
 
+#### Update a quarantine
+
+`PATCH /projects/:projectId/quarantines/:quarantineId` requires a Member or higher in the owning organization.
+
+- Assign with `{ "assigneeId": "<user UUID>" }` or clear the assignment with `{ "assigneeId": null }`.
+  An eligible assignee is an active Member, Admin, or Owner in the same organization. Assigning while ACTIVE starts investigation.
+- Change state with `{ "status": "INVESTIGATING" }` or use `RESOLVED` / `DISMISSED` with a nonblank `note` (up to 1000
+  characters after trimming). A state change can also supply `assigneeId`. Unknown fields are rejected.
+- Returns 200 with the record, including nullable `assigneeId`, `closedAt`, and `closingNote`. Invalid input is 400;
+  inaccessible projects or records are 404; Viewers receive 403; illegal transitions such as reopening are 409.
+- A committed change triggers a lean project event. A repeated assignment that changes nothing does not publish.
+  Event delivery failure does not undo a committed change.
+
 ### Ingestion (API key)
 
 See [`ingestion.md`](ingestion.md): `POST /ingest/runs`, `POST /ingest/runs/:runId/results`, `POST /ingest/runs/:runId/complete`, `GET /ingest/quarantined-tests`, `GET /ingest/runs/:runId/summary`. Role **K** only; session cookies are ignored on these routes.
