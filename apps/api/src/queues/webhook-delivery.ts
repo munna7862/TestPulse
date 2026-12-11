@@ -1,11 +1,19 @@
-import { createTenantDb, findDueWebhookDeliveries, type PrismaClient } from "@testpulse/db";
-import type { WebhookDeliveryJob } from "@testpulse/shared";
+import {
+  createTenantDb,
+  deleteWebhookDeliveriesBefore,
+  findDueWebhookDeliveries,
+  type PrismaClient,
+  type TenantDb,
+} from "@testpulse/db";
+import { WEBHOOK_DELIVERY_RETENTION_DAYS, type WebhookDeliveryJob } from "@testpulse/shared";
 import { decryptSecret } from "../lib/secret-box";
 import { sendWebhook, type WebhookRequest, type WebhookResponse } from "../modules/webhooks/webhook-sender";
 import { signWebhookPayload } from "../modules/webhooks/webhook-signature";
 import type { QueueClient } from "./registry";
 
 export const MAX_WEBHOOK_ATTEMPTS = 5;
+/** Failed attempts in a row, across deliveries, that turn a webhook off. */
+export const WEBHOOK_DISABLE_AFTER_FAILURES = 20;
 /** Wait before attempts 2 to 5. */
 export const WEBHOOK_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000] as const;
 /** A claimed attempt holds the row this long, longer than the 10 second request limit. */
@@ -26,6 +34,11 @@ export async function sweepWebhookDeliveries(
     await queue.enqueue("webhook.deliver", data, { jobId: `webhook.deliver_${data.deliveryId}_${attempt}` });
   }
   return due.length;
+}
+
+/** Daily cleanup: the delivery log keeps 30 days. */
+export async function cleanUpWebhookDeliveries(db: PrismaClient, now: Date): Promise<number> {
+  return deleteWebhookDeliveriesBefore(db, new Date(now.getTime() - WEBHOOK_DELIVERY_RETENTION_DAYS * 86_400_000));
 }
 
 export type WebhookAttemptOutcome = "delivered" | "retrying" | "failed" | "skipped";
@@ -59,7 +72,7 @@ export async function attemptWebhookDelivery(
       eventType: true,
       payload: true,
       attempt: true,
-      webhook: { select: { url: true, secretCiphertext: true } },
+      webhook: { select: { id: true, url: true, secretCiphertext: true } },
     },
   });
   if (!delivery) return "skipped";
@@ -105,5 +118,52 @@ export async function attemptWebhookDelivery(
       ...(outcome === "retrying" ? { nextAttemptAt: retryAt } : {}),
     },
   });
+  if (result.ok) {
+    await tenant.webhook.updateMany({
+      where: { id: delivery.webhook.id, consecutiveFailures: { gt: 0 } },
+      data: { consecutiveFailures: 0 },
+    });
+  } else {
+    await countWebhookFailure(tenant, job, delivery.webhook, now);
+  }
   return outcome;
+}
+
+/**
+ * Adds a failed attempt to the webhook's run of failures. The attempt that reaches 20 turns the webhook off and tells
+ * the project's admins in the app; its pending deliveries wait until an admin turns it back on.
+ */
+async function countWebhookFailure(
+  tenant: TenantDb,
+  job: WebhookDeliveryJob,
+  webhook: { id: string; url: string },
+  now: Date,
+): Promise<void> {
+  await tenant.$transaction(async (tx) => {
+    await tx.webhook.updateMany({ where: { id: webhook.id }, data: { consecutiveFailures: { increment: 1 } } });
+    const { count } = await tx.webhook.updateMany({
+      where: { id: webhook.id, active: true, consecutiveFailures: { gte: WEBHOOK_DISABLE_AFTER_FAILURES } },
+      data: { active: false },
+    });
+    if (!count) return;
+    const admins = await tx.orgMember.findMany({
+      where: { orgId: job.orgId, role: { in: ["OWNER", "ADMIN"] } },
+      select: { userId: true },
+    });
+    const host = new URL(webhook.url).host;
+    await tx.notification.createMany({
+      data: admins.map(({ userId }) => ({
+        orgId: job.orgId,
+        projectId: job.projectId,
+        userId,
+        type: "webhook.disabled",
+        title: "A webhook was turned off",
+        body: `Deliveries to ${host} failed ${WEBHOOK_DISABLE_AFTER_FAILURES} times in a row. Check the endpoint, then turn the webhook back on.`,
+        linkPath: "/settings/project",
+        dedupeKey: `webhook.disabled:${webhook.id}:${now.getTime()}`,
+        emailHandledAt: now,
+      })),
+      skipDuplicates: true,
+    });
+  });
 }
