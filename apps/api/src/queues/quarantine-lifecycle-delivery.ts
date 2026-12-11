@@ -1,4 +1,5 @@
 import { createTenantDb, findPendingQuarantineLifecycleEvents, type PrismaClient } from "@testpulse/db";
+import { notifyQuarantineLifecycle } from "../modules/notifications/quarantine-lifecycle-notifications";
 import type { JobData, QueueClient } from "./registry";
 
 type QuarantineJobName = "quarantine.created" | "quarantine.closed";
@@ -9,16 +10,20 @@ export async function receiveQuarantineLifecycleEvent(
   name: QuarantineJobName,
   now: Date,
 ): Promise<void> {
-  await createTenantDb(db, data).quarantineTransition.updateMany({
-    where: {
-      id: data.eventId,
-      project: { orgId: data.orgId, deletedAt: null, org: { deletedAt: null } },
-      domainReceivedAt: null,
-      ...(name === "quarantine.created"
-        ? { fromStatus: null, toStatus: "ACTIVE" }
-        : { fromStatus: { in: ["ACTIVE", "INVESTIGATING"] }, toStatus: { in: ["RESOLVED", "DISMISSED"] } }),
-    },
-    data: { domainReceivedAt: now },
+  // Receipt and notification commit together, so a retry redoes both and a late duplicate does neither.
+  await createTenantDb(db, data).$transaction(async (tx) => {
+    const { count } = await tx.quarantineTransition.updateMany({
+      where: {
+        id: data.eventId,
+        project: { orgId: data.orgId, deletedAt: null, org: { deletedAt: null } },
+        domainReceivedAt: null,
+        ...(name === "quarantine.created"
+          ? { fromStatus: null, toStatus: "ACTIVE" }
+          : { fromStatus: { in: ["ACTIVE", "INVESTIGATING"] }, toStatus: { in: ["RESOLVED", "DISMISSED"] } }),
+      },
+      data: { domainReceivedAt: now },
+    });
+    if (count) await notifyQuarantineLifecycle(tx, data, name);
   });
 }
 

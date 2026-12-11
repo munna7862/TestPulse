@@ -1,4 +1,5 @@
 import type { TenantTransaction } from "@testpulse/db";
+import { clipNotificationText, readQuarantineNotificationContext } from "./quarantine-notification-context";
 
 export type QuarantineSlaNotificationType =
   "quarantine.sla_warning" | "quarantine.sla_escalated" | "quarantine.overdue";
@@ -9,7 +10,6 @@ interface QuarantineSlaScope {
   projectId: string;
 }
 
-const TEXT_LIMIT = 200;
 const ADMIN_ROLES = ["OWNER", "ADMIN"] as const;
 
 /** Default routing table (P07-S01 task 3) until notification preferences exist. */
@@ -31,8 +31,6 @@ const ROUTES = {
   },
 } as const satisfies Record<QuarantineSlaNotificationType, unknown>;
 
-const clip = (text: string) => (text.length > TEXT_LIMIT ? `${text.slice(0, TEXT_LIMIT - 1)}…` : text);
-
 /**
  * Creates the in-app notifications for one SLA marker event inside the caller's tenant transaction. Recipients are
  * re-read as current org members, so a removed assignee or admin is never notified, and the
@@ -43,14 +41,7 @@ export async function notifyQuarantineSla(
   scope: QuarantineSlaScope,
   type: QuarantineSlaNotificationType,
 ): Promise<number> {
-  const record = await tx.quarantineRecord.findFirst({
-    where: { id: scope.quarantineId, projectId: scope.projectId },
-    select: {
-      assigneeId: true,
-      testCase: { select: { title: true } },
-      project: { select: { name: true, slug: true, org: { select: { slug: true } } } },
-    },
-  });
+  const record = await readQuarantineNotificationContext(tx, scope);
   if (!record) return 0;
 
   const route = ROUTES[type];
@@ -67,7 +58,6 @@ export async function notifyQuarantineSla(
   const recipients = [...new Set(members.map((member) => member.userId))];
   if (!recipients.length) return 0;
 
-  const { project } = record;
   const { count } = await tx.notification.createMany({
     data: recipients.map((userId) => ({
       orgId: scope.orgId,
@@ -75,8 +65,8 @@ export async function notifyQuarantineSla(
       userId,
       type,
       title: route.title,
-      body: clip(route.body(record.testCase.title, project.name)),
-      linkPath: `/o/${project.org.slug}/p/${project.slug}/quarantines/${scope.quarantineId}`,
+      body: clipNotificationText(route.body(record.testTitle, record.projectName)),
+      linkPath: record.linkPath,
       dedupeKey: `${scope.quarantineId}:${type}`,
     })),
     skipDuplicates: true,
