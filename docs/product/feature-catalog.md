@@ -153,7 +153,7 @@
 | FR-NOT-02 | In-app notification center (unread count, mark read, click-through) | P07-S01 | SC-NOT-003, SC-NOT-010, SC-NOT-011, SC-NOT-012, SC-NOT-013, SC-NOT-014, SC-NOT-015, SC-E2E-005 | In progress |
 | FR-NOT-03 | Queued templated email with retries and idempotency | P07-S02 | SC-NOT-004, SC-NOT-016, SC-NOT-019 | In progress |
 | FR-NOT-04 | One-click unsubscribe (security emails exempt) | P07-S02 | SC-NOT-005, SC-NOT-017, SC-NOT-018 | In progress |
-| FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021 | In progress |
+| FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021, SC-NOT-022, SC-NOT-023, SC-NOT-024 | In progress |
 | FR-NOT-06 | Digests for noisy events; critical events never delayed | P07-S03 | SC-NOT-007 | Planned |
 | FR-NOT-07 | Quiet hours, volume indicator | — | — | Deferred |
 

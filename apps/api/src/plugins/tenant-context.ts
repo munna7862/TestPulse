@@ -101,6 +101,8 @@ export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
   // A member reads and changes only their own preferences, so read access to the project is enough.
   policyEntry("GET", "/api/v1/projects/:projectId/notification-preferences", "project.read"),
   policyEntry("PUT", "/api/v1/projects/:projectId/notification-preferences", "project.read"),
+  policyEntry("GET", "/api/v1/projects/:projectId/notification-defaults", "project.read"),
+  policyEntry("PUT", "/api/v1/projects/:projectId/notification-defaults", "notificationDefaults.manage"),
 ];
 
 export interface NonTenantRouteEntry {

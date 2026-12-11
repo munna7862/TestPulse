@@ -38,17 +38,40 @@ async function assertActiveProject(tx: TenantTx, scope: Scope) {
   if (!project) throw new ApiError(404, "Project not found.", "NOT_FOUND");
 }
 
-async function readOwn(tx: TenantTx, scope: Scope): Promise<NotificationPreference[]> {
-  const rows = await tx.notificationPreference.findMany({
-    where: { projectId: scope.projectId, userId: scope.userId },
+async function projectDefaults(tx: TenantTx, projectId: string) {
+  const rows = await tx.projectNotificationDefault.findMany({
+    where: { projectId },
     select: { eventType: true, channels: true },
   });
-  const chosen = new Map(rows.map((row) => [row.eventType, row.channels]));
+  return new Map(rows.map((row) => [row.eventType, row.channels]));
+}
+
+/** The project's defaults for every type: its own choice where an admin set one, else the built-in defaults. */
+async function readProjectDefaults(tx: TenantTx, projectId: string): Promise<NotificationPreference[]> {
+  const chosen = await projectDefaults(tx, projectId);
   return NOTIFICATION_EVENT_TYPES.map((eventType) => {
     const channels = chosen.get(eventType);
     return channels
       ? { eventType, channels: ordered(channels), isDefault: false }
       : { eventType, channels: [...DEFAULT_NOTIFICATION_CHANNELS], isDefault: true };
+  });
+}
+
+/** The member's channels for every type; `isDefault` types follow the project defaults. */
+async function readOwn(tx: TenantTx, scope: Scope): Promise<NotificationPreference[]> {
+  const [rows, defaults] = await Promise.all([
+    tx.notificationPreference.findMany({
+      where: { projectId: scope.projectId, userId: scope.userId },
+      select: { eventType: true, channels: true },
+    }),
+    readProjectDefaults(tx, scope.projectId),
+  ]);
+  const chosen = new Map(rows.map((row) => [row.eventType, row.channels]));
+  return defaults.map(({ eventType, channels: fallback }) => {
+    const channels = chosen.get(eventType);
+    return channels
+      ? { eventType, channels: ordered(channels), isDefault: false }
+      : { eventType, channels: fallback, isDefault: true };
   });
 }
 
@@ -81,5 +104,31 @@ export function updateNotificationPreferences(db: PrismaClient, scope: Scope, bo
       })),
     });
     return { success: true as const, data: await readOwn(tx, scope) };
+  });
+}
+
+/** The project's notification defaults (any member may read them, so the settings page can show what applies). */
+export function readNotificationDefaults(db: PrismaClient, scope: Scope) {
+  return createTenantDb(db, scope).$transaction(async (tx) => {
+    await assertActiveProject(tx, scope);
+    return { success: true as const, data: await readProjectDefaults(tx, scope.projectId) };
+  });
+}
+
+/** Sets the project's defaults for the listed types (Admin+, enforced by the route policy). */
+export function updateNotificationDefaults(db: PrismaClient, scope: Scope, body: UpdateNotificationPreferencesBody) {
+  return createTenantDb(db, scope).$transaction(async (tx) => {
+    await assertActiveProject(tx, scope);
+    await tx.projectNotificationDefault.deleteMany({
+      where: { projectId: scope.projectId, eventType: { in: body.preferences.map((item) => item.eventType) } },
+    });
+    await tx.projectNotificationDefault.createMany({
+      data: body.preferences.map((item) => ({
+        projectId: scope.projectId,
+        eventType: item.eventType,
+        channels: ordered(item.channels),
+      })),
+    });
+    return { success: true as const, data: await readProjectDefaults(tx, scope.projectId) };
   });
 }
