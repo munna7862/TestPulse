@@ -1,4 +1,4 @@
-import { createTenantDb, type PrismaClient } from "@testpulse/db";
+import { createTenantDb, recomputeOpenQuarantineSlaDueAt, type PrismaClient } from "@testpulse/db";
 import {
   checkLimit,
   type CreateProjectBody,
@@ -139,18 +139,25 @@ export class ProjectService {
         : flakyThreshold !== undefined && flakyWindow === undefined
           ? { flakyWindow: { gt: flakyThreshold } }
           : undefined;
-    const { count } = await tenant.project.updateMany({
-      where: { ...allowed, ...currentSettingsGuard },
-      data: {
-        ...(body.name === undefined ? {} : { name: body.name }),
-        ...(body.description === undefined ? {} : { description: body.description }),
-        ...(body.defaultBranch === undefined ? {} : { defaultBranch: body.defaultBranch }),
-        ...(body.slaDays === undefined ? {} : { slaDays: body.slaDays }),
-        ...(body.retentionDays === undefined ? {} : { retentionDays: body.retentionDays }),
-        ...(flakyWindow === undefined ? {} : { flakyWindow }),
-        ...(flakyThreshold === undefined ? {} : { flakyThreshold }),
-        ...(trackedBranches === undefined ? {} : { trackedBranches }),
-      },
+    const { count } = await tenant.$transaction(async (tx) => {
+      const updated = await tx.project.updateMany({
+        where: { ...allowed, ...currentSettingsGuard },
+        data: {
+          ...(body.name === undefined ? {} : { name: body.name }),
+          ...(body.description === undefined ? {} : { description: body.description }),
+          ...(body.defaultBranch === undefined ? {} : { defaultBranch: body.defaultBranch }),
+          ...(body.slaDays === undefined ? {} : { slaDays: body.slaDays }),
+          ...(body.retentionDays === undefined ? {} : { retentionDays: body.retentionDays }),
+          ...(flakyWindow === undefined ? {} : { flakyWindow }),
+          ...(flakyThreshold === undefined ? {} : { flakyThreshold }),
+          ...(trackedBranches === undefined ? {} : { trackedBranches }),
+        },
+      });
+      // Same transaction and project row lock as the setting, so open quarantines never keep a stale due date.
+      if (updated.count === 1 && body.slaDays !== undefined) {
+        await recomputeOpenQuarantineSlaDueAt(tx, { projectId: projectIdOf(ctx) }, body.slaDays, new Date());
+      }
+      return updated;
     });
     if (count !== 1) {
       if (currentSettingsGuard && (await tenant.project.count({ where: allowed })) === 1) {

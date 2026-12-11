@@ -1,6 +1,7 @@
 export { checkDatabase, createPrismaClient, disconnectSystemDb, getSystemDb, type PrismaClient } from "./client";
 export { assessFinalizedRunBatch } from "./flaky-analysis";
 export { findPendingQuarantineLifecycleEvents } from "./pending-quarantine-lifecycle-events";
+export { lockProjectSlaDays, recomputeOpenQuarantineSlaDueAt } from "./project-sla";
 export {
   findDueQuarantineSlaRecords,
   findPendingQuarantineSlaEvents,
