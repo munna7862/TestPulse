@@ -9,7 +9,7 @@ export interface PlaywrightReporterOptions {
   repositoryRoot?: string;
   disabled?: boolean;
   finalFlushTimeoutMs?: number;
-  github?: { jobSummary?: boolean; prComment?: boolean };
+  github?: { jobSummary?: boolean; prComment?: boolean; checkRun?: boolean };
 }
 
 export interface IngestConfig {
@@ -35,8 +35,23 @@ export function ingestConfig(options: PlaywrightReporterOptions, env: NodeJS.Pro
   return { apiKey, runsUrl: new URL("/api/v1/ingest/runs", endpoint).href, finalFlushTimeoutMs };
 }
 
+const githubSwitches = {
+  jobSummary: "TESTPULSE_GITHUB_SUMMARY",
+  prComment: "TESTPULSE_GITHUB_COMMENT",
+  checkRun: "TESTPULSE_GITHUB_CHECK_RUN",
+} as const;
+
+/** A GitHub feature is on when its reporter option says so, or its environment switch is 1. */
+export function githubFeature(
+  options: PlaywrightReporterOptions,
+  env: NodeJS.ProcessEnv,
+  feature: keyof typeof githubSwitches,
+): boolean {
+  return options.github?.[feature] ?? env[githubSwitches[feature]] === "1";
+}
+
 export function jobSummaryPath(options: PlaywrightReporterOptions, env: NodeJS.ProcessEnv): string | undefined {
-  const enabled = options.github?.jobSummary ?? env.TESTPULSE_GITHUB_SUMMARY === "1";
+  const enabled = githubFeature(options, env, "jobSummary");
   const path = env.GITHUB_STEP_SUMMARY?.trim();
   return enabled && env.GITHUB_ACTIONS === "true" && path ? path : undefined;
 }
