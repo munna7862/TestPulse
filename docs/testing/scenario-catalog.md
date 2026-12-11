@@ -204,6 +204,8 @@
 | SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 | — |
 | SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | — |
 | SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | — |
+| SC-QUA-015 | Two database writes try to open quarantine for the same case; after closure the case is re-quarantined | Exactly one open record; a separate later record preserves the old history | I | FR-QUA-01 | `packages/db/test/quarantine-storage.int.test.ts` |
+| SC-QUA-016 | A scoped client references a sibling project case or quarantine row | PostgreSQL rejects the references and scoped reads hide the sibling history | I | FR-QUA-02 | `packages/db/test/quarantine-storage.int.test.ts` |
 
 ## ANN — Annotations
 
