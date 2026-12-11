@@ -300,7 +300,7 @@
 | SC-NOT-003 | A notification arrives while the user is online | Bell count updates live; mark-read (single and all) works; click-through opens the linked page | E | FR-NOT-02 | `apps/web/e2e/notifications.spec.ts`, `apps/web/src/lib/notification-hints.test.ts` |
 | SC-NOT-004 | Email sending fails transiently, then succeeds | Retried; exactly one email delivered | I | FR-NOT-03 | `apps/api/test/notifications/notification-email.acceptance.test.ts` |
 | SC-NOT-005 | A user clicks a category's unsubscribe link | That category stops; security emails (verify, reset, invite) still send | I | FR-NOT-04 | `apps/api/test/notifications/notification-email.acceptance.test.ts` |
-| SC-NOT-006 | A user turns email off for an event type; another member has no preferences | First: in-app only; second: project defaults apply | I | FR-NOT-05 | — |
+| SC-NOT-006 | A user turns email off for an event type; another member has no preferences | First: in-app only; second: project defaults apply | I | FR-NOT-05 | `apps/api/test/notifications/notification-defaults.acceptance.test.ts` |
 | SC-NOT-007 | 20 `run.failed` events in an hour, plus one SLA escalation | One digest email for the failures; the escalation email is sent immediately | I | FR-NOT-06 | — |
 | SC-NOT-008 | A notification is stored twice for the same user and event, or read from another organization | One row per user and dedupe key; other organizations cannot read or mark it | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 | SC-NOT-009 | The notification's project, recipient or organization is permanently removed | Its notifications are removed; other recipients' rows stay | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
@@ -317,6 +317,7 @@
 | SC-NOT-020 | A member reads and saves their notification channels in a project | Every type is listed with the defaults until chosen; a save changes only the caller's listed types in that project; outsiders, deleted projects and malformed choices are refused | I | FR-NOT-05 | `apps/api/test/notifications/notification-preferences.acceptance.test.ts` |
 | SC-NOT-021 | Notifications are written for members with and without channel choices | Each recipient follows their own choice for that type in that project, else the defaults; both off writes nothing; bell off keeps the row for email only (not in the bell, count or live push; cleaned up after 90 days); email off is never emailed | I | FR-NOT-05 | `apps/api/test/notifications/notification-preference-routing.acceptance.test.ts` |
 | SC-NOT-022 | A member opens notification settings for the active project | Every type shows its In app and Email choices; Save sends only the changed types and confirms; a failed load explains itself and retries | E | FR-NOT-05 | `apps/web/e2e/notification-settings.spec.ts`, `apps/web/src/lib/notification-preferences.test.ts` |
+| SC-NOT-023 | An admin sets project notification defaults | Any member can read them; only Admin+ can change them; members without their own choice see and follow them; a member's own choice wins; defaults belong to one project | I | FR-NOT-05 | `apps/api/test/notifications/notification-defaults.acceptance.test.ts` |
 
 ## GH — GitHub CI reporting
 

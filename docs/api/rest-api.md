@@ -116,7 +116,7 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET/POST /projects/:projectId/test-cases/:testCaseId/annotations` | V / M | Comments | P06-S03 |
 | `PATCH/DELETE …/annotations/:annotationId` | author (M) / Ad | Edit/delete | P06-S03 |
 | `GET/PUT /projects/:projectId/notification-preferences` | V | The caller's own channels (`IN_APP`, `EMAIL`) for each notification type in the project. GET lists every type in a fixed order with `isDefault`; PUT sets only the listed types (each once, channels each once, `[]` = off) and returns the full set. Replaces the planned `/me/notification-preferences`: preferences are per project, so they sit under the project-scoped tenant routes | P07-S03 |
-| `GET/PUT /projects/:projectId/notification-defaults` | V / Ad | Project defaults | P07-S03 |
+| `GET/PUT /projects/:projectId/notification-defaults` | V / Ad | The project's default channels per notification type, same shape as `notification-preferences` (`isDefault` = built-in). Members without their own choice follow them; PUT sets only the listed types | P07-S03 |
 | `GET/POST /projects/:projectId/webhooks` · `PATCH/DELETE …/webhooks/:id` | Ad | Webhooks | P07-S05 |
 | `POST …/webhooks/:id/rotate-secret` · `POST …/webhooks/:id/test` | Ad | Secret rotation / test event | P07-S05 |
 | `GET …/webhooks/:id/deliveries` · `POST …/deliveries/:deliveryId/redeliver` | Ad | Delivery log | P07-S05 |
