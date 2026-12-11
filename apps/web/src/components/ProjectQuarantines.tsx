@@ -1,34 +1,48 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import type { QuarantineStatus } from "@testpulse/shared";
 import { Button } from "@testpulse/ui";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { listProjectQuarantines, type OpenQuarantineStatus } from "../lib/quarantines";
+import {
+  listProjectQuarantines,
+  quarantineDashboardPath,
+  quarantineGroups,
+  type QuarantineViewOptions,
+} from "../lib/quarantines";
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
+import { quarantineStatusLabels } from "./quarantine-labels";
+import { QuarantineViewFilters } from "./QuarantineViewFilters";
 
 const l = "font-medium text-primary-link hover:underline";
 const queryOptions = { retry: false, gcTime: 0 } as const;
 type Slugs = { orgSlug: string; projectSlug: string };
 type Workspace = NonNullable<Awaited<ReturnType<typeof resolveRunProject>>>;
-type GroupProps = Slugs & { scope: string; projectId: string; status: OpenQuarantineStatus; deny: () => void };
-const labels: Record<OpenQuarantineStatus, string> = { ACTIVE: "Active", INVESTIGATING: "Investigating" };
+type GroupProps = Slugs & {
+  scope: string;
+  projectId: string;
+  status: QuarantineStatus;
+  options: QuarantineViewOptions;
+  deny: () => void;
+};
+type ViewProps = Slugs & { options: QuarantineViewOptions; retry: () => void };
 
 function Timestamp({ value }: { value: string }) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>;
 }
 
-function Group({ orgSlug, projectSlug, scope, projectId, status, deny }: GroupProps) {
+function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny }: GroupProps) {
   const heading = useId();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors.at(-1) ?? null;
   const page = useQuery({
     ...queryOptions,
-    queryKey: ["quarantines", scope, projectId, status, cursor],
+    queryKey: ["quarantines", scope, projectId, status, options, cursor],
     queryFn: async ({ signal }) => {
       try {
-        return await listProjectQuarantines(projectId, status, cursor, signal);
+        return await listProjectQuarantines(projectId, status, cursor, signal, options);
       } catch (error) {
         if (!signal.aborted && isRunAccessError(error)) deny();
         throw error;
@@ -36,7 +50,7 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, deny }: GroupPr
     },
   });
   const next = page.isSuccess ? page.data.meta.cursor : null;
-  const label = labels[status];
+  const label = quarantineStatusLabels[status];
 
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
@@ -82,9 +96,9 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, deny }: GroupPr
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-medium">SLA due</dt>
+                    <dt className="font-medium">{row.closedAt ? "Closed" : "SLA due"}</dt>
                     <dd>
-                      <Timestamp value={row.slaDueAt} />
+                      <Timestamp value={row.closedAt ?? row.slaDueAt} />
                     </dd>
                   </div>
                   <div>
@@ -149,25 +163,37 @@ function Unavailable({ retry }: { retry: () => void }) {
   );
 }
 
-function WorkspaceLists({ workspace, retry, ...slugs }: Slugs & { workspace: Workspace; retry: () => void }) {
+function WorkspaceLists({ workspace, retry, options, ...slugs }: ViewProps & { workspace: Workspace }) {
   const scope = useId();
   const [denied, setDenied] = useState(false);
   if (denied) return <Unavailable retry={retry} />;
-  const groups = { ...slugs, scope, projectId: workspace.project.id, deny: () => setDenied(true) };
+  const groups = { ...slugs, options, scope, projectId: workspace.project.id, deny: () => setDenied(true) };
+  const filterKey = JSON.stringify(options);
+  const statuses = options.status ? [options.status] : quarantineGroups[options.view];
   return (
     <>
       <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
         {workspace.org.name} / {workspace.project.name}
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Group {...groups} status="ACTIVE" />
-        <Group {...groups} status="INVESTIGATING" />
+      <QuarantineViewFilters
+        key={filterKey}
+        base={quarantineDashboardPath(slugs.orgSlug, slugs.projectSlug)}
+        options={options}
+        scope={scope}
+        projectId={workspace.project.id}
+        orgId={workspace.org.id}
+        deny={groups.deny}
+      />
+      <div className={statuses.length > 1 ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+        {statuses.map((status) => (
+          <Group key={status + filterKey} {...groups} status={status} />
+        ))}
       </div>
     </>
   );
 }
 
-function Lookup({ orgSlug, projectSlug, retry }: Slugs & { retry: () => void }) {
+function Lookup({ orgSlug, projectSlug, options, retry }: ViewProps) {
   const scope = useId();
   const workspace = useQuery({
     ...queryOptions,
@@ -195,12 +221,13 @@ function Lookup({ orgSlug, projectSlug, retry }: Slugs & { retry: () => void }) 
         orgSlug={orgSlug}
         projectSlug={projectSlug}
         retry={retry}
+        options={options}
       />
     )
   );
 }
 
-export function ProjectQuarantines(props: Slugs) {
+export function ProjectQuarantines(props: Slugs & { options: QuarantineViewOptions }) {
   const [attempt, setAttempt] = useState(0);
   return (
     <div className="space-y-4">

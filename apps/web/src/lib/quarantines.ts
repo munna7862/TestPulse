@@ -1,23 +1,68 @@
-import { QuarantineListResponseSchema } from "@testpulse/shared";
+import {
+  QuarantineListQuerySchema,
+  QuarantineListResponseSchema,
+  QuarantineStatusSchema,
+  type QuarantineListQuery,
+  type QuarantineStatus,
+} from "@testpulse/shared";
 import { createApiClient } from "./api-client";
 
 const request = createApiClient();
-
-export type OpenQuarantineStatus = "ACTIVE" | "INVESTIGATING";
+export type QuarantineView = "open" | "closed";
+export type QuarantineFilters = Pick<QuarantineListQuery, "status" | "assigneeId" | "escalated" | "overdue">;
+export type QuarantineViewOptions = QuarantineFilters & { view: QuarantineView };
+export const quarantineGroups: Record<QuarantineView, readonly QuarantineStatus[]> = {
+  open: ["ACTIVE", "INVESTIGATING"],
+  closed: ["RESOLVED", "DISMISSED"],
+};
 
 export function quarantineDashboardPath(orgSlug: string, projectSlug: string) {
   return `/o/${encodeURIComponent(orgSlug)}/p/${encodeURIComponent(projectSlug)}/quarantines`;
 }
 
+export function readQuarantineView(params: Record<string, unknown>): QuarantineViewOptions {
+  const view = params.view === "closed" ? "closed" : "open";
+  const status = QuarantineStatusSchema.safeParse(params.status);
+  const { assigneeId, escalated, overdue } = QuarantineListQuerySchema.shape;
+  return {
+    view,
+    status: status.success && quarantineGroups[view].includes(status.data) ? status.data : undefined,
+    assigneeId: assigneeId.safeParse(params.assigneeId).data,
+    escalated: escalated.safeParse(params.escalated).data,
+    overdue: overdue.safeParse(params.overdue).data,
+  };
+}
+
+function filterParams(filters: QuarantineFilters) {
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.assigneeId) params.set("assigneeId", filters.assigneeId);
+  if (filters.escalated !== undefined) params.set("escalated", String(filters.escalated));
+  if (filters.overdue !== undefined) params.set("overdue", String(filters.overdue));
+  return params;
+}
+
+export function quarantineViewPath(base: string, options: QuarantineViewOptions) {
+  const params = new URLSearchParams(options.view === "closed" ? { view: "closed" } : {});
+  const filters = filterParams({
+    ...options,
+    status: options.status && quarantineGroups[options.view].includes(options.status) ? options.status : undefined,
+  });
+  for (const [key, value] of filters) params.set(key, value);
+  return params.size ? `${base}?${params}` : base;
+}
+
 export async function listProjectQuarantines(
   projectId: string,
-  status: OpenQuarantineStatus,
+  status: QuarantineStatus,
   cursor: string | null,
   signal: AbortSignal,
+  filters: Omit<QuarantineFilters, "status"> = {},
 ) {
-  const filters = new URLSearchParams({ status, ...(cursor ? { cursor } : {}) });
+  const params = filterParams({ ...filters, status });
+  if (cursor) params.set("cursor", cursor);
   const page = await request({
-    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines?${filters}`,
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/quarantines?${params}`,
     schema: QuarantineListResponseSchema,
     parseEnvelope: true,
     signal,

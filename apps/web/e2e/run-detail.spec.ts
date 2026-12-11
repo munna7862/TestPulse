@@ -1456,3 +1456,101 @@ test("[SC-QUA-056] rejects wrong-project rows and clears both groups when paging
   await expect(investigating).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Check access again" })).toBeEnabled();
 });
+
+test("[SC-QUA-057] switches to closed results and preserves scoped URL filters across reload", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([eligibleMember]) }),
+  );
+  const requested: URLSearchParams[] = [];
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      requested.push(params);
+      const status = params.get("status");
+      const closed = status === "RESOLVED" || status === "DISMISSED";
+      const row = closed
+        ? {
+            ...quarantineListRow,
+            status,
+            closedAt: startedAt,
+            assigneeId: quarantineActor,
+            testCaseTitle: status === "RESOLVED" ? "Closed after rerun" : "Dismissed duplicate",
+          }
+        : { ...quarantineListRow, status };
+      return route.fulfill({ json: paged([row], params.has("cursor") ? null : quarantineId) });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const active = page.getByRole("region", { name: "Active" });
+  await active.getByRole("button", { name: "Next page" }).click();
+  await expect(active.getByText("Page 2", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Closed quarantines" }).press("Enter");
+  await expect(page).toHaveURL(/\?view=closed$/);
+  const resolved = page.getByRole("region", { name: "Resolved" });
+  await expect(resolved.getByRole("link", { name: "Closed after rerun" })).toHaveAttribute("href", casePath);
+  await expect(page.getByRole("region", { name: "Dismissed" })).toBeVisible();
+  await expect(active).toHaveCount(0);
+  await resolved.getByRole("button", { name: "Next page" }).click();
+  await expect(resolved.getByText("Page 2", { exact: true })).toBeVisible();
+
+  const form = page.getByRole("form", { name: "Quarantine filters" });
+  await form.getByLabel("Status").selectOption("RESOLVED");
+  await form.getByLabel("Assignee").selectOption(quarantineActor);
+  await form.getByLabel("Escalated").selectOption("true");
+  await form.getByLabel("Overdue").selectOption("false");
+  await form.getByRole("button", { name: "Apply filters" }).press("Enter");
+  await expect(page).toHaveURL(
+    new RegExp(`view=closed&status=RESOLVED&assigneeId=${quarantineActor}&escalated=true&overdue=false$`),
+  );
+  await expect(resolved.getByRole("link", { name: "Closed after rerun" })).toBeVisible();
+  await expect(resolved.getByText("Page 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Dismissed" })).toHaveCount(0);
+  expect(requested.at(-1)?.get("cursor")).toBeNull();
+  expect(requested.at(-1)?.get("assigneeId")).toBe(quarantineActor);
+  expect(requested.at(-1)?.get("escalated")).toBe("true");
+  expect(requested.at(-1)?.get("overdue")).toBe("false");
+  await page.reload();
+  await expect(form.getByLabel("Status")).toHaveValue("RESOLVED");
+  await expect(form.getByLabel("Assignee")).toHaveValue(quarantineActor);
+  await expect(resolved.getByRole("link", { name: "Closed after rerun" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await form.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\?view=closed$/);
+  await expect(page.getByRole("region", { name: "Dismissed" })).toBeVisible();
+});
+
+test("[SC-QUA-058] treats repeated or invalid URL values as unset without forwarding unknown parameters", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([]) }),
+  );
+  const requests: Array<Record<string, string>> = [];
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      requests.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ json: paged([]) });
+    },
+  );
+  await page.goto(
+    quarantineDashboard +
+      "?view=closed&status=ACTIVE&assigneeId=broken&escalated=true&escalated=false&overdue=false&projectId=foreign",
+  );
+  await expect(page.getByRole("link", { name: "Closed quarantines" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Resolved" })).toContainText("No resolved quarantines.");
+  await expect(page.getByRole("region", { name: "Dismissed" })).toContainText("No dismissed quarantines.");
+  expect(requests).toHaveLength(2);
+  expect(requests).toContainEqual({ status: "RESOLVED", overdue: "false" });
+  expect(requests).toContainEqual({ status: "DISMISSED", overdue: "false" });
+});

@@ -246,6 +246,8 @@
 | SC-QUA-054 | Caller is anonymous, outside the project scope, or uses invalid parameters or cursor | 401, 404, or 400 without disclosing hidden records | I | FR-QUA-03 | apps/api/test/quarantine/quarantine-list-route.acceptance.test.ts |
 | SC-QUA-055 | Viewer opens the project quarantine dashboard from Runs | Grouped and independently paged records, scoped case links, expected dates and accessible light/dark UI | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-056 | The list loads, returns a wrong-project row, or access is denied during paging | Loading and retryable errors differ, wrong rows remain hidden, and denied access removes both groups | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-057 | Viewer switches from an open page to closed and applies filters | Closed groups, exact scoped filters survive reload, cursor resets, and both themes pass axe | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-058 | Dashboard URL contains repeated, malformed or incompatible filters | Only valid compatible filters are forwarded and no unrelated project is queried | E | FR-QUA-03 | apps/web/e2e/run-detail.spec.ts |
 
 ## ANN — Annotations
 
