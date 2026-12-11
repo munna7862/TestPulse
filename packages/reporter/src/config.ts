@@ -11,7 +11,7 @@ export interface PlaywrightReporterOptions {
   finalFlushTimeoutMs?: number;
   /** `non-blocking` lets a run pass in the runner when every failure is quarantined. Default `advisory`. */
   quarantineMode?: "advisory" | "non-blocking";
-  github?: { jobSummary?: boolean };
+  github?: { jobSummary?: boolean; prComment?: boolean };
 }
 
 export interface IngestConfig {
