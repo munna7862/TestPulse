@@ -98,6 +98,11 @@ export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
   policyEntry("GET", "/api/v1/projects/:projectId/api-keys", "apiKey.manage"),
   policyEntry("POST", "/api/v1/projects/:projectId/api-keys", "apiKey.manage"),
   policyEntry("DELETE", "/api/v1/projects/:projectId/api-keys/:keyId", "apiKey.manage"),
+  policyEntry("GET", "/api/v1/projects/:projectId/webhooks", "webhook.manage"),
+  policyEntry("POST", "/api/v1/projects/:projectId/webhooks", "webhook.manage"),
+  policyEntry("PATCH", "/api/v1/projects/:projectId/webhooks/:webhookId", "webhook.manage"),
+  policyEntry("DELETE", "/api/v1/projects/:projectId/webhooks/:webhookId", "webhook.manage"),
+  policyEntry("POST", "/api/v1/projects/:projectId/webhooks/:webhookId/rotate-secret", "webhook.manage"),
   // A member reads and changes only their own preferences, so read access to the project is enough.
   policyEntry("GET", "/api/v1/projects/:projectId/notification-preferences", "project.read"),
   policyEntry("PUT", "/api/v1/projects/:projectId/notification-preferences", "project.read"),
