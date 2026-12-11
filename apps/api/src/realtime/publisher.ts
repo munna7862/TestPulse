@@ -1,6 +1,9 @@
 import { Emitter } from "@socket.io/redis-emitter";
 import {
   FlakyStateRealtimeEventSchema,
+  QuarantineChangedEventSchema,
+  type QuarantineChangedEvent,
+  type QuarantineChangeInput,
   RunRealtimeEventSchema,
   type FlakyStateRealtimeEvent,
   type RunRealtimeEvent,
@@ -8,7 +11,7 @@ import {
 import { ulid } from "ulid";
 import { projectRoom } from "./project-rooms";
 
-type ProjectEvent = RunRealtimeEvent | FlakyStateRealtimeEvent;
+type ProjectEvent = RunRealtimeEvent | FlakyStateRealtimeEvent | QuarantineChangedEvent;
 
 type Unstamped<Event> = Event extends RunRealtimeEvent ? Omit<Event, "eventId" | "version"> : never;
 
@@ -33,6 +36,18 @@ export class RealtimePublisher {
   /** A durable event already has an ID; retry its original envelope. */
   async emitFlakyStateChange(event: FlakyStateRealtimeEvent): Promise<boolean> {
     return await this.publish(FlakyStateRealtimeEventSchema.parse(event));
+  }
+
+  /** Call after a quarantine transaction commits. */
+  async emitQuarantineChange(input: QuarantineChangeInput): Promise<boolean> {
+    return this.publish(
+      QuarantineChangedEventSchema.parse({
+        ...input,
+        type: "quarantine:changed",
+        version: 1,
+        eventId: ulid(),
+      }),
+    );
   }
 
   private async publish(event: ProjectEvent): Promise<boolean> {

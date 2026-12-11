@@ -1,14 +1,18 @@
 import type { PrismaClient } from "@testpulse/db";
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify";
-import { buildApp } from "../../src/app";
+import { buildApp, type BuildAppOptions } from "../../src/app";
 import { loadApiEnv } from "../../src/env";
 import { TestMailer } from "../../src/lib/mailer";
 
 export const ORIGIN = "https://testpulse.example.com";
 const PASSWORD = "ValidPassword123!";
 
-export async function createOrgTestApp(db: PrismaClient): Promise<FastifyInstance> {
+export async function createOrgTestApp(
+  db: PrismaClient,
+  options: Pick<BuildAppOptions, "realtimePublisher"> = {},
+): Promise<FastifyInstance> {
   const app = await buildApp({
+    ...options,
     env: loadApiEnv({
       NODE_ENV: "production",
       // Not a rate-limit test: many logins from one address must not trip the limits.

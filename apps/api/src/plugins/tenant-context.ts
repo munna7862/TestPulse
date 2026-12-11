@@ -74,6 +74,7 @@ export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
   policyEntry("GET", "/api/v1/projects/:projectId/flaky-tests", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/test-cases/:testCaseId", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/test-cases/:testCaseId/history", "project.read"),
+  policyEntry("POST", "/api/v1/projects/:projectId/test-cases/:testCaseId/quarantine", "quarantine.create"),
   policyEntry("PATCH", "/api/v1/projects/:projectId", "project.update"),
   policyEntry("DELETE", "/api/v1/projects/:projectId", "project.delete"),
   policyEntry("GET", "/api/v1/projects/:projectId/api-keys", "apiKey.manage"),

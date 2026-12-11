@@ -47,7 +47,7 @@ RealtimeEnvelope<T> = {
 | `run:progress` | `project:{id}` | `{ runId, counters: RunCounters, expectedTestCount?, results: Array<{ testCaseId, title, status, durationMs, quarantined?: boolean }> (≤ 1,000) }` | Each committed batch | Refresh the open run snapshot and loaded result pages; counters come from REST |
 | `run:completed` | `project:{id}` | `{ runId, status, counters, durationMs, quarantineUnblocked?: boolean }` | All shards done / reaper | Finalize the views; invalidate analytics queries |
 | `testcase:flaky-changed` | `project:{id}` | `{ testCaseId, flakyState, flakyScore }` | Flaky analysis (state change only) | Refetch the scoped ranking and matching case summary from REST |
-| `quarantine:changed` | `project:{id}` | `{ quarantineId, testCaseId, status, assigneeId?, markers: { warnedAt?, escalatedAt?, overdueFlaggedAt? } }` | Quarantine API, SLA job | Patch the quarantine row and test detail |
+| `quarantine:changed` | `project:{id}` | `{ quarantineId, testCaseId, status, assigneeId?, markers?: { warnedAt?, escalatedAt?, overdueFlaggedAt? } }` | Quarantine API, SLA job | Patch the quarantine row and test detail |
 | `annotation:created` | `project:{id}` | `{ annotationId, testCaseId, authorId }` | Annotation API | Refetch the feed if that test is open |
 | `notification:new` | `user:{id}` | `{ notificationId, type, title, linkPath }` | Notification router | Increment the badge; prepend to the popover |
 

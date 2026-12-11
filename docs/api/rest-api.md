@@ -128,6 +128,11 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 with AND. `q` and `label` are trimmed and bounded to 200 characters. Pages are ordered by ascending immutable
 case ID; pass the returned `meta.cursor` with the same filters to continue. `limit` defaults to 25 and caps at 100.
 
+**Open a quarantine.** The Member+ POST accepts `{ reason, assigneeId? }`. The reason is trimmed and 1–1,000 characters;
+an assignee must be an active Member or higher in the workspace. Success returns `201` with the ACTIVE record and SLA due
+date. A duplicate open quarantine returns `409`; a case outside the selected project returns `404`. The case flag and
+opening audit are committed with the record. A realtime outage does not change the success response.
+
 **Flaky test ranking.** Only `FLAKY` and `SUSPECTED` cases in the selected project are listed,
 ordered by score descending and case ID ascending. `limit` defaults to 25 and caps at 100.
 Pass the returned `meta.cursor` unchanged to continue. Scores can change between pages;
