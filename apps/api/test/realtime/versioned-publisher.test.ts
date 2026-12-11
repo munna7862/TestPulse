@@ -34,3 +34,27 @@ it("uses only the live project's current version, never the stale room", async (
   ]);
   expect(resolveVersion.mock.calls).toEqual(Array.from({ length: 3 }, () => [orgId, projectId]));
 });
+
+it("validates lean quarantine events and publishes only to a current project room", async () => {
+  const resolve = vi
+    .fn<(orgId: string, projectId: string) => Promise<number | null>>()
+    .mockResolvedValueOnce(3)
+    .mockResolvedValueOnce(null);
+  const publish = vi.fn<(channel: string, packet: Buffer) => Promise<number>>().mockResolvedValue(1);
+  const publisher = createVersionedRealtimePublisher(publish, resolve);
+  const quarantine = {
+    orgId,
+    projectId,
+    occurredAt: event.occurredAt,
+    payload: { quarantineId: event.payload.runId, testCaseId: event.payload.runId, status: "ACTIVE" as const },
+  };
+  const privatePayload = { ...quarantine, payload: { ...quarantine.payload, reason: "PRIVATE" } };
+  await expect(publisher.emitQuarantineChange(privatePayload)).rejects.toThrow();
+  await expect(publisher.emitQuarantineChange(quarantine)).resolves.toBe(true);
+  await expect(publisher.emitQuarantineChange(quarantine)).resolves.toBe(false);
+  expect(resolve.mock.calls).toEqual([
+    [orgId, projectId],
+    [orgId, projectId],
+  ]);
+  expect(publish.mock.calls.map(([channel]) => channel)).toEqual([`socket.io#/#project:${projectId}:v3#`]);
+});

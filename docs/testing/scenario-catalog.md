@@ -190,9 +190,9 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-QUA-001 | A Member quarantines a test with a reason and assignee | ACTIVE; `slaDueAt = now + slaDays`; `isQuarantined = true`; `quarantine:changed` published | I | FR-QUA-01 | — |
-| SC-QUA-002 | A Viewer quarantines a test in their org; anyone targets another org's test | 403; 404 | I | FR-QUA-01 | — |
-| SC-QUA-003 | Two concurrent quarantine requests for the same test | One 201, one 409; a single open record | I | FR-QUA-01 | — |
+| SC-QUA-001 | A Member quarantines a test with a reason and assignee | ACTIVE; `slaDueAt = now + slaDays`; `isQuarantined = true`; `quarantine:changed` published | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
+| SC-QUA-002 | A Viewer quarantines a test in their org; anyone targets another org's test | 403; 404 | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
+| SC-QUA-003 | Two concurrent quarantine requests for the same test | One 201, one 409; a single open record | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
 | SC-QUA-004 | Every valid transition in master plan §5 / Phase 06 | Returns the expected from/to status and normalized transition text | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | — |
@@ -208,6 +208,7 @@
 | SC-QUA-016 | A scoped client references a sibling project case or quarantine row | PostgreSQL rejects the references and scoped reads hide the sibling history | I | FR-QUA-02 | `packages/db/test/quarantine-storage.int.test.ts` |
 | SC-QUA-017 | A contributor opens a quarantine; another open competes, or the audit insert fails | Case flag, record, due date and opening audit commit together; duplicate or failed audit does not leave extra writes | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine.acceptance.test.ts` |
 | SC-QUA-018 | The scoped opening service receives a viewer, foreign case, or ineligible assignee; quarantine ownership is targeted through nested relations | Refuses the operation without writes and requires scoped quarantine delegates | I,U | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine.acceptance.test.ts`, `packages/db/src/tenant-scope.test.ts` |
+| SC-QUA-019 | The opening route receives invalid input or the committed change cannot be published | Invalid requests do not write; a realtime outage does not change the committed success response | I | FR-QUA-01 | `apps/api/test/quarantine/open-quarantine-route.acceptance.test.ts` |
 
 ## ANN — Annotations
 

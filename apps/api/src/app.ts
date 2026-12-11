@@ -17,6 +17,7 @@ import { ingestRoutes } from "./modules/ingest/ingest.routes";
 import { invitationRoutes } from "./modules/invitations";
 import { orgRoutes } from "./modules/orgs";
 import { projectRoutes } from "./modules/projects";
+import { quarantineRoutes } from "./modules/quarantine/quarantine.routes";
 import { runDetailRoutes } from "./modules/runs/run-detail.routes";
 import { testCaseListRoutes } from "./modules/test-cases/test-case-list.routes";
 import { testCaseHistoryRoutes } from "./modules/test-cases/test-case-history.routes";
@@ -45,7 +46,7 @@ export interface BuildAppOptions {
   rateLimitStore?: RateLimitStore;
   /** Producer queue client for async background jobs (e.g. soft-delete purge). */
   queueClient?: QueueClient;
-  realtimePublisher?: Pick<RealtimePublisher, "emit">;
+  realtimePublisher?: Pick<RealtimePublisher, "emit"> & Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
   realtimeTickets?: Pick<RealtimeTicketStore, "issue">;
   ingestClock?: () => Date;
 }
@@ -180,6 +181,7 @@ export async function buildApp({
     await app.register(runDetailRoutes(activeDb));
     await app.register(testCaseListRoutes(activeDb));
     await app.register(testCaseHistoryRoutes(activeDb));
+    await app.register(quarantineRoutes(activeDb, realtimePublisher));
     await app.register(realtimeTicketRoutes(activeDb, env, rateLimitStore, realtimeTickets));
     await app.register(apiKeyRoutes({ db: activeDb }));
     await app.register(
