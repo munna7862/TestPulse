@@ -89,3 +89,31 @@ export const WebhookDeliveryJobSchema = z.strictObject({
   deliveryId: z.uuid(),
 });
 export type WebhookDeliveryJob = z.infer<typeof WebhookDeliveryJobSchema>;
+
+export const WEBHOOK_DELIVERY_RETENTION_DAYS = 30;
+
+export const WebhookDeliveryParamsSchema = WebhookParamsSchema.extend({ deliveryId: z.string() });
+
+export const WebhookDeliveryListQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().min(1).max(512).optional(),
+});
+export const WebhookDeliveryCursorSchema = z.strictObject({ createdAt: z.iso.datetime(), id: z.uuid() });
+
+/** One delivery in the log: the last attempt's result, and when the next one is due while it is pending. */
+export const WebhookDeliverySchema = z.strictObject({
+  id: z.uuid(),
+  eventId: z.uuid(),
+  eventType: z.string(),
+  status: z.enum(["PENDING", "SUCCEEDED", "FAILED"]),
+  attempts: z.int().nonnegative(),
+  responseCode: z.int().nullable(),
+  latencyMs: z.int().nullable(),
+  error: z.string().nullable(),
+  nextAttemptAt: z.iso.datetime().nullable(),
+  deliveredAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type WebhookDelivery = z.infer<typeof WebhookDeliverySchema>;
+export const WebhookDeliveryListResponseSchema = apiSuccess(z.array(WebhookDeliverySchema));
+export const WebhookDeliveryResponseSchema = apiSuccess(WebhookDeliverySchema);
