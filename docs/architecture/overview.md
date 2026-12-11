@@ -97,7 +97,7 @@ Consumers (Phase 07): notification router → Notification rows + notification:n
 
 | Job | Schedule (UTC) | Selects work by | Sprint |
 | :--- | :--- | :--- | :--- |
-| Stale-run reaper | every 5 min | `status = RUNNING AND lastActivityAt < now − 30 min` | P04-S06 |
+| Stale-run reaper | every minute, inside the run-completion sweep | `status = RUNNING AND lastActivityAt < now − 30 min`, 50 per tick, oldest first | P04-S06 |
 | Retention | daily 02:00 | `createdAt < now − effectiveRetention` (chunked) | P04-S06 |
 | SLA monitor | every 15 min | `open AND slaDueAt-based thresholds AND marker IS NULL` | P06-S05 |
 | Aggregation reconciliation | daily 00:15 | the previous UTC day | P08-S01 |
