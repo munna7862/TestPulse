@@ -18,3 +18,10 @@ export const AnnotationCreatedEventSchema = z.strictObject({
 
 export type AnnotationCreatedEvent = z.infer<typeof AnnotationCreatedEventSchema>;
 export type AnnotationCreatedInput = Pick<AnnotationCreatedEvent, "orgId" | "projectId" | "occurredAt" | "payload">;
+
+/** `annotation.mentioned` job: the committed mention event id; the worker resolves the comment and recipient. */
+export const AnnotationMentionJobSchema = z.strictObject({
+  eventId: z.uuid(),
+  orgId: OrgIdSchema,
+  projectId: ProjectIdSchema,
+});
