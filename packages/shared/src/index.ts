@@ -19,3 +19,4 @@ export * from "./permissions";
 export * from "./plans";
 export * from "./flaky/score";
 export * from "./flaky/reasons";
+export * from "./quarantine/transition";
