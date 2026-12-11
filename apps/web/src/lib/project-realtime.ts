@@ -1,5 +1,6 @@
 import {
   FlakyStateRealtimeEventSchema,
+  QuarantineChangedEventSchema,
   type RealtimeClientEvents,
   RealtimeProjectRequestSchema,
   type RealtimeServerEvents,
@@ -183,6 +184,16 @@ export function watchProject({
           if (flaky.testCaseId !== undefined && event.data.payload.testCaseId !== flaky.testCaseId) return;
           refreshUnseen(event.data.eventId);
         });
+        const caseId = flaky.testCaseId;
+        if (caseId) {
+          socket.on("quarantine:changed", (value: unknown) => {
+            if (!joined || !active()) return;
+            const event = QuarantineChangedEventSchema.safeParse(value);
+            if (!event.success || event.data.projectId !== projectId || event.data.orgId !== flaky.orgId) return;
+            if (event.data.payload.testCaseId !== caseId) return;
+            refreshUnseen(event.data.eventId);
+          });
+        }
       } else {
         for (const type of ["run:started", "run:progress", "run:completed"] as const) {
           socket.on(type, (value: unknown) => {

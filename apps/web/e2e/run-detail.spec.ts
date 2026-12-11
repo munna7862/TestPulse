@@ -1228,3 +1228,107 @@ for (const denied of [false, true]) {
     expect(writes).toBe(1);
   });
 }
+
+test("[SC-QUA-051] rereads the current quarantine then catches up to a replacement after reconnect", async ({
+  page,
+}) => {
+  await mockWorkspace(page);
+  let record = { ...activeFixture, closingNote: null as string | null };
+  let summaries = 0;
+  let details = 0;
+  let history = 0;
+  const reads: string[] = [];
+  const replacementId = "01950000-0000-7000-8000-000000000230";
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) => {
+      summaries++;
+      return route.fulfill({
+        json: ok({
+          ...caseInfo,
+          latestFailure: null,
+          quarantine: { id: record.id, status: record.status },
+          isQuarantined: record.status === "ACTIVE",
+        }),
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => {
+      history++;
+      return route.fulfill({ json: ok([]) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === quarantineApi || url.pathname === quarantineApi.replace(quarantineId, replacementId),
+    (route) => {
+      details++;
+      const id = new URL(route.request().url()).pathname.split("/").at(-1);
+      if (id) reads.push(id);
+      // A refresh of the previous record must not disclose data from its replacement.
+      const data = id === record.id ? record : quarantineFixture;
+      return route.fulfill({ json: { ...quarantineResponse, data } });
+    },
+  );
+  let tickets = 0;
+  await page.route("**/api/v1/realtime/ticket", (route) => {
+    tickets++;
+    return route.fulfill({ json: { ticket: String(tickets).repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } });
+  });
+  let send: ((packet: string) => void) | undefined;
+  const joins: unknown[] = [];
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((packet) => {
+      if (typeof packet !== "string") return;
+      if (packet.startsWith("40")) ws.send('40{"sid":"quarantine"}');
+      const join = /^42(\d+)(\[.*\])$/.exec(packet);
+      if (!join?.[2]) return;
+      joins.push(JSON.parse(join[2]) as unknown);
+      ws.send(`43${join[1]}[{"ok":true}]`);
+      send = (packet) => ws.send(packet);
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+  await page.goto(casePath);
+  const panel = page.getByRole("region", { name: "Quarantine" });
+  await expect(page.getByText("No executions recorded yet.")).toBeVisible();
+  await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+  await expect.poll(() => joins.length).toBe(1);
+  await expect.poll(() => summaries).toBeGreaterThanOrEqual(2);
+  const coldHistory = history;
+  const initialDetails = details;
+  record = { ...record, status: "RESOLVED", closingNote: "Verified by another session." };
+  const event = {
+    type: "quarantine:changed",
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    version: 1,
+    occurredAt: startedAt,
+    orgId,
+    projectId: linkedProject,
+    payload: { testCaseId: linkedCaseId, quarantineId, status: "INVESTIGATING" },
+  };
+  send?.(`42${JSON.stringify([event.type, event])}`);
+  await expect(panel.getByText("Resolved", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Verified by another session.")).toBeVisible();
+  expect(details).toBeGreaterThan(initialDetails);
+  expect(history).toBe(coldHistory);
+
+  send?.("41");
+  record = { ...activeFixture, id: replacementId, reason: "New quarantine created while offline." };
+  await expect
+    .poll(() => joins)
+    .toEqual([
+      ["join:project", { projectId: linkedProject }],
+      ["join:project", { projectId: linkedProject }],
+    ]);
+  await expect(panel.getByText("New quarantine created while offline.")).toBeVisible();
+  await expect(panel.getByText("Verified by another session.")).toHaveCount(0);
+  expect(tickets).toBe(2);
+  expect(reads).toContain(replacementId);
+  expect(history).toBe(coldHistory);
+
+  send?.(`42${JSON.stringify(["access:revoked", { projectId: linkedProject }])}`);
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+});
