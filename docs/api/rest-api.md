@@ -128,6 +128,13 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 with AND. `q` and `label` are trimmed and bounded to 200 characters. Pages are ordered by ascending immutable
 case ID; pass the returned `meta.cursor` with the same filters to continue. `limit` defaults to 25 and caps at 100.
 
+**Quarantine list.** Viewers and higher roles can list records in the selected project, newest first by creation time
+then record ID. Use exact `status` and `assigneeId` (a UUID or `unassigned`), and optional `escalated` and `overdue`
+(`true` or `false`) for the presence of the corresponding SLA markers, not elapsed wall-clock time. Filters combine
+with AND. The default `limit` is 25 and the maximum is 100. Pass `meta.cursor` unchanged with the same filters;
+a cursor that no longer matches or is outside the project returns 404. List rows have case identity/title, status,
+assignee ID and SLA timestamps, but no reasons, close notes, user profiles or transition history.
+
 **Open a quarantine.** The Member+ POST accepts `{ reason, assigneeId? }`. The reason is trimmed and 1–1,000 characters;
 an assignee must be an active Member or higher in the workspace. Success returns `201` with the ACTIVE record and SLA due
 date. A duplicate open quarantine returns `409`; a case outside the selected project returns `404`. The case flag and

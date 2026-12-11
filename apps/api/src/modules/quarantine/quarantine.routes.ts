@@ -4,10 +4,13 @@ import {
   ChangeQuarantineResponseSchema,
   CreateQuarantineBodySchema,
   OpenQuarantineResponseSchema,
+  ProjectQuarantineListParamsSchema,
   ProjectQuarantineParamsSchema,
   ProjectTestCaseParamsSchema,
   QuarantineDetailQuerySchema,
   QuarantineDetailResponseSchema,
+  QuarantineListQuerySchema,
+  QuarantineListResponseSchema,
   type QuarantineChangeInput,
   type QuarantineStatus,
 } from "@testpulse/shared";
@@ -18,6 +21,7 @@ import type { RealtimePublisher } from "../../realtime/publisher";
 import { changeQuarantine } from "./change-quarantine.service";
 import { openQuarantine } from "./open-quarantine.service";
 import { readQuarantineDetail } from "./quarantine-detail.service";
+import { listQuarantines } from "./quarantine-list.service";
 
 type QuarantinePublisher = Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
 
@@ -73,6 +77,20 @@ export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublish
             createdAt,
           },
         });
+      },
+    });
+
+    app.get("/api/v1/projects/:projectId/quarantines", {
+      schema: {
+        params: ProjectQuarantineListParamsSchema,
+        querystring: QuarantineListQuerySchema,
+        response: { 200: QuarantineListResponseSchema },
+      },
+      handler: async (request) => {
+        const ctx = tenantContextOf(request);
+        const { orgId, userId } = ctx;
+        const projectId = projectIdOf(ctx);
+        return listQuarantines(db, { orgId, userId, projectId }, request.query);
       },
     });
 

@@ -241,6 +241,9 @@
 | SC-QUA-049 | Viewer or closed record is displayed | No closure action; successful closed state preserves note and audit | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-050 | A case subscription receives quarantine hints before join, from another scope, malformed, or replayed | Only valid unseen hints for this joined case refresh | U | FR-QUA-02 | apps/web/src/lib/project-realtime.test.ts |
 | SC-QUA-051 | Quarantine detail changes from another session or while the client reconnects | Refresh authoritative case/visible audit without re-reading execution history, then hide case on revocation | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-052 | Viewer lists quarantines in a project with tied timestamps | Bounded stable pages, lean rows, no sibling results | I | FR-QUA-03 | apps/api/test/quarantine/quarantine-list-route.acceptance.test.ts |
+| SC-QUA-053 | Viewer combines exact status, assignee and SLA marker filters | AND filtering, unassigned selection, no marker or note leakage beyond the lean list | I | FR-QUA-03 | apps/api/test/quarantine/quarantine-list-route.acceptance.test.ts |
+| SC-QUA-054 | Caller is anonymous, outside the project scope, or uses invalid parameters or cursor | 401, 404, or 400 without disclosing hidden records | I | FR-QUA-03 | apps/api/test/quarantine/quarantine-list-route.acceptance.test.ts |
 
 ## ANN — Annotations
 
