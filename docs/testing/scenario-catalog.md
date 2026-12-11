@@ -277,6 +277,9 @@
 | SC-ANN-011 | A Viewer pages live comments with tied timestamps | Stable ordering, scoped display names and literal text; deleted rows and raw identity details stay hidden | I | FR-ANN-01 | `apps/api/test/annotations/annotation-list-route.acceptance.test.ts` |
 | SC-ANN-012 | The annotation list is requested without access or with a case in another project | 401 or 404 with no note data; authorized sibling requests return their own rows | I | FR-ANN-01 | `apps/api/test/annotations/annotation-list-route.acceptance.test.ts` |
 | SC-ANN-013 | A comment page uses malformed limits or a deleted, foreign or missing cursor | Bad inputs return 400, unrelated cursors 404 and valid pages stay bounded | I | FR-ANN-01 | `apps/api/test/annotations/annotation-list-route.acceptance.test.ts` |
+| SC-ANN-014 | A mention event is recorded repeatedly or targets an annotation outside the project | One stable event per annotation and recipient; invalid project linkage is rejected | I | FR-ANN-03 | `packages/db/test/annotation-mention-storage.int.test.ts` |
+| SC-ANN-015 | The parent case is purged or the mention recipient is permanently deleted | The mention records are removed without deleting unrelated notes | I | FR-ANN-03 | `packages/db/test/annotation-mention-storage.int.test.ts` |
+| SC-ANN-016 | An event uses a nested delegate or attempts to reassign an identity | Only directly scoped event operations are allowed; event identity is immutable | U | FR-ANN-03 | `packages/db/src/annotation-mention-scope.test.ts` |
 
 ## NOT — Notifications
 

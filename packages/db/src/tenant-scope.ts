@@ -38,6 +38,7 @@ export const MODEL_SCOPE = {
   QuarantineRecord: "project",
   QuarantineTransition: "project",
   Annotation: "project",
+  AnnotationMentionEvent: "project",
   Webhook: "project",
   WebhookDelivery: "project",
   NotificationPreference: "project",
@@ -92,6 +93,7 @@ const EXECUTION_MODELS = new Set([
   "QuarantineRecord",
   "QuarantineTransition",
   "Annotation",
+  "AnnotationMentionEvent",
 ]);
 const EXECUTION_COLLECTIONS = new Set([
   "testRuns",
@@ -106,6 +108,10 @@ const EXECUTION_COLLECTIONS = new Set([
   "transitions",
   "annotations",
   "authoredAnnotations",
+  "mentionEvents",
+  "receivedAnnotationMentions",
+  "annotation",
+  "recipient",
   // User attribution is resolved separately within the workspace, never as a nested identity row.
   "author",
 ]);
@@ -152,7 +158,7 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
   const scalarCount = operation === "aggregate" || operation === "groupBy";
   if (usesExecutionRelation(base, model === "Project" || (isExecutionModel && model !== "TestResult"), scalarCount)) {
     throw new TenantScopeError(
-      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch, FlakyStateChange, QuarantineRecord and QuarantineTransition through their project-scoped delegates. Access Annotation through its project-scoped delegate and resolve authors separately.",
+      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch, FlakyStateChange, QuarantineRecord and QuarantineTransition through their project-scoped delegates. Access Annotation through its project-scoped delegate and resolve authors separately. Access AnnotationMentionEvent through its project-scoped delegate.",
     );
   }
 
@@ -166,6 +172,11 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
       isRecord(base.data) &&
       ((isExecutionModel && "projectId" in base.data) ||
         (model === "Annotation" && ("testCaseId" in base.data || "authorId" in base.data)) ||
+        (model === "AnnotationMentionEvent" &&
+          ("annotationId" in base.data ||
+            "recipientId" in base.data ||
+            "id" in base.data ||
+            "createdAt" in base.data)) ||
         (model === "Project" && ("orgId" in base.data || "id" in base.data)))
     ) {
       throw new TenantScopeError(`${model} ownership cannot be reassigned.`);
