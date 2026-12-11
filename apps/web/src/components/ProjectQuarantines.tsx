@@ -14,6 +14,7 @@ import {
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { quarantineStatusLabels } from "./quarantine-labels";
+import { QuarantineCsvDownload } from "./QuarantineCsvDownload";
 import { QuarantineBulkControls } from "./QuarantineBulkControls";
 import { QuarantineViewFilters } from "./QuarantineViewFilters";
 
@@ -243,6 +244,7 @@ function ScopedLists({
         orgId={workspace.org.id}
         deny={groups.deny}
       />
+      <QuarantineCsvDownload projectId={workspace.project.id} filters={options} deny={deny} />
       {canBulk && (
         <QuarantineBulkControls
           rows={rows}

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -1716,4 +1717,122 @@ test("[SC-QUA-063] offers eligible bulk assignees and clears stale UI when submi
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(form).toHaveCount(0);
   await expect(page.getByText(quarantineListRow.testCaseTitle)).toHaveCount(0);
+});
+
+const quarantineExportApi = quarantineListApi + "/export.csv";
+
+test("[SC-QUA-066] a Viewer downloads the project CSV by keyboard without sending a list cursor", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([eligibleMember]) }),
+  );
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      return route.fulfill({
+        json: paged(
+          params.has("cursor") ? [] : [{ ...quarantineListRow, status: params.get("status") }],
+          params.has("cursor") ? null : quarantineId,
+        ),
+      });
+    },
+  );
+  let requests = 0;
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const csv = '"id","status"\r\n"test","RESOLVED"\r\n';
+  await page.route(
+    (url) => url.pathname === quarantineExportApi,
+    async (route) => {
+      requests++;
+      expect(route.request().method()).toBe("GET");
+      expect(new URL(route.request().url()).search).toBe("?status=RESOLVED&overdue=false");
+      await pending;
+      await route.fulfill({
+        contentType: "text/csv; charset=utf-8",
+        headers: { "content-disposition": 'attachment; filename="ignored.txt"' },
+        body: csv,
+      });
+    },
+  );
+  await page.goto(quarantineDashboard + "?view=closed&status=RESOLVED&overdue=false");
+  const resolved = page.getByRole("region", { name: "Resolved" });
+  await resolved.getByRole("button", { name: "Next page" }).click();
+  await expect(resolved.getByText("Page 2", { exact: true })).toBeVisible();
+  const button = page.getByRole("button", { name: "Download quarantine CSV" });
+  await expect(button).toBeVisible();
+  const received = page.waitForEvent("download");
+  try {
+    await button.press("Enter");
+    await expect(button).toBeDisabled();
+    await expect(page.getByText("Preparing CSV…")).toBeVisible();
+  } finally {
+    release();
+  }
+  const download = await received;
+  expect(download.suggestedFilename()).toBe("quarantines.csv");
+  expect(await readFile(await download.path(), "utf8")).toBe(csv);
+  await expect(page.getByText("CSV download started.")).toBeVisible();
+  await expect(button).toBeEnabled();
+  expect(requests).toBe(1);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("[SC-QUA-067] prompts for narrower CSV filters, then hides project data if access is lost", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === membersApi,
+    (route) => route.fulfill({ json: ok([eligibleMember]) }),
+  );
+  await page.route(
+    (url) => url.pathname === quarantineListApi,
+    (route) => {
+      const status = new URL(route.request().url()).searchParams.get("status");
+      return route.fulfill({ json: paged([{ ...quarantineListRow, status }]) });
+    },
+  );
+  const requests: string[] = [];
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.route(
+    (url) => url.pathname === quarantineExportApi,
+    (route) => {
+      const search = new URL(route.request().url()).search;
+      requests.push(search);
+      const code = search ? "FORBIDDEN" : "PAYLOAD_TOO_LARGE";
+      return route.fulfill({
+        status: search ? 403 : 413,
+        json: { success: false, error: { code, message: "Rejected." } },
+      });
+    },
+  );
+  await page.goto(quarantineDashboard);
+  const button = page.getByRole("button", { name: "Download quarantine CSV" });
+  await expect(page.getByText("Without a status filter, the CSV includes open and closed quarantines.")).toBeVisible();
+  await button.click();
+  const tooLarge = page
+    .getByRole("alert")
+    .filter({ hasText: "Too many quarantines to export. Narrow the filters and try again." });
+  await expect(tooLarge).toBeVisible();
+  await expect(button).toBeEnabled();
+  const form = page.getByRole("form", { name: "Quarantine filters" });
+  await form.getByLabel("Status").selectOption("ACTIVE");
+  await form.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(/\?status=ACTIVE$/);
+  await expect(tooLarge).toHaveCount(0);
+  await button.click();
+  await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();
+  await expect(button).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Active" })).toHaveCount(0);
+  expect(requests).toEqual(["", "?status=ACTIVE"]);
+  expect(downloads).toBe(0);
 });
