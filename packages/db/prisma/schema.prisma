@@ -540,6 +540,8 @@ model Notification {
   readAt         DateTime?
   /// Set once the notification's email was sent or deliberately skipped (P07-S02), so the email sweep moves on.
   emailHandledAt DateTime?
+  /// False when the recipient turned the bell off for this type (P07-S03): kept only so its email can go out.
+  inApp          Boolean      @default(true)
   createdAt      DateTime     @default(now())
   org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade, onUpdate: Restrict)
   project        Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Restrict)

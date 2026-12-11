@@ -8,6 +8,7 @@ export const createdNotificationSelect = {
   type: true,
   title: true,
   linkPath: true,
+  inApp: true,
   createdAt: true,
 } as const;
 
@@ -18,6 +19,7 @@ export interface CreatedNotification {
   type: string;
   title: string;
   linkPath: string;
+  inApp: boolean;
   createdAt: Date;
 }
 
@@ -33,6 +35,8 @@ export async function pushNotifications(
   if (!realtime) return 0;
   let pushed = 0;
   for (const row of created) {
+    // The recipient turned the bell off for this type; the row exists only for its email.
+    if (!row.inApp) continue;
     try {
       await realtime.emitNotificationNew(row.userId, {
         orgId: row.orgId,
