@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Menu, User } from "lucide-react";
+import { Menu, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,7 @@ import {
 import { useTheme } from "../providers/ThemeProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { ConnectionStatusPill } from "./ConnectionStatusPill";
+import { NotificationBell } from "./NotificationBell";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 interface AppHeaderProps {
@@ -50,11 +51,7 @@ export function AppHeader({ onMobileMenuToggle }: AppHeaderProps) {
       <div className="flex items-center gap-2">
         <ConnectionStatusPill status="live" />
 
-        {/* Notifications Bell */}
-        <IconButton size="sm" variant="ghost" aria-label="Notifications" className="relative">
-          <Bell className="h-4 w-4 text-muted-foreground" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary" />
-        </IconButton>
+        <NotificationBell />
 
         {/* Theme Toggle */}
         <ThemeToggle theme={theme} setTheme={setTheme} />
