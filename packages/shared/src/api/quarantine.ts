@@ -146,3 +146,23 @@ export const QuarantineListResponseSchema = z.strictObject({
   data: z.array(QuarantineListItemSchema).max(100),
   meta: z.strictObject({ cursor: z.uuid().nullable(), limit: z.int().min(1).max(100) }),
 });
+
+const MetricCountSchema = z.int().min(0);
+const MetricRateSchema = z.number().min(0).max(1).nullable();
+const MetricDurationSchema = z.int().min(0).nullable();
+
+export const QuarantineMetricsResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.strictObject({
+    openCount: MetricCountSchema,
+    escalatedOpenCount: MetricCountSchema,
+    overdueOpenCount: MetricCountSchema,
+    resolvedCount: MetricCountSchema,
+    dismissedCount: MetricCountSchema,
+    mttrMs: MetricDurationSchema,
+    meanTimeToDismissMs: MetricDurationSchema,
+    resolutionRate: MetricRateSchema,
+    resolvedWithinSlaRate: MetricRateSchema,
+  }),
+});
+export type QuarantineMetricsResponse = z.infer<typeof QuarantineMetricsResponseSchema>;

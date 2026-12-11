@@ -14,6 +14,7 @@ import {
   QuarantineExportQuerySchema,
   QuarantineListQuerySchema,
   QuarantineListResponseSchema,
+  QuarantineMetricsResponseSchema,
   type BulkQuarantineItem,
   type QuarantineChangeInput,
   type QuarantineStatus,
@@ -28,6 +29,7 @@ import { openQuarantine } from "./open-quarantine.service";
 import { readQuarantineDetail } from "./quarantine-detail.service";
 import { exportQuarantines } from "./quarantine-export.service";
 import { listQuarantines } from "./quarantine-list.service";
+import { readQuarantineMetrics } from "./quarantine-metrics.service";
 
 type QuarantinePublisher = Partial<Pick<RealtimePublisher, "emitQuarantineChange">>;
 
@@ -137,6 +139,19 @@ export function quarantineRoutes(db: PrismaClient, publisher?: QuarantinePublish
           .header("Cache-Control", "private, no-store")
           .header("X-Content-Type-Options", "nosniff")
           .send(Buffer.from(csv, "utf8"));
+      },
+    });
+
+    app.get("/api/v1/projects/:projectId/quarantines/metrics", {
+      schema: {
+        params: ProjectQuarantineListParamsSchema,
+        response: { 200: QuarantineMetricsResponseSchema },
+      },
+      handler: async (request) => {
+        const ctx = tenantContextOf(request);
+        const { orgId, userId } = ctx;
+        const projectId = projectIdOf(ctx);
+        return readQuarantineMetrics(db, { orgId, userId, projectId });
       },
     });
 
