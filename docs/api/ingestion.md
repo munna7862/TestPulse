@@ -10,6 +10,7 @@
 - **Content type:** `application/json`; gzip request bodies are accepted (`Content-Encoding: gzip`).
 - **Envelope:** `{ "success": true, "data": … }` or `{ "success": false, "error": { "code", "message", "details?" } }`.
 - **Idempotency:** each project has one run per `externalRunId`. Each run applies a given `batchId` once and stores one result per test case.
+- **Timeouts:** a run with no start, result or completion call for 30 minutes is set to `TIMED_OUT` with the counts it has, finished at its last activity, and `run:completed` is sent to viewers. Later calls for it get `409 RUN_COMPLETED`. A timed-out run is not a failure: it sends no `run.failed` event and is not used for flaky analysis.
 - **Rate limits:** per key and per project (values set in P04-S06), returned as `429 RATE_LIMITED` with a `Retry-After` header.
 
 ## 1. Start run
