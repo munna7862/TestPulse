@@ -259,6 +259,8 @@
 | SC-QUA-067 | The CSV exceeds the cap or project access is lost | Clear filter guidance for the cap; revoked access clears project data and saves no file | E | FR-QUA-07 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-068 | A Viewer opens an archived quarantine from its dashboard row | Exact quarantine and paged transitions load without substituting another record for the same test case | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-069 | The quarantine history response identifies the wrong record or the Viewer loses access between pages | Mismatched or unauthorized information stays hidden | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-070 | An Admin changes the project SLA while open, investigating and closed records exist in this and a sibling project | Only this project's open records get `createdAt + slaDays`; markers already set are kept | I | FR-QUA-05, FR-ORG-05 | `apps/api/test/quarantine/quarantine-sla-days.acceptance.test.ts`, `packages/db/test/project-sla.int.test.ts` |
+| SC-QUA-071 | A quarantine opening has read the SLA when an Admin changes it | The change waits for the opening and then moves its due date; later openings use the new SLA | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla-days.acceptance.test.ts` |
 
 ## ANN — Annotations
 
