@@ -161,7 +161,7 @@
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-GH-01 | Job summary in `$GITHUB_STEP_SUMMARY` | P07-S04 | SC-GH-001 | Planned |
+| FR-GH-01 | Job summary in `$GITHUB_STEP_SUMMARY` | P07-S04 | SC-GH-001 | In progress |
 | FR-GH-02 | Upserted PR comment (no duplicates on re-runs) | P07-S04 | SC-GH-002 | Planned |
 | FR-GH-03 | Check run with failure annotations | P07-S04 | SC-GH-003 | Planned |
 | FR-GH-04 | Graceful degradation (fork PRs, rate limits, API errors) | P07-S04 | SC-GH-004 | Planned |
