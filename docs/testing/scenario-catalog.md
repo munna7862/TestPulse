@@ -217,6 +217,8 @@
 | SC-QUA-025 | A project Viewer reads closed quarantine detail and its transitions | Returns attributed status, notes and timestamps without user profile data | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
 | SC-QUA-026 | Quarantine detail is requested without access, or with an invalid or unrelated cursor | Anonymous 401, missing/out-of-scope 404, malformed query 400 | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
 | SC-QUA-027 | A quarantine audit page has multiple transitions with the same timestamp | Uses descending timestamp and ID with no duplicate or skipped items | I | FR-QUA-02 | `apps/api/test/quarantine/quarantine-detail-route.acceptance.test.ts` |
+| SC-QUA-028 | A Viewer opens test detail before, during or after quarantine, or after a new record is opened | No history is null; otherwise the open or newest closed reference is returned deterministically | I | FR-QUA-02 | `apps/api/test/quarantine/case-quarantine-reference.acceptance.test.ts` |
+| SC-QUA-029 | A test case has no quarantine, while another case or project does | No foreign reference; scoped detail permissions and list contract unchanged | I | FR-QUA-02 | `apps/api/test/quarantine/case-quarantine-reference.acceptance.test.ts` |
 
 ## ANN — Annotations
 
