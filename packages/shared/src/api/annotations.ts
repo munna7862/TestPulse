@@ -14,11 +14,13 @@ export const AnnotationListQuerySchema = z.strictObject({
 
 export type AnnotationListQuery = z.infer<typeof AnnotationListQuerySchema>;
 
-export const CreateAnnotationBodySchema = z.strictObject({
+export const ProjectAnnotationParamsSchema = ProjectTestCaseParamsSchema.extend({ annotationId: z.uuid() });
+
+export const AnnotationBodySchema = z.strictObject({
   body: z.string().trim().min(1).max(5000).refine(hasNoNul),
 });
 
-export type CreateAnnotationBody = z.infer<typeof CreateAnnotationBodySchema>;
+export type CreateAnnotationBody = z.infer<typeof AnnotationBodySchema>;
 
 const AnnotationItemSchema = ProjectTestCaseParamsSchema.extend({
   id: z.uuid(),
@@ -35,7 +37,7 @@ export const AnnotationListResponseSchema = z.strictObject({
   meta: z.strictObject({ cursor: z.uuid().nullable(), limit: z.int().min(1).max(100) }),
 });
 
-export const CreateAnnotationResponseSchema = z.strictObject({
+export const AnnotationWriteResponseSchema = z.strictObject({
   success: z.literal(true),
   data: AnnotationItemSchema,
 });

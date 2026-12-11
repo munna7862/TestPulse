@@ -171,6 +171,12 @@ The text is trimmed, must be nonblank, and is limited to 5,000 characters withou
 can be supplied in the body. The response is `201` with the new feed item, and it is not cached.
 The comment is saved before the project’s `annotation:created` event is sent; delivery failure does not undo the comment.
 
+**Edit or remove an annotation.** On the same path with `/:annotationId`, authors with a Member or higher
+role can PATCH `{ body }` (same text rules as create) or DELETE. Admins and Owners can remove another
+author’s comment, but cannot edit it. PATCH returns the revised feed item (`200`); DELETE marks the
+row deleted and returns `204`. Removed comments no longer appear in the feed. A missing, unrelated,
+or removed note returns `404`; a concurrent write can return `409` (refresh before retrying).
+
 **Flaky test ranking.** Only `FLAKY` and `SUSPECTED` cases in the selected project are listed,
 ordered by score descending and case ID ascending. `limit` defaults to 25 and caps at 100.
 Pass the returned `meta.cursor` unchanged to continue. Scores can change between pages;
