@@ -51,7 +51,9 @@ test("[SC-NOT-018] checks the link on open and unsubscribes only after the butto
   await expectNoAxeViolations(page);
 
   await page.getByRole("button", { name: "Unsubscribe" }).click();
-  await expect(page.getByRole("alert")).toHaveText("We couldn’t unsubscribe you just now. Please try again.");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "We couldn’t unsubscribe you just now. Please try again.",
+  );
   await page.getByRole("button", { name: "Unsubscribe" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You’re unsubscribed");
   expect(calls).toEqual([`GET ${LINK_VALUE}`, `POST ${LINK_VALUE}`, `POST ${LINK_VALUE}`]);
