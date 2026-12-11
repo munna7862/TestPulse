@@ -2,7 +2,9 @@ import { setTimeout as delay } from "node:timers/promises";
 import {
   ApiFailureSchema,
   INGEST_RESULT_BATCH_BYTES,
+  RunSummaryResponseSchema,
   StartRunResponseSchema,
+  type RunSummary,
   type CompleteRunBody,
   type ResultsBatchBody,
   type StartRunBody,
@@ -15,8 +17,9 @@ const bufferLimit = 2000;
 const bufferBytes = 16_000_000;
 const deliveryWarning = "[TestPulse] Result delivery failed or was incomplete.";
 const maxResponseBytes = 16_384;
+const maxSummaryBytes = 1_000_000;
 
-async function readJson(response: Response): Promise<unknown> {
+async function readJson(response: Response, limit = maxResponseBytes): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing ingestion response");
   const chunks: Uint8Array[] = [];
@@ -28,7 +31,7 @@ async function readJson(response: Response): Promise<unknown> {
       const value: unknown = chunk.value;
       if (!(value instanceof Uint8Array)) throw new Error("Invalid ingestion response data");
       bytes += value.byteLength;
-      if (bytes > maxResponseBytes) throw new Error("Ingestion response exceeded its size limit");
+      if (bytes > limit) throw new Error("Ingestion response exceeded its size limit");
       chunks.push(value);
     }
     const parsed: unknown = JSON.parse(Buffer.concat(chunks, bytes).toString("utf8"));
@@ -87,7 +90,8 @@ export class ReporterSession {
     this.dropped = true;
   }
 
-  async finish(outcome: CompleteRunBody["outcome"]): Promise<void> {
+  /** Resolves to the run ID once every result was delivered and the shard completed. */
+  async finish(outcome: CompleteRunBody["outcome"]): Promise<string | undefined> {
     clearInterval(this.timer);
     const timeout = setTimeout(() => this.cancelled.abort(), this.config.finalFlushTimeoutMs);
     try {
@@ -96,6 +100,7 @@ export class ReporterSession {
       if (runId && !this.stopped && !this.dropped) {
         const body = JSON.stringify({ shardIndex: this.shardIndex, outcome, finishedAt: new Date().toISOString() });
         await this.send(`${this.config.runsUrl}/${runId}/complete`, body);
+        return runId;
       }
     } catch {
       this.stop();
@@ -103,6 +108,20 @@ export class ReporterSession {
       clearTimeout(timeout);
       if (this.stopped || this.dropped) warnDelivery();
     }
+    return undefined;
+  }
+
+  async summary(runId: string): Promise<RunSummary> {
+    const response = await fetch(`${this.config.runsUrl}/${runId}/summary`, {
+      headers: { authorization: `Bearer ${this.config.apiKey}` },
+      signal: AbortSignal.timeout(10_000),
+      redirect: "error",
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error("Run summary request failed");
+    }
+    return RunSummaryResponseSchema.parse(await readJson(response, maxSummaryBytes)).data;
   }
 
   private stop(): void {

@@ -19,3 +19,13 @@ GitHub Actions runs derive their ID from the run ID and attempt number. Playwrig
 The reporter sends final test outcomes, including flaky tests and retry counts. Test paths are relative to the directory containing the Playwright config file. Set the `repositoryRoot` reporter option to the checkout root if your config lives in a subdirectory.
 
 A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.
+
+## GitHub job summary
+
+On GitHub Actions the reporter can add the run's results to the job summary page: counts, new failures, quarantined failures, flaky tests and a link to the run in TestPulse. Turn it on with the `github` reporter option or `TESTPULSE_GITHUB_SUMMARY=1`.
+
+```ts
+reporter: [["list"], ["@testpulse/reporter/playwright", { github: { jobSummary: true } }]],
+```
+
+The summary is read after every result was delivered. Each shard writes its own job summary, so a shard that finishes early shows the run while other shards are still running. If the summary can't be read or written, the reporter logs one warning and keeps Playwright's exit status.
