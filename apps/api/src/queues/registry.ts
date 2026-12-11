@@ -9,12 +9,13 @@ import {
   QuarantineLifecycleJobSchema,
   QuarantineSlaJobSchema,
   RunCompletionJobSchema,
+  WebhookDeliveryJobSchema,
 } from "@testpulse/shared";
 import { Queue, type ConnectionOptions } from "bullmq";
 import { z } from "zod";
 
-/** Queue names. Later sprints add: "ingest", "notifications", "webhooks", ... */
-export const QUEUES = ["system", "domain-events", "flaky-analysis"] as const;
+/** Queue names. Webhooks have their own queue so slow endpoints never hold up domain events. */
+export const QUEUES = ["system", "domain-events", "flaky-analysis", "webhooks"] as const;
 export type QueueName = (typeof QUEUES)[number];
 
 /**
@@ -61,6 +62,7 @@ export const JOBS = {
   "quarantine.sla_escalated": { queue: "domain-events", schema: QuarantineSlaJobSchema },
   "quarantine.overdue": { queue: "domain-events", schema: QuarantineSlaJobSchema },
   "test.flaky_realtime": { queue: "system", schema: FlakyStateEventJobSchema },
+  "webhook.deliver": { queue: "webhooks", schema: WebhookDeliveryJobSchema },
   "test.flaky_detected": { queue: "domain-events", schema: FlakyStateEventJobSchema },
   "member.access_changed": {
     queue: "domain-events",
@@ -172,7 +174,8 @@ export function createQueueClient(
         name === "quarantine.overdue" ||
         name === "flaky-analysis" ||
         name === "test.flaky_detected" ||
-        name === "test.flaky_realtime";
+        name === "test.flaky_realtime" ||
+        name === "webhook.deliver";
       const job = await withTimeout(
         get(definition.queue).add(name, parsed, {
           ...(opts?.jobId ? { jobId: opts.jobId } : {}),

@@ -40,6 +40,8 @@ export interface StartWorkersOptions {
   signal?: AbortSignal;
   /** Turns on notification email (P07-S02); see `notificationEmailDeps`. */
   notificationEmail?: NotificationEmailDeps | undefined;
+  /** Turns on webhook delivery (P07-S05) with the key that decrypts signing secrets. */
+  webhookKey?: Buffer | undefined;
 }
 
 function isProcessedJobName(name: string): name is ProcessedJobName {
@@ -61,6 +63,7 @@ export async function startWorkers({
   now = () => new Date(),
   signal,
   notificationEmail,
+  webhookKey,
 }: StartWorkersOptions): Promise<WorkerHandle> {
   signal?.throwIfAborted();
   if (!redisUrl) {
@@ -87,6 +90,7 @@ export async function startWorkers({
     queue: client,
     ...(db ? { db } : {}),
     ...(db && notificationEmail ? { notificationEmail } : {}),
+    ...(db && webhookKey ? { webhooks: { key: webhookKey } } : {}),
   };
   if (db && realtimeRedis) {
     deps.realtime = createVersionedRealtimePublisher(realtimeRedis.publish.bind(realtimeRedis), (orgId, projectId) =>

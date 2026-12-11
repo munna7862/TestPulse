@@ -11,6 +11,7 @@ import { createVersionedRealtimePublisher } from "./realtime/publisher";
 import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "./realtime/redis-gateway";
 import { RealtimeTicketStore } from "./realtime/ticket-store";
 import { notificationEmailDeps } from "./queues/notification-email";
+import { webhookEncryptionKey } from "./lib/secret-box";
 import { startWorkers, type WorkerHandle } from "./worker";
 
 // Local development convenience: load apps/api/.env if present (never in production).
@@ -86,6 +87,7 @@ async function startInProcessWorkers(): Promise<WorkerHandle | undefined> {
         redisUrl: env.REDIS_URL,
         signal,
         notificationEmail: notificationEmailDeps(env),
+        webhookKey: webhookEncryptionKey(env),
         ...(db ? { db } : {}),
       });
     } catch (error) {
