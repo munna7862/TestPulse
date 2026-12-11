@@ -9,6 +9,8 @@ export interface PlaywrightReporterOptions {
   repositoryRoot?: string;
   disabled?: boolean;
   finalFlushTimeoutMs?: number;
+  /** `non-blocking` lets a run pass in the runner when every failure is quarantined. Default `advisory`. */
+  quarantineMode?: "advisory" | "non-blocking";
   github?: { jobSummary?: boolean };
 }
 

@@ -20,6 +20,10 @@ The reporter sends final test outcomes, including flaky tests and retry counts. 
 
 A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.
 
+## Quarantine mode
+
+By default quarantine is advisory: a failing quarantined test still fails the job, exactly as without TestPulse. To let quarantine unblock CI, set the `quarantineMode: "non-blocking"` reporter option or `TESTPULSE_QUARANTINE_MODE=non-blocking`. The reporter then reads the project's open quarantines once at run start, and if every failure in the run belongs to a quarantined test, it marks the run as passed in Playwright and prints a line saying so. Any other failure, an error outside a test, or an unreadable quarantine list keeps the run failed. TestPulse still stores every failure as failed. Vitest is not supported.
+
 ## GitHub job summary
 
 On GitHub Actions the reporter can add the run's results to the job summary page: counts, new failures, quarantined failures, flaky tests and a link to the run in TestPulse. Turn it on with the `github` reporter option or `TESTPULSE_GITHUB_SUMMARY=1`.
