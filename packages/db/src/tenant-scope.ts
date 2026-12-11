@@ -146,7 +146,9 @@ export function scopeTenantArgs(model: string, operation: string, args: unknown,
   const isExecutionModel = EXECUTION_MODELS.has(model);
   const scalarCount = operation === "aggregate" || operation === "groupBy";
   if (usesExecutionRelation(base, model === "Project" || (isExecutionModel && model !== "TestResult"), scalarCount)) {
-    throw new TenantScopeError("Access execution and quarantine records through their project-scoped delegates.");
+    throw new TenantScopeError(
+      "Access TestRun, TestRunShard, TestSuite, TestCase, TestResult, TestResultBatch, FlakyStateChange, QuarantineRecord and QuarantineTransition through their project-scoped delegates.",
+    );
   }
 
   // Parent deletions can reach runs through database cascades even without a relation argument.
