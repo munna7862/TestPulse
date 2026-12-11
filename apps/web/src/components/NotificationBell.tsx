@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Notification } from "@testpulse/shared";
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -84,32 +83,31 @@ export function NotificationBell() {
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
-        <div className="flex items-center justify-between gap-2 pr-1">
-          <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={unread === 0 || readAll.isPending}
-            onClick={() => readAll.mutate()}
-          >
-            Mark all read
-          </Button>
-        </div>
+        <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+        <DropdownMenuItem
+          disabled={unread === 0 || readAll.isPending}
+          onSelect={(event) => {
+            event.preventDefault();
+            readAll.mutate();
+          }}
+        >
+          Mark all read
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         {list.isPending ? (
-          <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
-            Loading notifications…
-          </p>
+          <p className="px-2 py-3 text-sm text-muted-foreground">Loading notifications…</p>
         ) : list.isError ? (
-          <div className="space-y-2 px-2 py-3">
-            <p role="alert" className="text-sm text-destructive">
-              Couldn’t load notifications.
-            </p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void list.refetch()}>
+          <>
+            <p className="px-2 pt-3 text-sm text-destructive">Couldn’t load notifications.</p>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                void list.refetch();
+              }}
+            >
               Retry notifications
-            </Button>
-          </div>
+            </DropdownMenuItem>
+          </>
         ) : list.data.data.length === 0 ? (
           <p className="px-2 py-3 text-sm text-muted-foreground">You’re all caught up.</p>
         ) : (

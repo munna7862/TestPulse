@@ -102,7 +102,7 @@ test("[SC-NOT-013] shows unread notifications, marks them read and follows the l
   await expect(bell).toBeVisible();
   await bell.click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByText("Quarantine SLA reached")).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /Quarantine SLA reached/u })).toBeVisible();
   await expect(menu.getByText("5 min ago").first()).toBeVisible();
   await expectNoAxeViolations(page);
 
@@ -112,7 +112,7 @@ test("[SC-NOT-013] shows unread notifications, marks them read and follows the l
   expect(posts[0]).toEqual({ url: "/api/v1/notifications/read", body: { ids: [firstId] } });
 
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
-  await page.getByRole("button", { name: "Mark all read" }).click();
+  await page.getByRole("menuitem", { name: "Mark all read" }).click();
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   expect(posts.at(-1)).toEqual({ url: "/api/v1/notifications/read-all", body: {} });
 });
@@ -132,8 +132,8 @@ test("[SC-NOT-013] shows an empty bell and recovers from a failed load", async (
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(page.getByText("Couldn’t load notifications.")).toBeVisible();
   fail = false;
-  await page.getByRole("button", { name: "Retry notifications" }).click();
+  await page.getByRole("menuitem", { name: "Retry notifications" }).click();
   await expect(page.getByText("You’re all caught up.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Mark all read" })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "Mark all read" })).toBeDisabled();
   await expectNoAxeViolations(page);
 });
