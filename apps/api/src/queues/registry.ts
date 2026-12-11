@@ -5,6 +5,7 @@ import {
   OrgRoleSchema,
   ProjectIdSchema,
   QuarantineLifecycleJobSchema,
+  QuarantineSlaJobSchema,
   RunCompletionJobSchema,
 } from "@testpulse/shared";
 import { Queue, type ConnectionOptions } from "bullmq";
@@ -39,11 +40,18 @@ export const JOBS = {
     queue: "system",
     schema: z.strictObject({}),
   },
+  "system.quarantine-sla-sweep": {
+    queue: "system",
+    schema: z.strictObject({}),
+  },
   "flaky-analysis": { queue: "flaky-analysis", schema: RunCompletionJobSchema },
   "run.failed": { queue: "domain-events", schema: RunCompletionJobSchema },
   "run.recovered": { queue: "domain-events", schema: RunCompletionJobSchema },
   "quarantine.created": { queue: "domain-events", schema: QuarantineLifecycleJobSchema },
   "quarantine.closed": { queue: "domain-events", schema: QuarantineLifecycleJobSchema },
+  "quarantine.sla_warning": { queue: "domain-events", schema: QuarantineSlaJobSchema },
+  "quarantine.sla_escalated": { queue: "domain-events", schema: QuarantineSlaJobSchema },
+  "quarantine.overdue": { queue: "domain-events", schema: QuarantineSlaJobSchema },
   "test.flaky_realtime": { queue: "system", schema: FlakyStateEventJobSchema },
   "test.flaky_detected": { queue: "domain-events", schema: FlakyStateEventJobSchema },
   "member.access_changed": {
@@ -79,6 +87,8 @@ export const HEARTBEAT_SCHEDULER_ID = "system.heartbeat.every-minute";
 export const PURGE_SWEEP_SCHEDULER_ID = "system.purge-sweep.every-15m";
 export const PURGE_SWEEP_INTERVAL_MS = 15 * 60_000;
 export const RUN_COMPLETION_SWEEP_SCHEDULER_ID = "system.run-completion-sweep.every-minute";
+export const QUARANTINE_SLA_SWEEP_SCHEDULER_ID = "system.quarantine-sla-sweep.every-15m";
+export const QUARANTINE_SLA_SWEEP_INTERVAL_MS = 15 * 60_000;
 
 export interface QueueClient {
   enqueue<N extends JobName>(name: N, data: JobData<N>, opts?: { jobId?: string; delayMs?: number }): Promise<string>;
@@ -145,6 +155,9 @@ export function createQueueClient(
         name === "run.recovered" ||
         name === "quarantine.created" ||
         name === "quarantine.closed" ||
+        name === "quarantine.sla_warning" ||
+        name === "quarantine.sla_escalated" ||
+        name === "quarantine.overdue" ||
         name === "flaky-analysis" ||
         name === "test.flaky_detected" ||
         name === "test.flaky_realtime";

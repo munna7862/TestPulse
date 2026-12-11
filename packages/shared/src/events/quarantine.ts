@@ -34,3 +34,10 @@ export const QuarantineLifecycleJobSchema = z.strictObject({
   orgId: OrgIdSchema,
   projectId: ProjectIdSchema,
 });
+
+/** SLA marker events are identified by the quarantine record and the job name; no notes or people travel. */
+export const QuarantineSlaJobSchema = z.strictObject({
+  quarantineId: z.uuid(),
+  orgId: OrgIdSchema,
+  projectId: ProjectIdSchema,
+});
