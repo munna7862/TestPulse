@@ -9,6 +9,7 @@ import { quarantineSlaThresholds } from "@testpulse/shared";
 import type { CreatedNotification } from "../modules/notifications/notification-delivery";
 import { notifyQuarantineSla } from "../modules/notifications/quarantine-sla-notifications";
 import type { JobData, QueueClient } from "./registry";
+import { recordQuarantineWebhookEvent } from "../modules/webhooks/webhook-events";
 
 export type QuarantineSlaJobName = "quarantine.sla_warning" | "quarantine.sla_escalated" | "quarantine.overdue";
 
@@ -104,7 +105,9 @@ export async function receiveQuarantineSlaEvent(
       },
       data: { [receipt.set]: now },
     });
-    return count ? await notifyQuarantineSla(tx, data, name) : [];
+    if (!count) return [];
+    await recordQuarantineWebhookEvent(tx, name, data.quarantineId, data.quarantineId, now);
+    return await notifyQuarantineSla(tx, data, name);
   });
 }
 

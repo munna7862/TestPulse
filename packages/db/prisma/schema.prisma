@@ -515,18 +515,20 @@ model ApiKey {
 
 /// Outgoing webhook (P07-S05). The signing secret is AES-256-GCM encrypted because delivery needs it to sign.
 model Webhook {
-  id               String   @id @default(uuid(7))
-  projectId        String
-  url              String
-  secretCiphertext String
-  events           String[]
-  active           Boolean  @default(true)
-  createdById      String
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  createdBy        User     @relation("CreatedWebhooks", fields: [createdById], references: [id], onDelete: Cascade)
-  deliveries       WebhookDelivery[]
+  id                  String            @id @default(uuid(7))
+  projectId           String
+  url                 String
+  secretCiphertext    String
+  events              String[]
+  active              Boolean           @default(true)
+  /// Failed attempts in a row; 20 turns the webhook off (P07-S05 task 5). A delivered attempt resets it.
+  consecutiveFailures Int               @default(0)
+  createdById         String
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  project             Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy           User              @relation("CreatedWebhooks", fields: [createdById], references: [id], onDelete: Cascade)
+  deliveries          WebhookDelivery[]
 
   @@index([projectId, createdAt])
 }
