@@ -102,7 +102,7 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/runs/:runId/results/:resultId` | V | Result detail with stack trace | P04-S04 |
 | `GET /projects/:projectId/runs/:runId/compare` | V | Diff vs. previous run on the same branch | P05-S04 |
 | `GET /projects/:projectId/test-cases` | V | List/search (`q`, `status`, `flakyState`, `quarantined`, `label`, `suite`) | P04-S03 |
-| `GET /projects/:projectId/test-cases/:testCaseId` | V | Case metadata and latest failed result reference (no failure text); flaky reasons follow in P06-S01 | P04-S04, P06-S01 |
+| `GET /projects/:projectId/test-cases/:testCaseId` | V | Case metadata, applied flaky reasons, and latest failed result reference (no failure text) | P04-S04, P06-S01 |
 | `GET /projects/:projectId/test-cases/:testCaseId/history` | V | Last N results (`limit` defaults to 20, max 100; optional exact `branch`; recording time then result ID, newest first) | P04-S04 |
 | `PUT /projects/:projectId/test-cases/:testCaseId/labels` | M | Set labels | P06-S03 |
 | `GET /projects/:projectId/labels` | V | Label autocomplete | P06-S03 |
@@ -134,6 +134,8 @@ Pass the returned `meta.cursor` unchanged to continue. Scores can change between
 restart at the first page for the current ranking.
 
 The project run list requires a Viewer session. `status` and `branch` are exact filters. `from` and `to` are inclusive ISO 8601 timestamps for run creation with up to three fractional second digits. Combine filters in the same request. Pagination defaults to 25 items and accepts up to 100. Pass `meta.cursor` unchanged with the same filters to continue in descending creation time and ID order. `meta.cursor` is `null` when no more items match. Items include run identity, status, timestamps, shard counts, and counters.
+
+Case detail includes `flakyReasons` from the last completed assessment. `null` means no evidence was recorded yet; an empty array means the analyzer recorded no reasons. Evidence contains bounded counts and tracked branch names only. Changing project settings does not overwrite the previous assessment, and reasons-only changes do not create a state-change event.
 
 The run summary and result routes accept an opaque run ID or a positive project-local run number in `:runId`. ID lookup takes precedence if both match. When following a dashboard run number, use `GET /projects/:projectId/runs/:runId?runNumber=N` to select by number explicitly, then use the returned ID for result routes. The result list returns failed results first, with descending creation time and ID within each group. It accepts an exact `status` filter and the same pagination envelope as the run list. Refresh from the first page to see changed results in their new positions during ingestion. The result endpoints return the case’s current `flakyState` separately from the specific execution’s `status`. Fetch a single result for its error message and stack trace. Runs and results must belong to the selected project and run, respectively, to be visible to the caller.
 

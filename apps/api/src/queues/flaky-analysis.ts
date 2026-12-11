@@ -1,5 +1,5 @@
 import { assessFinalizedRunBatch, type PrismaClient } from "@testpulse/db";
-import { scoreFlakiness } from "@testpulse/shared";
+import { FlakyReasonsSchema, scoreFlakiness } from "@testpulse/shared";
 import { ulid } from "ulid";
 import type { JobData } from "./registry";
 
@@ -11,6 +11,7 @@ export async function analyzeCompletedRun(db: PrismaClient, data: JobData<"flaky
       return {
         flakyState: next.state,
         flakyScore: next.score,
+        reasons: FlakyReasonsSchema.parse(next.reasons),
         lastFlakyAt: next.state === "FLAKY" && testCase.flakyState !== "FLAKY" ? now : testCase.lastFlakyAt,
         ...(next.state === testCase.flakyState ? {} : { transition: { id: ulid(now.getTime()), occurredAt: now } }),
       };

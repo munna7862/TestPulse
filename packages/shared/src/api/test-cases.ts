@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FlakyStateSchema } from "../events/flaky";
+import { FlakyReasonsSchema } from "../flaky/reasons";
 import { apiSuccess } from "./envelope";
 import { StartRunBodySchema } from "./ingest";
 import { hasNoNul } from "./orgs";
@@ -62,6 +63,7 @@ export const TestCaseDetailSchema = z.strictObject({
   flakyState: FlakyStateSchema,
   flakyScore: z.int().min(0).max(100),
   lastFlakyAt: z.iso.datetime().nullable(),
+  flakyReasons: FlakyReasonsSchema.nullable().optional(),
   isQuarantined: z.boolean(),
   latestFailure: z.strictObject({ runId, resultId }).nullable(),
 });
@@ -77,7 +79,11 @@ const TestCaseHistoryItemSchema = z.strictObject({
   createdAt: z.iso.datetime(),
 });
 
-const TestCaseListItemSchema = TestCaseDetailSchema.omit({ latestFailure: true, lastFlakyAt: true }).extend({
+const TestCaseListItemSchema = TestCaseDetailSchema.omit({
+  latestFailure: true,
+  lastFlakyAt: true,
+  flakyReasons: true,
+}).extend({
   suite: TestCaseDetailSchema.shape.suite.extend({ id: z.uuid() }),
 });
 export const TestCaseListResponseSchema = z.strictObject({
