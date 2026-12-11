@@ -36,6 +36,7 @@ erDiagram
   Webhook ||--o{ WebhookDelivery : deliveries
   User ||--o{ Notification : receives
   User ||--o{ NotificationPreference : sets
+  Project ||--o{ ProjectNotificationDefault : defaults
 ```
 
 ## 2. Isolation classification
@@ -44,7 +45,7 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | Global (identity) | `User`, `OAuthAccount`, `Session`, `VerificationToken`, `EmailUnsubscribe` | — (scoped by `userId`) | `systemDb` inside the auth modules only (`EmailUnsubscribe`: the signed unsubscribe route and mail sending) |
 | Org-scoped | `Organization`¹, `OrgMember`, `Invitation`, `Project`, `AuditEvent`, `Notification`² | `orgId` | `createTenantDb({ orgId })` |
-| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `TestResultBatch`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `AnnotationMentionEvent`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³ | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
+| Project-scoped | `ApiKey`, `TestSuite`, `TestCase`, `TestRun`, `TestRunShard`, `TestResult`, `TestResultBatch`, `QuarantineRecord`, `QuarantineTransition`, `Annotation`, `AnnotationMentionEvent`, `Webhook`, `WebhookDelivery`, `ProjectDailyMetric`, `TestCaseDailyMetric`, `NotificationPreference`³, `ProjectNotificationDefault` | `projectId` (+ `orgId` via project) | `createTenantDb({ orgId, projectId })` |
 
 ¹ `Organization` is looked up by membership, never by a raw ID from the client alone.
 ² `Notification` is additionally filtered by `userId = current user`.
@@ -79,6 +80,7 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `AnnotationMentionEvent` | `(annotationId, recipientId)` | `(domainReceivedAt, createdAt, id)`, `(projectId, annotationId)`, `(recipientId)` | Stable event ID; parent annotation or recipient purge cascades |
 | `Notification` | `(userId, dedupeKey)` | `(userId, readAt, createdAt)`, `(orgId, userId, createdAt, id)`, `(projectId)`, `(emailHandledAt, createdAt)` | `dedupeKey = eventId:type`; `emailHandledAt` is set once the email was sent or skipped (at once when the recipient turned email off for the type); `inApp = false` keeps a row for email only, hidden from the bell and removed by cleanup after 90 days; project, recipient or org purge cascades |
 | `NotificationPreference` | `(projectId, userId, eventType)` | `userId` | `channels` is a `NotificationChannel[]` (`IN_APP`, `EMAIL`); `[]` turns the type off |
+| `ProjectNotificationDefault` | `(projectId, eventType)` (primary key) | — | Set by Admin+; members without their own choice follow it, else both channels |
 | `Webhook` | — | `projectId` | `secretCiphertext` (AES-256-GCM) |
 | `WebhookDelivery` | `(webhookId, eventId, attempt)` | `(webhookId, createdAt)` | 30-day retention |
 | `AuditEvent` | — | `(orgId, createdAt)` | Append-only |

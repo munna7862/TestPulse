@@ -13,6 +13,8 @@ export {
 } from "./notification-emails";
 export { findPendingAnnotationMentionEvents } from "./pending-annotation-mention-events";
 export { findPendingQuarantineLifecycleEvents } from "./pending-quarantine-lifecycle-events";
+export { findDueWebhookDeliveries } from "./pending-webhook-deliveries";
+export { deleteWebhookDeliveriesBefore } from "./webhook-delivery-cleanup";
 export { lockProjectSlaDays, recomputeOpenQuarantineSlaDueAt } from "./project-sla";
 export {
   findUserNotifications,

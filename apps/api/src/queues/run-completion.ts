@@ -1,4 +1,5 @@
 import { createTenantDb, findPendingFlakyAnalyses, findPendingRunCompletions, type PrismaClient } from "@testpulse/db";
+import { recordRunWebhookEvent } from "../modules/webhooks/webhook-events";
 import type { JobData, QueueClient } from "./registry";
 
 type RunJob = JobData<"flaky-analysis">;
@@ -47,14 +48,17 @@ export async function receiveRunCompletionEvent(
   kind: "FAILED" | "RECOVERED",
   now: Date,
 ): Promise<void> {
-  // Keep the received event on the run for the future notification consumer, even if Redis is reset.
-  await createTenantDb(db, data).testRun.updateMany({
-    where: {
-      id: data.runId,
-      project: { orgId: data.orgId, deletedAt: null, org: { deletedAt: null } },
-      completionDomainEvent: kind,
-      completionDomainReceivedAt: null,
-    },
-    data: { completionDomainReceivedAt: now, completionDispatchPending: false },
+  // Keep the received event on the run, and queue its webhook deliveries in the same commit, even if Redis is reset.
+  await createTenantDb(db, data).$transaction(async (tx) => {
+    const { count } = await tx.testRun.updateMany({
+      where: {
+        id: data.runId,
+        project: { orgId: data.orgId, deletedAt: null, org: { deletedAt: null } },
+        completionDomainEvent: kind,
+        completionDomainReceivedAt: null,
+      },
+      data: { completionDomainReceivedAt: now, completionDispatchPending: false },
+    });
+    if (count) await recordRunWebhookEvent(tx, kind === "FAILED" ? "run.failed" : "run.recovered", data.runId, now);
   });
 }
