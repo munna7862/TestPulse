@@ -76,3 +76,18 @@ describe("tenant scope rules", () => {
     );
   });
 });
+
+it("[SC-QUA-018] confines quarantine relations and ownership to project-scoped delegates", () => {
+  expect(() => scopeTenantArgs("Project", "findMany", { include: { quarantineRecords: true } }, ctx)).toThrow(
+    TenantScopeError,
+  );
+  expect(() => scopeTenantArgs("QuarantineRecord", "findFirst", { include: { transitions: true } }, ctx)).toThrow(
+    TenantScopeError,
+  );
+  expect(() =>
+    scopeTenantArgs("QuarantineTransition", "create", { data: { quarantine: { connect: { id: "q" } } } }, ctx),
+  ).toThrow(TenantScopeError);
+  for (const model of ["QuarantineRecord", "QuarantineTransition"]) {
+    expect(() => scopeTenantArgs(model, "updateMany", { data: { projectId: "prj_b" } }, ctx)).toThrow(TenantScopeError);
+  }
+});
