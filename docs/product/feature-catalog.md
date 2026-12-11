@@ -130,7 +130,7 @@
 | FR-QUA-02 | State machine transitions with audit trail | P06-S02 | SC-QUA-004, SC-QUA-005, SC-QUA-006, SC-QUA-014, SC-QUA-016, SC-QUA-037, SC-QUA-038, SC-QUA-039, SC-QUA-044, SC-QUA-045, SC-QUA-046, SC-QUA-047, SC-QUA-048, SC-QUA-049, SC-QUA-050, SC-QUA-051 | Planned |
 | FR-QUA-03 | Quarantine dashboard with filters and timeline | P06-S04 | SC-QUA-007, SC-QUA-052, SC-QUA-053, SC-QUA-054, SC-QUA-055, SC-QUA-056, SC-QUA-057, SC-QUA-058 | Planned |
 | FR-QUA-04 | Bulk transitions with per-item results | P06-S04 | SC-QUA-008 | Planned |
-| FR-QUA-05 | SLA markers at 80/100/200% (once each, catch-up safe) | P06-S05 | SC-QUA-009, SC-QUA-010, SC-QUA-011 | Planned |
+| FR-QUA-05 | SLA markers at 80/100/200% (once each, catch-up safe) | P06-S05 | SC-QUA-009, SC-QUA-010, SC-QUA-011, SC-QUA-070, SC-QUA-071 | Planned |
 | FR-QUA-06 | Quarantine metrics (MTTR, resolution rate, open count) | P06-S05, P08-S04 | SC-QUA-012 | Planned |
 | FR-QUA-07 | Quarantine CSV export (injection-safe) | P06-S04 | SC-SEC-010 | Planned |
 | FR-QUA-08 | Known-failure labeling: quarantined failures shown separately from new failures in runs, dashboard and GitHub summary; `quarantinedFailedCount` on runs (PRD §6) | P04-S02, P05-S03, P06-S02, P07-S04 | SC-QUA-013 | Planned |

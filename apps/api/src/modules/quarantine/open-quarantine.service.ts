@@ -1,4 +1,4 @@
-import { createTenantDb, type PrismaClient } from "@testpulse/db";
+import { createTenantDb, lockProjectSlaDays, type PrismaClient } from "@testpulse/db";
 import {
   CreateQuarantineBodySchema,
   decideQuarantineTransition,
@@ -39,8 +39,9 @@ export async function openQuarantine(
 
   return createTenantDb(db, ctx).$transaction(async (tx) => {
     const liveProject = { id: ctx.projectId, deletedAt: null, org: { deletedAt: null } } as const;
-    const project = await tx.project.findFirst({ where: liveProject, select: { slaDays: true } });
-    if (!project) throw notFound();
+    // Share-locks the project so a concurrent SLA change either precedes this read or sees the new record.
+    const slaDays = await lockProjectSlaDays(tx, ctx);
+    if (slaDays === undefined) throw notFound();
     const assertActor = async () => {
       if (!(await tx.orgMember.count({ where: actor }))) {
         throw new ApiError(403, "Your role does not allow opening a quarantine.", "FORBIDDEN");
@@ -88,7 +89,7 @@ export async function openQuarantine(
           assigneeId,
           createdById: ctx.userId,
           createdAt: now,
-          slaDueAt: new Date(now.getTime() + project.slaDays * DAY_MS),
+          slaDueAt: new Date(now.getTime() + slaDays * DAY_MS),
         },
       })
       .catch((error: unknown) => {
