@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasNoNul } from "./orgs";
 import { ProjectTestCaseParamsSchema } from "./test-cases";
 
 export const AnnotationListQuerySchema = z.strictObject({
@@ -13,6 +14,12 @@ export const AnnotationListQuerySchema = z.strictObject({
 
 export type AnnotationListQuery = z.infer<typeof AnnotationListQuerySchema>;
 
+export const CreateAnnotationBodySchema = z.strictObject({
+  body: z.string().trim().min(1).max(5000).refine(hasNoNul),
+});
+
+export type CreateAnnotationBody = z.infer<typeof CreateAnnotationBodySchema>;
+
 const AnnotationItemSchema = ProjectTestCaseParamsSchema.extend({
   id: z.uuid(),
   body: z.string().min(1).max(5000),
@@ -26,4 +33,9 @@ export const AnnotationListResponseSchema = z.strictObject({
   success: z.literal(true),
   data: z.array(AnnotationItemSchema).max(100),
   meta: z.strictObject({ cursor: z.uuid().nullable(), limit: z.int().min(1).max(100) }),
+});
+
+export const CreateAnnotationResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: AnnotationItemSchema,
 });
