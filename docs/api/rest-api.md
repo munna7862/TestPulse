@@ -151,6 +151,10 @@ API key behavior (S-008a; schemas in `packages/shared/src/api/api-keys.ts`):
 - `DELETE /projects/:projectId/api-keys/:keyId` (Admin+) immediately sets `revokedAt` (`204`; missing/cross-project/already-revoked/malformed → `404`).
 - Ingestion routes (`/ingest/*`) ignore session cookies and authenticate exclusively via `Authorization: Bearer tp_live_<...>` (`createApiKeyAuthHook`), resolving `{ orgId, projectId, apiKeyId }`, returning `401 INVALID_API_KEY` on missing/unknown/revoked/expired/soft-deleted tenant keys, throttling `lastUsedAt` writes to at most once per minute per key, and applying fail-open per-key and per-project rate limits (`429 RATE_LIMITED` + `Retry-After`). All non-ingest routes return `401 UNAUTHENTICATED` when given an API key.
 
+The test-case detail includes a `quarantine` reference containing only `id` and `status`. It points to the open
+quarantine, or the latest closed record ordered by creation time then ID; it is null if the case has no records.
+This does not change the project-wide test list.
+
 #### Read quarantine detail
 
 `GET /projects/:projectId/quarantines/:quarantineId` is available to project Viewers and above, including for closed
