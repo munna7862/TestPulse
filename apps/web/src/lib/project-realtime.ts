@@ -9,6 +9,7 @@ import {
 } from "@testpulse/shared";
 import { io, type Socket } from "socket.io-client";
 import { ApiClientError, createApiClient } from "./api-client";
+import { relayNotificationHint } from "./notification-hints";
 
 type Client = Socket<RealtimeServerEvents, RealtimeClientEvents>;
 const request = createApiClient();
@@ -154,6 +155,10 @@ export function watchProject({
         } catch {
           close(true);
         }
+      });
+      // The server joins every socket to the user's own room; pass bell hints on without changing this page.
+      socket.on("notification:new", (value: unknown) => {
+        if (active()) relayNotificationHint(value);
       });
       socket.on("access:revoked", (value) => {
         const event = RealtimeProjectRequestSchema.safeParse(value);
