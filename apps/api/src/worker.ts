@@ -16,6 +16,8 @@ import {
   JOBS,
   PURGE_SWEEP_INTERVAL_MS,
   PURGE_SWEEP_SCHEDULER_ID,
+  QUARANTINE_SLA_SWEEP_INTERVAL_MS,
+  QUARANTINE_SLA_SWEEP_SCHEDULER_ID,
   QUEUES,
   RUN_COMPLETION_SWEEP_SCHEDULER_ID,
 } from "./queues/registry";
@@ -125,6 +127,11 @@ export async function startWorkers({
               RUN_COMPLETION_SWEEP_SCHEDULER_ID,
               { every: 60_000 },
               { name: "system.run-completion-sweep", data: {} },
+            ),
+            systemQueue.upsertJobScheduler(
+              QUARANTINE_SLA_SWEEP_SCHEDULER_ID,
+              { every: QUARANTINE_SLA_SWEEP_INTERVAL_MS },
+              { name: "system.quarantine-sla-sweep", data: {} },
             ),
           ]
         : []),
