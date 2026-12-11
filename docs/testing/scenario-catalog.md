@@ -343,7 +343,7 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-ANL-001 | A seeded dataset including empty days is aggregated | Pre-computed metrics equal raw-data calculations | I | FR-ANL-01 | — |
+| SC-ANL-001 | A seeded dataset including empty days is aggregated | Pre-computed metrics equal raw-data calculations | I | FR-ANL-01 | packages/db/test/daily-metrics.acceptance.test.ts |
 | SC-ANL-002 | Backfill runs twice; incremental rows are deliberately corrupted, then reconciliation runs | Same rows after both backfills; reconciliation fixes the drift | I | FR-ANL-01 | — |
 | SC-ANL-003 | Trend charts are opened with range and branch filters in both themes | Correct data; a data-table alternative exists; no axe violations | E | FR-ANL-02 | — |
 | SC-ANL-004 | Leaderboards are computed with tied values | Correct ranking with deterministic tie-breaks | I | FR-ANL-03 | — |
