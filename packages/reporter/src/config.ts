@@ -9,6 +9,8 @@ export interface PlaywrightReporterOptions {
   repositoryRoot?: string;
   disabled?: boolean;
   finalFlushTimeoutMs?: number;
+  /** Replace common secret patterns in error messages and stack traces before they leave CI. */
+  redactSecrets?: boolean;
   github?: { jobSummary?: boolean };
 }
 
@@ -33,6 +35,10 @@ export function ingestConfig(options: PlaywrightReporterOptions, env: NodeJS.Pro
     throw new Error("Invalid final flush timeout");
   }
   return { apiKey, runsUrl: new URL("/api/v1/ingest/runs", endpoint).href, finalFlushTimeoutMs };
+}
+
+export function redactionEnabled(options: PlaywrightReporterOptions, env: NodeJS.ProcessEnv): boolean {
+  return options.redactSecrets ?? env.TESTPULSE_REDACT_SECRETS === "1";
 }
 
 export function jobSummaryPath(options: PlaywrightReporterOptions, env: NodeJS.ProcessEnv): string | undefined {

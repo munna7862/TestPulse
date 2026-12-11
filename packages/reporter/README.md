@@ -20,6 +20,10 @@ The reporter sends final test outcomes, including flaky tests and retry counts. 
 
 A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.
 
+## Error text and secrets
+
+Titles and error output are cut to the API limits (title 1 KB, error message 4 KB, stack trace 32 KB) and ANSI color codes are removed. To replace common secret patterns in error messages and stack traces with `[REDACTED]` before they leave CI, set the `redactSecrets: true` reporter option or `TESTPULSE_REDACT_SECRETS=1`. It covers GitHub, GitLab, npm, Slack, Stripe, AWS and TestPulse keys, JWTs, `Bearer`/`Basic` header values and passwords in URLs. It is a safety net, not a guarantee, so keep secrets out of test output where you can.
+
 ## GitHub job summary
 
 On GitHub Actions the reporter can add the run's results to the job summary page: counts, new failures, quarantined failures, flaky tests and a link to the run in TestPulse. Turn it on with the `github` reporter option or `TESTPULSE_GITHUB_SUMMARY=1`.

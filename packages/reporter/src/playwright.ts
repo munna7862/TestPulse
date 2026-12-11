@@ -2,25 +2,25 @@ import { relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from "@playwright/test/reporter";
 import { normalizeTestFilePath, ReportedResultSchema } from "@testpulse/shared";
-import { ingestConfig, jobSummaryPath, playwrightRoot, playwrightRun, type PlaywrightReporterOptions } from "./config";
+import {
+  ingestConfig,
+  jobSummaryPath,
+  playwrightRoot,
+  playwrightRun,
+  redactionEnabled,
+  type PlaywrightReporterOptions,
+} from "./config";
 import { writeJobSummary } from "./github/job-summary";
+import { clean, redactSecrets } from "./sanitize";
 import { ReporterSession, warnDelivery } from "./session";
 
 export type { PlaywrightReporterOptions } from "./config";
-
-function clean(value: string, limit: number): string {
-  const text = stripVTControlCharacters(value).replaceAll("\0", "").slice(0, limit).toWellFormed();
-  const bytes = Buffer.from(text);
-  if (bytes.length <= limit) return text;
-  let end = limit;
-  while (((bytes[end] ?? 0) & 0xc0) === 0x80) end -= 1;
-  return bytes.subarray(0, end).toString("utf8");
-}
 
 export default class TestPulseReporter implements Reporter {
   private session: ReporterSession | undefined;
   private rootDir = "";
   private summaryPath: string | undefined;
+  private redact = false;
 
   constructor(private readonly options: PlaywrightReporterOptions = {}) {}
 
@@ -33,6 +33,7 @@ export default class TestPulseReporter implements Reporter {
       }
       this.rootDir = playwrightRoot(config, this.options.repositoryRoot);
       this.summaryPath = jobSummaryPath(this.options, process.env);
+      this.redact = redactionEnabled(this.options, process.env);
       this.session = new ReporterSession(
         settings,
         playwrightRun(this.options, process.env, config.shard, suite.allTests().length, config.version),
@@ -63,14 +64,18 @@ export default class TestPulseReporter implements Reporter {
         status,
         retryCount: Math.min(result.retry, 20),
         durationMs: Math.min(Math.max(0, Math.round(result.duration)), 2_147_483_647),
-        ...(firstError?.message ? { errorMessage: clean(firstError.message, 4096) } : {}),
-        ...(firstError?.stack ? { stackTrace: clean(firstError.stack, 32768) } : {}),
+        ...(firstError?.message ? { errorMessage: this.errorText(firstError.message, 4096) } : {}),
+        ...(firstError?.stack ? { stackTrace: this.errorText(firstError.stack, 32768) } : {}),
       });
       if (parsed.success) session.add(parsed.data);
       else session.drop();
     } catch {
       session.drop();
     }
+  }
+
+  private errorText(value: string, limit: number): string {
+    return clean(this.redact ? redactSecrets(stripVTControlCharacters(value)) : value, limit);
   }
 
   async onEnd(result: FullResult): Promise<void> {
