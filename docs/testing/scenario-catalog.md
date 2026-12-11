@@ -229,6 +229,10 @@
 | SC-QUA-037 | Viewer opens a case with a quarantine | Scoped record, plain-text notes, status and attributed audit render without write controls; light/dark axe passes | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-038 | Case has no quarantine or quarantine detail returns mismatched IDs | Empty state makes no detail request; mismatched detail is not rendered and can be retried | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
 | SC-QUA-039 | Quarantine detail is temporarily unavailable then denied | Loading and retryable error differ; denied access removes protected content | E | FR-QUA-02 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-040 | Member opens quarantine with a valid reason and contributor | One scoped request, current status refreshes, keyboard focus and light/dark axe pass | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-041 | Viewer or case with an open quarantine | Creation control is hidden and assignees are not fetched | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-042 | Concurrent quarantine opens first | Conflict is explained and refreshed status is displayed without a duplicate request | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
+| SC-QUA-043 | Create fails temporarily, then access is denied | Reason is preserved for retry; denied access hides the dialog and case | E | FR-QUA-01 | apps/web/e2e/run-detail.spec.ts |
 
 ## ANN — Annotations
 

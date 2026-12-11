@@ -1,15 +1,16 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import type { TestCaseDetail as CaseData, TestCaseHistoryItem, FlakyReason } from "@testpulse/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { can, type TestCaseDetail as CaseData, type TestCaseHistoryItem, type FlakyReason } from "@testpulse/shared";
 import { Button, Input, StatusBadge } from "@testpulse/ui";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { failureText, isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { getRunResult, runDashboardPath } from "../lib/runs";
 import { getTestCase, getTestCaseHistory, testCaseDashboardPath } from "../lib/test-case-detail";
 import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 import { FlakyBadge } from "./FlakyBadge";
+import { OpenQuarantineDialog } from "./OpenQuarantineDialog";
 import { TestCaseQuarantinePanel } from "./TestCaseQuarantinePanel";
 
 const queryOptions = { retry: false, gcTime: 0 } as const;
@@ -314,9 +315,13 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
   const scope = useId();
   const [accessLost, setAccessLost] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
+  const [quarantineNotice, setQuarantineNotice] = useState("");
+  const quarantineHeading = useRef<HTMLHeadingElement>(null);
+  const queryClient = useQueryClient();
+  const summaryKey = ["test-case", scope, "summary", orgSlug, projectSlug, testCaseId];
   const lookup = useQuery({
     ...queryOptions,
-    queryKey: ["test-case", scope, "summary", orgSlug, projectSlug, testCaseId],
+    queryKey: summaryKey,
     enabled: !accessLost,
     queryFn: async ({ signal }) => {
       const workspace = await resolveRunProject(orgSlug, projectSlug, signal);
@@ -336,6 +341,8 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
   if (!lookup.data) return <Unavailable retry={retry} />;
   const { workspace, data } = lookup.data;
   const child = { orgSlug, projectSlug, data, scope, deny: () => setAccessLost(true) };
+  const quarantineOpen =
+    data.isQuarantined || data.quarantine?.status === "ACTIVE" || data.quarantine?.status === "INVESTIGATING";
 
   async function copyPath() {
     try {
@@ -411,7 +418,42 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
         </p>
       </header>
       {data.flakyState !== "STABLE" && <WhyFlaky reasons={data.flakyReasons} />}
-      <TestCaseQuarantinePanel {...child} />
+      <TestCaseQuarantinePanel
+        {...child}
+        headingRef={quarantineHeading}
+        notice={quarantineNotice}
+        actions={
+          can(workspace.project.role, "quarantine.create") && (
+            <OpenQuarantineDialog
+              available={!quarantineOpen}
+              orgId={workspace.org.id}
+              projectId={workspace.project.id}
+              testCaseId={data.id}
+              scope={scope}
+              deny={child.deny}
+              focusPanel={() => quarantineHeading.current?.focus()}
+              onOutcome={(message, created) => {
+                setQuarantineNotice(message);
+                if (created) {
+                  queryClient.setQueryData<typeof lookup.data>(
+                    summaryKey,
+                    (current) =>
+                      current && {
+                        ...current,
+                        data: {
+                          ...current.data,
+                          isQuarantined: true,
+                          quarantine: { id: created.id, status: created.status },
+                        },
+                      },
+                  );
+                }
+                void lookup.refetch();
+              }}
+            />
+          )
+        }
+      />
       <History {...child} />
       <Failure {...child} />
     </>

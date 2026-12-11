@@ -1,4 +1,6 @@
 import {
+  type CreateQuarantineBody,
+  OpenQuarantineResponseSchema,
   ProjectTestCaseParamsSchema,
   QuarantineDetailResponseSchema,
   TestCaseDetailResponseSchema,
@@ -52,4 +54,23 @@ export async function getCaseQuarantine(
     throw new Error("Mismatched quarantine record");
   }
   return detail;
+}
+
+export async function openCaseQuarantine(
+  projectId: string,
+  testCaseId: string,
+  body: CreateQuarantineBody,
+  signal: AbortSignal,
+) {
+  const record = await request({
+    path: `${testCaseApiPath(projectId, testCaseId)}/quarantine`,
+    method: "POST",
+    schema: OpenQuarantineResponseSchema.shape.data,
+    body,
+    signal,
+  });
+  if (record.projectId !== projectId || record.testCaseId !== testCaseId) {
+    throw new Error("Mismatched quarantine record");
+  }
+  return record;
 }

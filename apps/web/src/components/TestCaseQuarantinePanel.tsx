@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { QuarantineStatus, TestCaseDetail } from "@testpulse/shared";
 import { Button } from "@testpulse/ui";
+import type { ReactNode, Ref } from "react";
 import { isRunAccessError } from "../lib/run-detail";
 import { getCaseQuarantine } from "../lib/test-case-detail";
 
@@ -113,16 +114,30 @@ function QuarantineRecord({ data, scope, deny, quarantineId }: RecordProps) {
   );
 }
 
-export function TestCaseQuarantinePanel(props: Props) {
+type PanelProps = Props & {
+  headingRef: Ref<HTMLHeadingElement>;
+  notice: string;
+  actions: ReactNode;
+};
+
+export function TestCaseQuarantinePanel({ headingRef, notice, actions, ...props }: PanelProps) {
   const quarantineId = props.data.quarantine?.id;
   return (
     <section
       aria-labelledby="case-quarantine-heading"
       className="space-y-3 rounded-lg border border-border bg-card p-4"
     >
-      <h2 id="case-quarantine-heading" className="text-lg font-semibold">
-        Quarantine
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="case-quarantine-heading" ref={headingRef} tabIndex={-1} className="text-lg font-semibold">
+          Quarantine
+        </h2>
+        {actions}
+      </div>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
       {quarantineId ? (
         <QuarantineRecord key={quarantineId} {...props} quarantineId={quarantineId} />
       ) : (
