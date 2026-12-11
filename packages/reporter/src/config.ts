@@ -9,6 +9,7 @@ export interface PlaywrightReporterOptions {
   repositoryRoot?: string;
   disabled?: boolean;
   finalFlushTimeoutMs?: number;
+  github?: { jobSummary?: boolean };
 }
 
 export interface IngestConfig {
@@ -32,6 +33,12 @@ export function ingestConfig(options: PlaywrightReporterOptions, env: NodeJS.Pro
     throw new Error("Invalid final flush timeout");
   }
   return { apiKey, runsUrl: new URL("/api/v1/ingest/runs", endpoint).href, finalFlushTimeoutMs };
+}
+
+export function jobSummaryPath(options: PlaywrightReporterOptions, env: NodeJS.ProcessEnv): string | undefined {
+  const enabled = options.github?.jobSummary ?? env.TESTPULSE_GITHUB_SUMMARY === "1";
+  const path = env.GITHUB_STEP_SUMMARY?.trim();
+  return enabled && env.GITHUB_ACTIONS === "true" && path ? path : undefined;
 }
 
 export function playwrightRoot(config: { configFile?: string; rootDir: string }, override?: string): string {
