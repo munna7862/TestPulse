@@ -62,7 +62,7 @@ it("[SC-ANN-017] saves selected active members and pending events without leakin
   const body = "Would @first take a look?";
   const response = await callAs(app, author, "POST", path(), {
     body,
-    mentionUserIds: [external, deleted, missing, first.toUpperCase()],
+    mentionUserIds: [external, deleted, missing, author.id, first.toUpperCase()],
   });
   expect(response.statusCode).toBe(201);
   for (const value of [
@@ -81,6 +81,8 @@ it("[SC-ANN-017] saves selected active members and pending events without leakin
   const events = await database.db.annotationMentionEvent.findMany({ where: { annotationId: note.id } });
   expect(events).toHaveLength(1);
   expect(events[0]).toMatchObject({ recipientId: first, projectId, domainReceivedAt: null });
+  // The author selecting themselves is dropped like any other ineligible candidate.
+  expect(note.mentionedUserIds).not.toContain(author.id);
   const noSelection = "Typing @first alone does not select a recipient.";
   expect((await callAs(app, author, "POST", path(), { body: noSelection })).statusCode).toBe(201);
   const literal = await database.db.annotation.findFirstOrThrow({ where: { body: noSelection } });

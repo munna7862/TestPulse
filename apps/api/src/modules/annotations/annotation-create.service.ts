@@ -28,7 +28,7 @@ export async function createAnnotation(
       });
       if (!testCase) throw new ApiError(404, "Test case not found.", "NOT_FOUND");
 
-      const mentionedUserIds = await resolveMentionRecipients(tx, mentionUserIds);
+      const mentionedUserIds = await resolveMentionRecipients(tx, userId, mentionUserIds);
       const record = await tx.annotation.create({
         data: { projectId, testCaseId, authorId: userId, body, mentionedUserIds },
         select: { id: true, createdAt: true, body: true },

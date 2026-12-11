@@ -45,7 +45,7 @@ export async function modifyAnnotation(
         const changedAt = new Date();
         const mentionedUserIds =
           mutation.kind === "edit" && mutation.mentionUserIds !== undefined
-            ? await resolveMentionRecipients(tx, mutation.mentionUserIds)
+            ? await resolveMentionRecipients(tx, userId, mutation.mentionUserIds)
             : undefined;
         const updated = await tx.annotation.updateMany({
           where: { ...activeNote, ...(canModerate ? {} : { authorId: userId }) },
