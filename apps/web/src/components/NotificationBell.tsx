@@ -13,6 +13,7 @@ import {
 } from "@testpulse/ui";
 import { Bell } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import {
   markAllNotificationsRead,
   markNotificationRead,
@@ -23,6 +24,7 @@ import {
   safeNotificationHref,
   unreadBadgeText,
 } from "../lib/notifications";
+import { onNotificationHint } from "../lib/notification-hints";
 
 const REFRESH_MS = 60_000;
 
@@ -52,7 +54,11 @@ function NotificationRow({ notification, onOpen }: { notification: Notification;
   );
 }
 
-/** The header bell (P07-S01 tasks 4–7): unread badge, the latest notifications, mark read and click-through. */
+/**
+ * The header bell (P07-S01 tasks 2 and 4–7): unread badge, the latest notifications, mark read and click-through.
+ * A `notification:new` hint from the page's live connection refetches at once; the one-minute refresh covers pages
+ * without one and missed hints.
+ */
 export function NotificationBell() {
   const client = useQueryClient();
   const list = useQuery({
@@ -62,6 +68,10 @@ export function NotificationBell() {
     retry: false,
   });
   const refresh = () => client.invalidateQueries({ queryKey: notificationsQueryKey });
+  useEffect(
+    () => onNotificationHint(() => void client.invalidateQueries({ queryKey: notificationsQueryKey })),
+    [client],
+  );
   const readOne = useMutation({ mutationFn: markNotificationRead, onSettled: refresh });
   const readAll = useMutation({ mutationFn: markAllNotificationsRead, onSettled: refresh });
   const unread = list.data?.meta.unreadCount ?? 0;
