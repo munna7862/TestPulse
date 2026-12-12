@@ -52,6 +52,7 @@ export const ORG_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
   policyEntry("GET", "/api/v1/orgs/:orgId", "org.read"),
   policyEntry("PATCH", "/api/v1/orgs/:orgId", "org.update"),
   policyEntry("DELETE", "/api/v1/orgs/:orgId", "org.delete"),
+  policyEntry("GET", "/api/v1/orgs/:orgId/usage", "org.read"),
   policyEntry("GET", "/api/v1/orgs/:orgId/members", "org.read"),
   policyEntry("PATCH", "/api/v1/orgs/:orgId/members/:userId", "member.changeRole"),
   policyEntry("DELETE", "/api/v1/orgs/:orgId/members/:userId", "member.remove", "userId"),
