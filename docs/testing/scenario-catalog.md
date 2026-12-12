@@ -294,6 +294,8 @@
 | SC-ANN-019 | A Viewer opens the comments panel, pages and sees untrusted syntax | Read-only scoped feed, inert text, accessible pager and both themes | E | FR-ANN-01, FR-ANN-02 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-020 | A Member posts with an explicit teammate selection; the first write fails | Pending item rolls back, draft and selection remain, successful retry adds exactly one returned row | E | FR-ANN-01, FR-ANN-03, FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-021 | Initial comment access is denied | Case view and authoring controls disappear without showing comment data | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-022 | Member edits and removes their own comment, including a transient edit failure | Only own controls, failed draft retained, PATCH omits mention changes, confirmed deletion removes row | E | FR-ANN-01, FR-ANN-03 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-023 | Admin moderates another comment and Viewer reads their own | Delete only for other comment; denied write fails closed; Viewer has no mutation controls | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
 
 ## NOT — Notifications
 

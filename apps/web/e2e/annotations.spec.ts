@@ -26,7 +26,7 @@ const item = (id: string, body: string, authoredByRequester = false) => ({
 const pageOf = (data: unknown[], cursor: string | null = null) => ({ ...ok(data), meta: { limit: 20, cursor } });
 const fail = (code: string) => ({ success: false, error: { code, message: "Request failed" } });
 
-async function mockCase(page: Page, role: "MEMBER" | "VIEWER") {
+async function mockCase(page: Page, role: "MEMBER" | "VIEWER" | "ADMIN") {
   await page.route("**/api/v1/orgs", (route) =>
     route.fulfill({ json: ok([{ id: orgId, name: "Workspace", slug: "example", planTier: "FREE", role, createdAt }]) }),
   );
@@ -187,4 +187,97 @@ test("[SC-ANN-021] initial denied annotation access hides the case and composer"
   await page.getByRole("button", { name: "Show comments" }).click();
   await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Post comment" })).toHaveCount(0);
+});
+
+test("[SC-ANN-022] Member edits and removes their own comment without overwriting mention metadata", async ({
+  page,
+}) => {
+  await mockCase(page, "MEMBER");
+  let own: Omit<ReturnType<typeof item>, "editedAt"> & { editedAt: string | null } = item(
+    oldId,
+    "My original text",
+    true,
+  );
+  let removed = false;
+  const requests: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === annotations,
+    (route) => route.fulfill({ json: pageOf([...(removed ? [] : [own]), item(nextId, "Another person's note")]) }),
+  );
+  await page.route(
+    (url) => url.pathname === annotations + "/" + oldId,
+    (route) => {
+      const method = route.request().method();
+      requests.push(method === "PATCH" ? route.request().postDataJSON() : method);
+      if (requests.length === 1) return route.fulfill({ status: 503, json: fail("SERVICE_UNAVAILABLE") });
+      if (method === "PATCH") {
+        own = { ...own, body: "Updated note", editedAt: "2026-12-12T01:00:00.000Z" };
+        return route.fulfill({ json: ok(own) });
+      }
+      removed = true;
+      return route.fulfill({ status: 204 });
+    },
+  );
+  await page.goto(path);
+  await page.getByRole("button", { name: "Show comments" }).click();
+  const feed = page.getByRole("region", { name: "Comments" });
+  const other = feed.getByRole("listitem").filter({ hasText: "Another person's note" });
+  await expect(other).toBeVisible();
+  await expect(other.getByRole("button")).toHaveCount(0);
+  const mine = feed.getByRole("listitem").filter({ hasText: "(You)" });
+  await mine.getByRole("button", { name: "Edit comment" }).click();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(async () => {
+    document.documentElement.classList.add("dark");
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await mine.getByRole("textbox", { name: "Edit comment" }).fill("Updated note");
+  await mine.getByRole("button", { name: "Save changes" }).click();
+  await expect(mine.getByRole("alert")).toContainText("Your draft is still here");
+  await expect(mine.getByRole("textbox", { name: "Edit comment" })).toHaveValue("Updated note");
+  await expect(mine.getByText("My original text")).toBeVisible();
+  expect(requests).toEqual([{ body: "Updated note" }]);
+  await mine.getByRole("button", { name: "Save changes" }).click();
+  await expect(mine.getByText("Updated note")).toBeVisible();
+  await expect(mine.getByText("Edited")).toBeVisible();
+  await mine.getByRole("button", { name: "Delete comment" }).click();
+  await mine.getByRole("button", { name: "Cancel" }).press("Enter");
+  expect(requests).toHaveLength(2);
+  await mine.getByRole("button", { name: "Delete comment" }).click();
+  await mine.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(mine).toHaveCount(0);
+  await expect(other).toBeVisible();
+  expect(requests).toEqual([{ body: "Updated note" }, { body: "Updated note" }, "DELETE"]);
+});
+
+test("[SC-ANN-023] Admin may delete another user's comment; Viewer cannot change even their own", async ({ page }) => {
+  await mockCase(page, "ADMIN");
+  await page.route(
+    (url) => url.pathname === annotations,
+    (route) => route.fulfill({ json: pageOf([item(oldId, "Other user's note"), item(nextId, "My note", true)]) }),
+  );
+  let deleted = false;
+  await page.route(
+    (url) => url.pathname === annotations + "/" + oldId,
+    (route) => {
+      expect(route.request().method()).toBe("DELETE");
+      deleted = true;
+      return route.fulfill({ status: 403, json: fail("FORBIDDEN") });
+    },
+  );
+  await page.goto(path);
+  await page.getByRole("button", { name: "Show comments" }).click();
+  const other = page.getByRole("listitem").filter({ hasText: "Other user's note" });
+  await expect(other.getByRole("button", { name: "Edit comment" })).toHaveCount(0);
+  await other.getByRole("button", { name: "Delete comment" }).click();
+  await other.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(page.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+  expect(deleted).toBe(true);
+  await mockCase(page, "VIEWER");
+  await page.reload();
+  await page.getByRole("button", { name: "Show comments" }).click();
+  await expect(page.getByText("My note")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit comment" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete comment" })).toHaveCount(0);
 });
