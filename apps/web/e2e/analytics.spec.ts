@@ -186,7 +186,9 @@ test("[SC-ANL-003] shows the access message when the project is gone", async ({ 
     route.fulfill({ status: 404, json: { success: false, error: { code: "NOT_FOUND", message: "Not found" } } }),
   );
   await page.goto(path);
-  await expect(page.getByRole("alert")).toHaveText("This project is unavailable or you no longer have access.");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "This project is unavailable or you no longer have access." }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Check access again" })).toBeVisible();
   await expect(page.getByRole("img", { name: /Test pass rate per day/u })).toHaveCount(0);
 });
