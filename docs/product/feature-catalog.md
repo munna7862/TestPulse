@@ -143,7 +143,7 @@
 | FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008, SC-ANN-019 | Planned |
 | FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016, SC-ANN-017, SC-ANN-018, SC-ANN-020, SC-ANN-022 | Planned |
 | FR-ANN-04 | User labels on test cases | P06-S03 | SC-ANN-005 | Done |
-| FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003, SC-ANN-020, SC-ANN-024 | In progress |
+| FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003, SC-ANN-020, SC-ANN-024, SC-ANN-025 | In progress |
 
 ## NOT — Notifications
 
