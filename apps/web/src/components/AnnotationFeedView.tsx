@@ -15,6 +15,7 @@ type Props = {
   children?: ReactNode;
   pendingBody?: string | null;
   navigationDisabled?: boolean;
+  renderRowActions?: (row: AnnotationItem) => ReactNode;
 };
 
 const button =
@@ -33,6 +34,7 @@ export function AnnotationFeedView({
   children,
   pendingBody,
   navigationDisabled,
+  renderRowActions,
 }: Props) {
   const heading = useId();
   return (
@@ -85,6 +87,7 @@ export function AnnotationFeedView({
                     )}
                   </div>
                   <AnnotationText body={row.body} />
+                  {renderRowActions?.(row)}
                 </li>
               ))}
             </ol>
