@@ -96,7 +96,7 @@
 | SC-ING-011 | Two shards insert the same brand-new test case concurrently | One TestCase; no error | I | FR-ING-05 | apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-012 | A project has open, closed, and other-project quarantines | `GET /ingest/quarantined-tests` returns only the open ones for the key's project | I | FR-ING-06 | — |
 | SC-ING-013 | A Free org starts its 501st run of the month | 429 `QUOTA_EXCEEDED`; batches for already-started runs are still accepted | I | FR-ING-07 | apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-results.acceptance.test.ts |
-| SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | — |
+| SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | apps/api/test/ingest/run-reaper.acceptance.test.ts |
 | SC-ING-015 | A second shard starts with a different `shardTotal`; a start call reuses the `externalRunId` of a completed run | `409 SHARD_MISMATCH`; `409 RUN_COMPLETED` | I | FR-ING-02 | apps/api/test/ingest/run-start.acceptance.test.ts |
 | SC-ING-016 | Migrate a database with Phase 03 identity, project, API-key, and audit rows | The run status enum and indexes are created and the existing rows survive | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts; packages/db/test/run-tenant-client.int.test.ts |
 | SC-ING-017 | Store duplicate run numbers and external IDs and delete a project | Duplicate values fail within a project, remain valid across projects, and only the deleted project's runs cascade | I | FR-ING-01 | packages/db/test/run-storage.acceptance.test.ts |
@@ -325,7 +325,7 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-GH-001 | The reporter runs with `GITHUB_ACTIONS=true` | `$GITHUB_STEP_SUMMARY` contains counts, top failures, flaky/quarantined counts, and a dashboard link from the summary endpoint | I | FR-GH-01, FR-ING-10 | packages/reporter/test/job-summary.acceptance.test.ts, packages/reporter/test/github-summary.test.ts |
-| SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | — |
+| SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | packages/reporter/test/pr-comment.test.ts |
 | SC-GH-003 | The check-run option is on with 120 failures | Check run created; annotations sent in batches of 50 | I | FR-GH-03 | — |
 | SC-GH-004 | Fork PR (read-only token), or GitHub returns 403 / rate limit | Summary only, plus a warning; exit code unchanged | I | FR-GH-04 | — |
 
@@ -334,9 +334,10 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-WH-001 | An Admin creates a webhook; a Member tries to | Admin: secret shown once and stored encrypted; Member: 403 | I | FR-WH-01 | apps/api/test/webhooks/webhooks.acceptance.test.ts |
-| SC-WH-002 | A subscribed event and an unsubscribed event occur | Only the subscribed event is delivered; its signature verifies with the documented algorithm | I | FR-WH-02 | — |
-| SC-WH-003 | The endpoint returns 500 repeatedly | Retries with backoff up to 5 attempts; after 20 consecutive failures the webhook is disabled and admins are notified | I | FR-WH-03 | — |
-| SC-WH-004 | A delivery is inspected, redelivered, and a test event is sent | The log shows each attempt with status and latency; redeliver and test event succeed | I | FR-WH-03 | — |
+| SC-WH-002 | A subscribed event and an unsubscribed event occur | Only the subscribed event is delivered; its signature verifies with the documented algorithm | I | FR-WH-02 | apps/api/test/webhooks/webhook-sender.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts |
+| SC-WH-003 | The endpoint returns 500 repeatedly | Retries with backoff up to 5 attempts; after 20 consecutive failures the webhook is disabled and admins are notified | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts |
+| SC-WH-004 | A delivery is inspected, redelivered, and a test event is sent | The log shows each attempt with status and latency; redeliver and test event succeed | I | FR-WH-03 | apps/api/test/webhooks/webhook-delivery.acceptance.test.ts, apps/api/test/webhooks/webhook-events.acceptance.test.ts (UI pending) |
+| SC-WH-005 | A webhook host resolves to a private or loopback address, redirects, or uses plain HTTP | The request is refused at connect time and nothing is sent; redirects are never followed | I | FR-WH-02 | apps/api/test/webhooks/webhook-sender.test.ts |
 
 ## ANL — Analytics
 

@@ -62,7 +62,7 @@
 | FR-ING-05 | Cross-platform test fingerprinting and auto-discovery of suites/cases | P04-S01, P04-S03 | SC-ING-009, SC-ING-010, SC-ING-011, SC-ING-018, SC-ING-019 | Done |
 | FR-ING-06 | Ingest quarantine list for reporters | P04-S02, P06-S02 | SC-ING-012 | Planned |
 | FR-ING-07 | Monthly run quota per org (`429 QUOTA_EXCEEDED`) | P04-S02, P04-S06 | SC-ING-013, SC-ING-021, SC-PLAN-003 | In progress |
-| FR-ING-08 | Stale-run reaper (`TIMED_OUT` after 30 min inactivity) | P04-S06 | SC-ING-014 | Planned |
+| FR-ING-08 | Stale-run reaper (`TIMED_OUT` after 30 min inactivity) | P04-S06 | SC-ING-014 | Done |
 | FR-ING-09 | Throughput: 10,000 results in < 5 s (master plan §10) | P04-S06, P10-S03 | SC-PERF-001 | Planned |
 | FR-ING-10 | Run summary endpoint for CI-side reporting | P07-S04 | SC-GH-001, SC-ING-025 | In progress |
 
@@ -162,7 +162,7 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-GH-01 | Job summary in `$GITHUB_STEP_SUMMARY` | P07-S04 | SC-GH-001 | In progress |
-| FR-GH-02 | Upserted PR comment (no duplicates on re-runs) | P07-S04 | SC-GH-002 | Planned |
+| FR-GH-02 | Upserted PR comment (no duplicates on re-runs) | P07-S04 | SC-GH-002 | In progress |
 | FR-GH-03 | Check run with failure annotations | P07-S04 | SC-GH-003 | Planned |
 | FR-GH-04 | Graceful degradation (fork PRs, rate limits, API errors) | P07-S04 | SC-GH-004 | Planned |
 
@@ -171,8 +171,8 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-WH-01 | Webhook CRUD (Admin+), encrypted secret shown once | P07-S05 | SC-WH-001 | In progress |
-| FR-WH-02 | Signed delivery (HMAC over timestamp.body) with event filters | P07-S05 | SC-WH-002 | Planned |
-| FR-WH-03 | Retries, auto-disable, delivery log, redeliver, test event | P07-S05 | SC-WH-003, SC-WH-004 | Planned |
+| FR-WH-02 | Signed delivery (HMAC over timestamp.body) with event filters | P07-S05 | SC-WH-002, SC-WH-005 | In progress |
+| FR-WH-03 | Retries, auto-disable, delivery log, redeliver, test event | P07-S05 | SC-WH-003, SC-WH-004 | In progress |
 | FR-WH-04 | SSRF protection | P07-S05 | SC-SEC-009 | Planned |
 
 ## ANL — Analytics

@@ -195,6 +195,7 @@ model Project {
   notificationPreferences     NotificationPreference[]
   projectNotificationDefaults ProjectNotificationDefault[]
   webhooks                    Webhook[]
+  webhookDeliveries           WebhookDelivery[]
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -514,19 +515,54 @@ model ApiKey {
 
 /// Outgoing webhook (P07-S05). The signing secret is AES-256-GCM encrypted because delivery needs it to sign.
 model Webhook {
-  id               String   @id @default(uuid(7))
-  projectId        String
-  url              String
-  secretCiphertext String
-  events           String[]
-  active           Boolean  @default(true)
-  createdById      String
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  project          Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  createdBy        User     @relation("CreatedWebhooks", fields: [createdById], references: [id], onDelete: Cascade)
+  id                  String            @id @default(uuid(7))
+  projectId           String
+  url                 String
+  secretCiphertext    String
+  events              String[]
+  active              Boolean           @default(true)
+  /// Failed attempts in a row; 20 turns the webhook off (P07-S05 task 5). A delivered attempt resets it.
+  consecutiveFailures Int               @default(0)
+  createdById         String
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  project             Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy           User              @relation("CreatedWebhooks", fields: [createdById], references: [id], onDelete: Cascade)
+  deliveries          WebhookDelivery[]
 
   @@index([projectId, createdAt])
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+/// One event sent to one webhook (P07-S05). The row is the outbox: the worker claims it when due, and a failed
+/// attempt moves nextAttemptAt forward until the attempt limit.
+model WebhookDelivery {
+  id            String                @id @default(uuid(7))
+  projectId     String
+  webhookId     String
+  eventId       String
+  eventType     String
+  payload       Json
+  status        WebhookDeliveryStatus @default(PENDING)
+  attempt       Int                   @default(0)
+  nextAttemptAt DateTime              @default(now())
+  responseCode  Int?
+  latencyMs     Int?
+  error         String?
+  deliveredAt   DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  webhook       Webhook               @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  project       Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([webhookId, eventId])
+  @@index([status, nextAttemptAt])
+  @@index([projectId, webhookId, createdAt])
 }
 
 /// Org-scoped append-only security audit trail (master plan §5.1, docs/database/schema.md).

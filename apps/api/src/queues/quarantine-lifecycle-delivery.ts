@@ -1,5 +1,6 @@
 import { createTenantDb, findPendingQuarantineLifecycleEvents, type PrismaClient } from "@testpulse/db";
 import type { CreatedNotification } from "../modules/notifications/notification-delivery";
+import { recordQuarantineWebhookEvent } from "../modules/webhooks/webhook-events";
 import { notifyQuarantineLifecycle } from "../modules/notifications/quarantine-lifecycle-notifications";
 import type { JobData, QueueClient } from "./registry";
 
@@ -24,7 +25,13 @@ export async function receiveQuarantineLifecycleEvent(
       },
       data: { domainReceivedAt: now },
     });
-    return count ? await notifyQuarantineLifecycle(tx, data, name) : [];
+    if (!count) return [];
+    const transition = await tx.quarantineTransition.findFirst({
+      where: { id: data.eventId },
+      select: { quarantineId: true },
+    });
+    if (transition) await recordQuarantineWebhookEvent(tx, name, transition.quarantineId, data.eventId, now);
+    return await notifyQuarantineLifecycle(tx, data, name);
   });
 }
 
