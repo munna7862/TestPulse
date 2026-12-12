@@ -8,6 +8,7 @@ import {
   OrgMemberResponseSchema,
   OrgParamsSchema,
   OrgResponseSchema,
+  OrgUsageResponseSchema,
   TransferOwnershipBodySchema,
   UpdateMemberRoleBodySchema,
   UpdateOrgBodySchema,
@@ -92,6 +93,12 @@ export function orgRoutes({
       await service.softDelete(tenantContextOf(request));
       return reply.code(204).send();
     });
+
+    app.get(
+      "/api/v1/orgs/:orgId/usage",
+      { schema: { params: OrgParamsSchema, response: { 200: OrgUsageResponseSchema } } },
+      async (request) => ({ success: true as const, data: await service.usage(tenantContextOf(request)) }),
+    );
 
     app.get(
       "/api/v1/orgs/:orgId/members",
