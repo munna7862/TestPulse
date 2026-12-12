@@ -297,6 +297,7 @@
 | SC-ANN-022 | Member edits and removes their own comment, including a transient edit failure | Only own controls, failed draft retained, PATCH omits mention changes, confirmed deletion removes row | E | FR-ANN-01, FR-ANN-03 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-023 | Admin moderates another comment and Viewer reads their own | Delete only for other comment; denied write fails closed; Viewer has no mutation controls | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-024 | A joined case socket receives annotation hints before join, from other scopes, malformed, duplicated or after revocation | Only a valid unseen hint for the joined case triggers a scoped refresh; reconnect catches up and revocation stops callbacks | U | FR-ANN-05 | `apps/web/src/lib/project-realtime.test.ts` |
+| SC-ANN-025 | Two authenticated workspace members open the same case from a real reported run; the Owner posts a comment | The Viewer receives the real project socket event, sees exactly one authoritative comment without navigation, and cannot edit or delete it | E | FR-ANN-05 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## NOT — Notifications
 
