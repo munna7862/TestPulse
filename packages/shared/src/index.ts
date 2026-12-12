@@ -11,6 +11,7 @@ export * from "./api/projects";
 export * from "./api/realtime";
 export * from "./api/runs";
 export * from "./api/test-cases";
+export * from "./api/labels";
 export * from "./api/web-proxy";
 export * from "./env/parse-env";
 export * from "./events/flaky";
