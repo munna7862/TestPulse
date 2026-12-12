@@ -5,6 +5,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WebhookUrlSchema } from "@testpulse/shared";
+import { isBlockedWebhookHost } from "../../src/modules/webhooks/webhook-url";
 import { isPublicAddress, sendWebhook } from "../../src/modules/webhooks/webhook-sender";
 import { signWebhookPayload, verifyWebhookSignature } from "../../src/modules/webhooks/webhook-signature";
 
@@ -34,6 +36,8 @@ beforeAll(async () => {
     request.on("end", () => {
       received.push({ headers: request.headers, body });
       if (request.url === "/redirect") response.writeHead(302, { location: "https://localhost/elsewhere" }).end();
+      else if (request.url === "/redirect-private")
+        response.writeHead(307, { location: "https://10.0.0.1/latest/meta-data" }).end();
       else if (request.url === "/error") response.writeHead(500).end("boom");
       else if (request.url === "/slow") setTimeout(() => response.writeHead(200).end(), 2_000);
       else if (request.url === "/large") response.writeHead(200).end("x".repeat(100_000));
@@ -89,6 +93,54 @@ describe("webhook network guard", () => {
       { ca, isAllowedAddress: loopback },
     );
     expect(redirected).toMatchObject({ ok: false, status: 302, error: "Redirects are not followed" });
+  });
+});
+
+describe("webhook SSRF protection", () => {
+  it("[SC-SEC-009] refuses loopback, private, metadata and IPv6 loopback targets when the URL is saved", () => {
+    for (const url of [
+      "https://127.0.0.1/hook",
+      "https://10.0.0.1/hook",
+      "https://169.254.169.254/latest/meta-data",
+      "https://[::1]/hook",
+    ]) {
+      expect(WebhookUrlSchema.safeParse(url).success, url).toBe(false);
+    }
+    for (const url of ["https://localhost/hook", "https://metadata.google.internal/", "https://intranet/hook"]) {
+      expect(isBlockedWebhookHost(url), url).toBe(true);
+    }
+    for (const address of ["127.0.0.1", "10.255.0.9", "169.254.169.254", "::1"]) {
+      expect(isPublicAddress(address), address).toBe(false);
+    }
+  });
+
+  it("[SC-SEC-009] checks the resolved address on every connection, so a rebinding host is refused", async () => {
+    // The name first resolves to an address the test treats as public; afterwards it resolves to an internal one.
+    let rebound = false;
+    const rebinding = (address: string) => !rebound && loopback(address);
+    const before = received.length;
+    const first = await sendWebhook(
+      { url: `${base}/ok`, body: '{"n":1}', headers: {} },
+      { ca, isAllowedAddress: rebinding },
+    );
+    expect(first).toMatchObject({ ok: true, status: 204 });
+    rebound = true;
+    const second = await sendWebhook(
+      { url: `${base}/ok`, body: '{"n":2}', headers: {} },
+      { ca, isAllowedAddress: rebinding },
+    );
+    expect(second).toMatchObject({ ok: false, error: "localhost resolves to an address that webhooks cannot reach" });
+    expect(received.slice(before).map((entry) => entry.body)).toEqual(['{"n":1}']);
+  });
+
+  it("[SC-SEC-009] does not follow a redirect to a private address", async () => {
+    const before = received.length;
+    const result = await sendWebhook(
+      { url: `${base}/redirect-private`, body: "{}", headers: {} },
+      { ca, isAllowedAddress: loopback },
+    );
+    expect(result).toMatchObject({ ok: false, status: 307, error: "Redirects are not followed" });
+    expect(received.length - before).toBe(1);
   });
 });
 
