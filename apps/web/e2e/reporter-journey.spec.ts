@@ -109,7 +109,7 @@ async function openRunningPanel(page: Page, live: ReturnType<typeof observeRunSo
 // Don't capture the disposable password, verification token, cookie or ingestion key.
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two members share real reported flakiness and complete quarantine triage", async ({
+test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-E2E-005] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two members share real reported flakiness and complete quarantine triage", async ({
   page,
   browser,
   baseURL,
@@ -153,6 +153,8 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
   let sweepPending = false;
   let sweepFailed = false;
   let slaResult: boolean | undefined;
+  let notificationSweep: { ok: boolean; pending: number } | undefined;
+  const emails: { to: string; subject: string; body: string; actionUrl: string; idempotencyKey: string }[] = [];
   const verificationTokens = new Map<string, string>();
   const invitationTokens = new Map<string, string>();
   const ownerEmail = `journey-owner-${randomUUID()}@example.test`;
@@ -163,6 +165,34 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
   api.on("message", (message: unknown) => {
     if (!message || typeof message !== "object" || !("kind" in message)) return;
     if (message.kind === "ready") apiReady = true;
+    if (message.kind === "notification-sweep" && "ok" in message) {
+      notificationSweep = {
+        ok: message.ok === true && "pending" in message && typeof message.pending === "number",
+        pending: "pending" in message && typeof message.pending === "number" ? message.pending : -1,
+      };
+    }
+    if (
+      message.kind === "notification-email" &&
+      "to" in message &&
+      typeof message.to === "string" &&
+      expectedMailRecipients.has(message.to) &&
+      "subject" in message &&
+      typeof message.subject === "string" &&
+      "body" in message &&
+      typeof message.body === "string" &&
+      "actionUrl" in message &&
+      typeof message.actionUrl === "string" &&
+      "idempotencyKey" in message &&
+      typeof message.idempotencyKey === "string"
+    ) {
+      emails.push({
+        to: message.to,
+        subject: message.subject,
+        body: message.body,
+        actionUrl: message.actionUrl,
+        idempotencyKey: message.idempotencyKey,
+      });
+    }
     if (message.kind === "sla-sweep" && "ok" in message) slaResult = message.ok === true;
     if (message.kind === "flaky-sweep" && "ok" in message) {
       sweepPending = false;
@@ -199,6 +229,16 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
     await dialog.getByLabel("Project name").fill("Browser Checks");
     await dialog.getByRole("button", { name: "Create project" }).click();
     await expect(switcher).toContainText("Browser Checks");
+
+    // Keep warning in-app only; SLA escalation retains both default channels.
+    await page.goto("/settings/notifications");
+    const warningEmail = page.getByRole("checkbox", { name: "Email: SLA warning", exact: true });
+    await expect(warningEmail).toBeChecked();
+    await warningEmail.uncheck();
+    await expect(page.getByRole("checkbox", { name: "In app: SLA warning", exact: true })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Email: SLA reached", exact: true })).toBeChecked();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Your notification settings are saved." })).toBeVisible();
 
     await page.goto("/settings/api-keys");
     await page.getByRole("button", { name: "Generate API key" }).click();
@@ -461,6 +501,8 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
 
         const comment = "The reporter journey reproduced this failure.";
         await own.getByRole("textbox", { name: "Comment", exact: true }).fill(comment);
+        await own.getByRole("button", { name: "Mention teammates" }).click();
+        await own.getByRole("checkbox", { name: /Sample Viewer/ }).check();
         await own.getByRole("button", { name: "Post comment" }).click();
         await expect
           .poll(viewerCase.annotation, { message: "Viewer received the real Redis-backed annotation event" })
@@ -482,15 +524,73 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
           expect(response.ok()).toBe(true);
           return QuarantineDetailResponseSchema.parse(await response.json()).data;
         };
-        const readWarnings = async (window: Page) => {
+        const readNotifications = async (window: Page, type: string) => {
           const response = await window.request.get("/api/v1/notifications?limit=100");
           expect(response.ok()).toBe(true);
-          return NotificationListResponseSchema.parse(await response.json()).data.filter(
-            (row) => row.type === "quarantine.sla_warning",
-          );
+          return NotificationListResponseSchema.parse(await response.json()).data.filter((row) => row.type === type);
         };
         const warningEvents = (live: ReturnType<typeof observeRunSocket>) =>
           live.notifications().filter((event) => event.payload.type === "quarantine.sla_warning");
+        const eventsOf = (live: ReturnType<typeof observeRunSocket>, type: string) =>
+          live.notifications().filter((event) => event.payload.type === type);
+        const latestNotificationSweep = () => notificationSweep;
+        const sweepNotifications = async () => {
+          notificationSweep = undefined;
+          api.send({ kind: "sweep-notifications" });
+          await expect.poll(() => notificationSweep?.ok).toBe(true);
+          return latestNotificationSweep()?.pending;
+        };
+        const drainNotifications = async () => {
+          await expect.poll(sweepNotifications, { timeout: 15_000 }).toBe(0);
+        };
+        const emailFor = (id: string | undefined) =>
+          emails.filter((email) => email.idempotencyKey === `notification-email/${id}`);
+        const mentionType = "annotation.mentioned";
+        // Both channels are enabled for mentions by default. The actual
+        // picker creates the event; the real worker delivers to the Viewer.
+        await expect
+          .poll(
+            async () => {
+              await sweepNotifications();
+              return eventsOf(viewerCase, mentionType).length;
+            },
+            { timeout: 15_000 },
+          )
+          .toBe(1);
+        const mention = eventsOf(viewerCase, mentionType)[0];
+        expect(mention?.payload).toMatchObject({
+          title: "Sample Maintainer mentioned you",
+          type: mentionType,
+          linkPath: casePath,
+        });
+        await expect
+          .poll(
+            async () => {
+              await sweepNotifications();
+              return emailFor(mention?.payload.notificationId).length;
+            },
+            { timeout: 15_000 },
+          )
+          .toBe(1);
+        expect(emailFor(mention?.payload.notificationId)[0]).toMatchObject({
+          to: viewerEmail,
+          subject: "Sample Maintainer mentioned you",
+          actionUrl: webUrl.origin + casePath,
+        });
+        expect(emailFor(mention?.payload.notificationId)[0]?.body).not.toContain(comment);
+        expect(eventsOf(ownerCase, mentionType)).toEqual([]);
+        expect(await readNotifications(page, mentionType)).toEqual([]);
+        const mentions = await readNotifications(viewer, mentionType);
+        expect(mentions).toHaveLength(1);
+        expect(mentions[0]).toMatchObject({ id: mention?.payload.notificationId, linkPath: casePath, readAt: null });
+        await viewer.getByRole("button", { name: /^Notifications(?:, .* unread)?$/ }).click();
+        await expect(viewer.getByRole("menuitem", { name: /Sample Maintainer mentioned you/ })).toHaveAttribute(
+          "href",
+          casePath ?? "",
+        );
+        await viewer.keyboard.press("Escape");
+        await drainNotifications();
+
         const record = await readQuarantine(page);
         expect(record.assigneeId).toBe(actorId);
         expect(record.warnedAt).toBeNull();
@@ -506,7 +606,7 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
         await sweepSla(warningAt - 1);
         for (const window of [page, viewer]) {
           expect((await readQuarantine(window)).warnedAt).toBeNull();
-          expect(await readWarnings(window)).toEqual([]);
+          expect(await readNotifications(window, "quarantine.sla_warning")).toEqual([]);
         }
         expect(warningEvents(ownerCase)).toEqual([]);
         expect(warningEvents(viewerCase)).toEqual([]);
@@ -537,7 +637,7 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
           expect(marked.overdueFlaggedAt).toBeNull();
         }
         await sweepSla(warningAt);
-        const warnings = await readWarnings(page);
+        const warnings = await readNotifications(page, "quarantine.sla_warning");
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).toMatchObject({
           id: warning?.payload.notificationId,
@@ -545,10 +645,66 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-0
           linkPath: warningLink,
           readAt: null,
         });
-        expect(await readWarnings(viewer)).toEqual([]);
+        expect(await readNotifications(viewer, "quarantine.sla_warning")).toEqual([]);
         expect(warningEvents(viewerCase)).toEqual([]);
         expect(warningEvents(ownerCase)).toHaveLength(1);
         await expect(warningRow(viewer)).toHaveCount(0);
+        // Email was disabled for this warning in the Owner's real settings.
+        // Escalation still delivers both channels once to the same assignee/admin.
+        const escalationType = "quarantine.sla_escalated";
+        await sweepSla(due - 1);
+        expect((await readQuarantine(page)).escalatedAt).toBeNull();
+        expect(eventsOf(ownerCase, escalationType)).toEqual([]);
+        await sweepSla(due);
+        await expect.poll(() => eventsOf(ownerCase, escalationType).length).toBe(1);
+        const escalation = eventsOf(ownerCase, escalationType)[0];
+        expect(escalation?.payload).toMatchObject({
+          title: "Quarantine SLA reached",
+          type: escalationType,
+          linkPath: warningLink,
+        });
+        await expect(page.getByRole("menuitem", { name: /Quarantine SLA reached/ })).toHaveAttribute(
+          "href",
+          warningLink ?? "",
+        );
+        await expect(viewer.getByRole("menuitem", { name: /Quarantine SLA reached/ })).toHaveCount(0);
+        await expect
+          .poll(
+            async () => {
+              await sweepNotifications();
+              return emailFor(escalation?.payload.notificationId).length;
+            },
+            { timeout: 15_000 },
+          )
+          .toBe(1);
+        expect(emailFor(escalation?.payload.notificationId)[0]).toMatchObject({
+          to: ownerEmail,
+          subject: "Quarantine SLA reached",
+          actionUrl: webUrl.origin + warningLink,
+        });
+        expect(emailFor(escalation?.payload.notificationId)[0]?.body).toContain("reached its SLA due date");
+        for (const window of [page, viewer]) {
+          const marked = await readQuarantine(window);
+          expect(marked.escalatedAt).toBe(new Date(due).toISOString());
+          expect(marked.overdueFlaggedAt).toBeNull();
+        }
+        const escalations = await readNotifications(page, escalationType);
+        expect(escalations).toHaveLength(1);
+        expect(escalations[0]).toMatchObject({
+          id: escalation?.payload.notificationId,
+          linkPath: warningLink,
+          readAt: null,
+        });
+        expect(await readNotifications(viewer, escalationType)).toEqual([]);
+        expect(eventsOf(viewerCase, escalationType)).toEqual([]);
+        await sweepSla(due);
+        await drainNotifications();
+        expect(emailFor(warning?.payload.notificationId)).toEqual([]);
+        expect(emails.filter((email) => email.subject === "Quarantine due soon")).toEqual([]);
+        expect(emails.filter((email) => email.subject === "Quarantine SLA reached")).toHaveLength(1);
+        expect(emails.filter((email) => email.subject === "Sample Maintainer mentioned you")).toHaveLength(1);
+        expect(eventsOf(ownerCase, escalationType)).toHaveLength(1);
+        expect(eventsOf(viewerCase, mentionType)).toHaveLength(1);
         await Promise.all([page.keyboard.press("Escape"), viewer.keyboard.press("Escape")]);
 
         const note = "Fixed the intermittent browser check.";
