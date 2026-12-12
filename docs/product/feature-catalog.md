@@ -74,10 +74,10 @@
 | FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Planned |
 | FR-REP-03 | Retries reported as FLAKY with retry count | P04-S05 | SC-REP-003 | In progress |
 | FR-REP-04 | Shard support with a stable `externalRunId` from CI metadata | P04-S05 | SC-REP-004 | In progress |
-| FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Planned |
+| FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Done |
 | FR-REP-06 | Never fails or hangs customer CI (network errors, 4xx/5xx, quota, cold start) | P04-S05 | SC-REP-006, SC-REP-007, SC-REP-008 | In progress |
-| FR-REP-07 | Truncation, ANSI stripping, optional secret redaction | P04-S05 | SC-REP-009 | Planned |
-| FR-REP-08 | Advisory quarantine by default; opt-in `quarantineMode: "non-blocking"` (Playwright in v1) unblocks CI only when every failure is quarantined (PRD §6) | P04-S05 | SC-REP-010, SC-REP-012 | Planned |
+| FR-REP-07 | Truncation, ANSI stripping, optional secret redaction | P04-S05 | SC-REP-009 | Done |
+| FR-REP-08 | Advisory quarantine by default; opt-in `quarantineMode: "non-blocking"` (Playwright in v1) unblocks CI only when every failure is quarantined (PRD §6) | P04-S05 | SC-REP-010, SC-REP-012 | Done |
 | FR-REP-09 | Published to npm with provenance | P10-S07 | SC-REP-011 | Planned |
 
 ## QRY — Query APIs
@@ -142,7 +142,7 @@
 | FR-ANN-01 | Comments on test cases (create/edit/delete own; Admin+ delete any) | P06-S03 | SC-ANN-001, SC-ANN-002 | Planned |
 | FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008 | Planned |
 | FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016, SC-ANN-017, SC-ANN-018 | Planned |
-| FR-ANN-04 | User labels on test cases | P06-S03 | SC-ANN-005 | In progress |
+| FR-ANN-04 | User labels on test cases | P06-S03 | SC-ANN-005 | Done |
 | FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003 | Planned |
 
 ## NOT — Notifications
@@ -163,8 +163,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-GH-01 | Job summary in `$GITHUB_STEP_SUMMARY` | P07-S04 | SC-GH-001 | In progress |
 | FR-GH-02 | Upserted PR comment (no duplicates on re-runs) | P07-S04 | SC-GH-002 | In progress |
-| FR-GH-03 | Check run with failure annotations | P07-S04 | SC-GH-003 | Planned |
-| FR-GH-04 | Graceful degradation (fork PRs, rate limits, API errors) | P07-S04 | SC-GH-004 | Planned |
+| FR-GH-03 | Check run with failure annotations | P07-S04 | SC-GH-003 | In progress |
+| FR-GH-04 | Graceful degradation (fork PRs, rate limits, API errors) | P07-S04 | SC-GH-004 | In progress |
 
 ## WH — Webhooks
 

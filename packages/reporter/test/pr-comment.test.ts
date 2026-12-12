@@ -118,7 +118,7 @@ it("[SC-GH-002] reads the pull request from the workflow event only on pull requ
   try {
     const event = join(dir, "event.json");
     const other = join(dir, "push.json");
-    await writeFile(event, JSON.stringify({ pull_request: { number: 42 } }));
+    await writeFile(event, JSON.stringify({ pull_request: { number: 42, head: { sha: "a".repeat(40) } } }));
     await writeFile(other, JSON.stringify({ ref: "refs/heads/main" }));
     const env = {
       GITHUB_ACTIONS: "true",
