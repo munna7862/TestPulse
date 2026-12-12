@@ -309,3 +309,54 @@ test("[SC-ANL-005] shows quarantine resolution times and compares two branches",
 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("[SC-ANL-006] downloads the shown range as CSV and explains a refusal above the row cap", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route(`**/api/v1/projects/${apiId}/analytics/daily**`, (route) => {
+    const url = new URL(route.request().url());
+    const from = url.searchParams.get("from") ?? "";
+    const to = url.searchParams.get("to") ?? "";
+    return route.fulfill({ json: { success: true, data: { branch: "*", from, to, days: days(from, to, true) } } });
+  });
+  await page.route(`**/api/v1/projects/${apiId}/analytics/leaderboards**`, (route) =>
+    route.fulfill({
+      json: { success: true, data: { from: "2026-11-13", to: "2026-12-12", failing: [], slowest: [], flakiest: [] } },
+    }),
+  );
+  await mockMttr(page, apiId);
+  const exported: URLSearchParams[] = [];
+  await page.route(`**/api/v1/projects/${apiId}/analytics/export**`, (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    exported.push(query);
+    if (query.get("view") === "test-cases") {
+      return route.fulfill({
+        status: 413,
+        json: { success: false, error: { code: "PAYLOAD_TOO_LARGE", message: "Pick a shorter range." } },
+      });
+    }
+    return route.fulfill({
+      body: "date,runCount\n2026-12-12,4\n",
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": 'attachment; filename="api-daily.csv"',
+      },
+    });
+  });
+
+  await page.goto(path);
+  await page.getByLabel("Branch for trends").fill("main");
+  await page.getByRole("button", { name: "Apply" }).click();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Daily totals (CSV)" }).click();
+  expect((await downloading).suggestedFilename()).toBe("api-daily.csv");
+  await expect(page.getByRole("status").filter({ hasText: "Download started." })).toBeVisible();
+  expect(exported[0]?.get("format")).toBe("csv");
+  expect(exported[0]?.get("view")).toBe("daily");
+  expect(exported[0]?.get("branch")).toBe("main");
+
+  await page.getByRole("button", { name: "Per test, per day (CSV)" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "This export has more than 100,000 rows. Pick a shorter range" }),
+  ).toBeVisible();
+  expect(exported[1]?.get("branch")).toBeNull();
+});
