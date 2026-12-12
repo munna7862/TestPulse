@@ -114,7 +114,7 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-REP-001 | The example Playwright suite runs with the reporter against a local API | Results are queryable **before** the suite finishes; the run completes at the end | I | FR-REP-01 | — |
-| SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | — |
+| SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | packages/reporter/test/vitest.acceptance.test.ts |
 | SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | — |
 | SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | — |
 | SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | packages/reporter/test/ci.test.ts |
@@ -204,7 +204,7 @@
 | SC-QUA-010 | The SLA job is retried or runs concurrently | No duplicate markers or events | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts` |
 | SC-QUA-011 | The process sleeps across both the 80% and 100% thresholds (free-tier catch-up) | On wake, both markers are set in order, once each | I | FR-QUA-05, FR-OPS-03 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts`, `packages/shared/src/quarantine/sla.acceptance.test.ts` |
 | SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 |`packages/shared/src/quarantine/metrics.acceptance.test.ts` |
-| SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | — |
+| SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | `apps/api/test/ingest/run-complete.int.test.ts`, `apps/web/src/lib/runs.test.ts`, `apps/web/e2e/run-detail.spec.ts`, `packages/reporter/test/github-summary.test.ts` |
 | SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-015 | Two database writes try to open quarantine for the same case; after closure the case is re-quarantined | Exactly one open record; a separate later record preserves the old history | I | FR-QUA-01 | `packages/db/test/quarantine-storage.int.test.ts` |
 | SC-QUA-016 | A scoped client references a sibling project case or quarantine row | PostgreSQL rejects the references and scoped reads hide the sibling history | I | FR-QUA-02 | `packages/db/test/quarantine-storage.int.test.ts` |

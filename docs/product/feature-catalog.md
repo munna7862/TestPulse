@@ -71,7 +71,7 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-REP-01 | Playwright reporter streams results during the run | P04-S05 | SC-REP-001, SC-E2E-001 | In progress |
-| FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Planned |
+| FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Done |
 | FR-REP-03 | Retries reported as FLAKY with retry count | P04-S05 | SC-REP-003 | In progress |
 | FR-REP-04 | Shard support with a stable `externalRunId` from CI metadata | P04-S05 | SC-REP-004 | In progress |
 | FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Done |
@@ -133,7 +133,7 @@
 | FR-QUA-05 | SLA markers at 80/100/200% (once each, catch-up safe) | P06-S05 | SC-QUA-009, SC-QUA-010, SC-QUA-011, SC-QUA-070, SC-QUA-071 | Planned |
 | FR-QUA-06 | Quarantine metrics (MTTR, resolution rate, open count) | P06-S05, P08-S04 | SC-QUA-012, SC-QUA-072, SC-QUA-073, SC-QUA-074, SC-QUA-075, SC-QUA-076 | Planned |
 | FR-QUA-07 | Quarantine CSV export (injection-safe) | P06-S04 | SC-SEC-010 | Planned |
-| FR-QUA-08 | Known-failure labeling: quarantined failures shown separately from new failures in runs, dashboard and GitHub summary; `quarantinedFailedCount` on runs (PRD §6) | P04-S02, P05-S03, P06-S02, P07-S04 | SC-QUA-013 | Planned |
+| FR-QUA-08 | Known-failure labeling: quarantined failures shown separately from new failures in runs, dashboard and GitHub summary; `quarantinedFailedCount` on runs (PRD §6) | P04-S02, P05-S03, P06-S02, P07-S04 | SC-QUA-013 | Done |
 
 ## ANN — Annotations
 
