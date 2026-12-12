@@ -347,6 +347,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-ANL-001 | A seeded dataset including empty days is aggregated | Pre-computed metrics equal raw-data calculations | I | FR-ANL-01 | packages/db/test/daily-metrics.acceptance.test.ts |
 | SC-ANL-002 | Backfill runs twice; incremental rows are deliberately corrupted, then reconciliation runs | Same rows after both backfills; reconciliation fixes the drift | I | FR-ANL-01 | — |
+| SC-ANL-008 | Daily analytics are requested for a range with missing days, for one branch, with bad ranges, and for a deleted, foreign or unknown project | One point per UTC day with run and test pass rates and zeros for missing days; the branch's own rows; 400 VALIDATION_ERROR; 404 | U, I | FR-ANL-01 | packages/shared/src/api/analytics.test.ts, apps/api/test/analytics/daily-analytics-route.acceptance.test.ts |
 | SC-ANL-003 | Trend charts are opened with range and branch filters in both themes | Correct data; a data-table alternative exists; no axe violations | E | FR-ANL-02 | — |
 | SC-ANL-004 | Leaderboards are computed with tied values | Correct ranking with deterministic tie-breaks | I | FR-ANL-03 | — |
 | SC-ANL-005 | MTTR trend and branch comparison are computed for a known dataset | Values match hand-calculated expectations | I | FR-ANL-04 | — |
