@@ -8,6 +8,7 @@
     "build": "tsup",
     "start": "node dist/server.js",
     "start:worker": "node dist/worker-main.js",
+    "backfill:daily-metrics": "node dist/worker-main.js backfill-daily-metrics",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --coverage",
     "test:contract": "vitest run --config vitest.contract.config.ts",

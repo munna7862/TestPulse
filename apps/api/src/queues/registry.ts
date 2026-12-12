@@ -51,6 +51,10 @@ export const JOBS = {
     queue: "system",
     schema: z.strictObject({}),
   },
+  "system.daily-metrics-reconcile": {
+    queue: "system",
+    schema: z.strictObject({}),
+  },
   "flaky-analysis": { queue: "flaky-analysis", schema: RunCompletionJobSchema },
   "run.failed": { queue: "domain-events", schema: RunCompletionJobSchema },
   "run.recovered": { queue: "domain-events", schema: RunCompletionJobSchema },
@@ -101,6 +105,9 @@ export const QUARANTINE_SLA_SWEEP_SCHEDULER_ID = "system.quarantine-sla-sweep.ev
 export const QUARANTINE_SLA_SWEEP_INTERVAL_MS = 15 * 60_000;
 export const NOTIFICATION_CLEANUP_SCHEDULER_ID = "system.notification-cleanup.daily";
 export const NOTIFICATION_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
+export const DAILY_METRICS_SCHEDULER_ID = "system.daily-metrics-reconcile.daily";
+/** 00:15 UTC every day, after the previous UTC day has closed (P08-S01). */
+export const DAILY_METRICS_CRON = "15 0 * * *";
 
 export interface QueueClient {
   enqueue<N extends JobName>(name: N, data: JobData<N>, opts?: { jobId?: string; delayMs?: number }): Promise<string>;
