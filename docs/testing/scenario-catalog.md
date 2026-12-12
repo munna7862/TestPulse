@@ -351,7 +351,7 @@
 | SC-ANL-003 | Trend charts are opened with range and branch filters in both themes | Correct data; a data-table alternative exists; no axe violations | E | FR-ANL-02 | apps/web/e2e/analytics.spec.ts |
 | SC-ANL-004 | Leaderboards are computed with tied values | Correct ranking with deterministic tie-breaks | I | FR-ANL-03 | apps/api/test/analytics/leaderboards-route.acceptance.test.ts |
 | SC-ANL-005 | MTTR trend and branch comparison are computed for a known dataset | Values match hand-calculated expectations | I | FR-ANL-04 | packages/shared/src/api/analytics.test.ts, apps/api/test/analytics/mttr-branches-route.acceptance.test.ts, apps/web/src/lib/analytics.test.ts, apps/web/e2e/analytics.spec.ts |
-| SC-ANL-006 | An export is requested within the cap, above the cap, and for another tenant | Streamed file; rejection with guidance; 404 | I | FR-ANL-05 | apps/api/test/analytics/export-route.acceptance.test.ts |
+| SC-ANL-006 | An export is requested within the cap, above the cap, and for another tenant | Streamed file; rejection with guidance; 404 | I | FR-ANL-05 | apps/api/test/analytics/export-route.acceptance.test.ts, apps/web/src/lib/analytics.test.ts, apps/web/e2e/analytics.spec.ts |
 
 ## PLAN — Plan limits & retention
 
