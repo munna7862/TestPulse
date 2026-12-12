@@ -77,7 +77,8 @@ export async function sweepExpiredRuns(base: PrismaClient, now: Date): Promise<R
     const page = await findRetentionProjects(base, afterId, PROJECT_PAGE);
     for (const project of page) {
       const days = effectiveRetentionDays(project.org.planTier, project.retentionDays);
-      const cutoff = new Date(now.getTime() - days * DAY_MS);
+      // Whole UTC days only, so a day is never left with part of its runs (its daily rows stay as computed).
+      const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - days * DAY_MS);
       const deleted = await purgeExpiredRuns(base, { orgId: project.orgId, projectId: project.id }, cutoff);
       if (deleted.runsDeleted > 0 || deleted.resultsDeleted > 0) summary.projects += 1;
       summary.runsDeleted += deleted.runsDeleted;
