@@ -74,7 +74,7 @@
 | FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Planned |
 | FR-REP-03 | Retries reported as FLAKY with retry count | P04-S05 | SC-REP-003 | In progress |
 | FR-REP-04 | Shard support with a stable `externalRunId` from CI metadata | P04-S05 | SC-REP-004 | In progress |
-| FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Planned |
+| FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Done |
 | FR-REP-06 | Never fails or hangs customer CI (network errors, 4xx/5xx, quota, cold start) | P04-S05 | SC-REP-006, SC-REP-007, SC-REP-008 | In progress |
 | FR-REP-07 | Truncation, ANSI stripping, optional secret redaction | P04-S05 | SC-REP-009 | Done |
 | FR-REP-08 | Advisory quarantine by default; opt-in `quarantineMode: "non-blocking"` (Playwright in v1) unblocks CI only when every failure is quarantined (PRD §6) | P04-S05 | SC-REP-010, SC-REP-012 | Planned |
@@ -109,7 +109,7 @@
 | FR-DASH-02 | Run list with summary cards, URL-persisted filters, live inserts | P05-S04 | SC-DASH-003, SC-DASH-004 | In progress |
 | FR-DASH-03 | Test case detail with history timeline and duration trend | P05-S05 | SC-DASH-005 | Done |
 | FR-DASH-04 | Connection status indicator and cold-start ("waking up") state | P05-S02, P05-S06 | SC-DASH-006 | Planned |
-| FR-DASH-05 | Project overview dashboard cards | P06-S05, P08-S02, P08-S03 | SC-DASH-007 | Planned |
+| FR-DASH-05 | Project overview dashboard cards | P06-S05, P08-S02, P08-S03 | SC-DASH-007 | Done |
 
 ## FLK — Flaky detection
 
