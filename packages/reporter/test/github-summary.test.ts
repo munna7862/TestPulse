@@ -154,3 +154,11 @@ it("[SC-GH-001] writes the job summary only on GitHub Actions when it is turned 
     jobSummaryPath({ github: { jobSummary: true } }, { GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: " " }),
   ).toBeUndefined();
 });
+
+it("[SC-QUA-013] lists new failures before failures of quarantined tests", () => {
+  const markdown = renderJobSummary(summary());
+  const newAt = markdown.indexOf("#### New failures (1)");
+  const knownAt = markdown.indexOf("#### Quarantined failures (1)");
+  expect(newAt).toBeGreaterThan(-1);
+  expect(knownAt).toBeGreaterThan(newAt);
+});

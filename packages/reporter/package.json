@@ -27,6 +27,16 @@
         "types": "./dist/playwright.d.cts",
         "default": "./dist/playwright.cjs"
       }
+    },
+    "./vitest": {
+      "import": {
+        "types": "./dist/vitest.d.ts",
+        "default": "./dist/vitest.js"
+      },
+      "require": {
+        "types": "./dist/vitest.d.cts",
+        "default": "./dist/vitest.cjs"
+      }
     }
   },
   "engines": {

@@ -15,9 +15,13 @@ export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./qu
 export { deleteReadNotificationsBefore } from "./notification-cleanup";
 export { isUnsubscribedFromEmail, unsubscribeFromEmail } from "./email-unsubscribes";
 export {
+  DIGEST_NOTIFICATION_TYPES,
+  findDueNotificationDigests,
+  findNotificationDigest,
   findNotificationEmail,
   findPendingNotificationEmails,
   markNotificationEmailHandled,
+  markNotificationEmailsHandled,
   NOTIFICATION_EMAIL_CATEGORIES,
   notificationEmailCategory,
   type NotificationEmailCategory,

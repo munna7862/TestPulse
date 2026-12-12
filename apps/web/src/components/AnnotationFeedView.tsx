@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useId, type ReactNode } from "react";
 import type { AnnotationItem } from "../lib/annotations";
 import { AnnotationText } from "./AnnotationText";
 
@@ -12,6 +12,10 @@ type Props = {
   onRetry: () => void;
   onPrevious: () => void;
   onNext: () => void;
+  children?: ReactNode;
+  pendingBody?: string | null;
+  navigationDisabled?: boolean;
+  renderRowActions?: (row: AnnotationItem) => ReactNode;
 };
 
 const button =
@@ -22,13 +26,31 @@ function Timestamp({ value }: { value: string }) {
 }
 
 /** Query scope, access-denial and action state belong to the caller. No cached rows on loading or error. */
-export function AnnotationFeedView({ state, onRetry, onPrevious, onNext }: Props) {
+export function AnnotationFeedView({
+  state,
+  onRetry,
+  onPrevious,
+  onNext,
+  children,
+  pendingBody,
+  navigationDisabled,
+  renderRowActions,
+}: Props) {
   const heading = useId();
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
       <h2 id={heading} className="text-lg font-semibold">
         Comments
       </h2>
+      {children}
+      {typeof pendingBody === "string" && (
+        <div aria-label="Pending comment" className="space-y-1 rounded-md border border-border p-3">
+          <p role="status" className="text-xs text-muted-foreground">
+            You · Posting comment…
+          </p>
+          <AnnotationText body={pendingBody} />
+        </div>
+      )}
       {state.kind === "loading" && (
         <p role="status" className="text-sm">
           Loading comments…
@@ -65,19 +87,25 @@ export function AnnotationFeedView({ state, onRetry, onPrevious, onNext }: Props
                     )}
                   </div>
                   <AnnotationText body={row.body} />
+                  {renderRowActions?.(row)}
                 </li>
               ))}
             </ol>
           )}
           {(state.pageNumber > 1 || state.hasNext) && (
             <nav aria-label="Comment pages" className="flex flex-wrap items-center gap-2">
-              <button type="button" className={button} disabled={state.pageNumber <= 1} onClick={onPrevious}>
+              <button
+                type="button"
+                className={button}
+                disabled={navigationDisabled || state.pageNumber <= 1}
+                onClick={onPrevious}
+              >
                 Previous page
               </button>
               <span role="status" className="text-sm">
                 Page {state.pageNumber}
               </span>
-              <button type="button" className={button} disabled={!state.hasNext} onClick={onNext}>
+              <button type="button" className={button} disabled={navigationDisabled || !state.hasNext} onClick={onNext}>
                 Next page
               </button>
             </nav>

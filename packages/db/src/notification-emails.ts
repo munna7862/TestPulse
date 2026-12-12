@@ -10,6 +10,13 @@ export const NOTIFICATION_EMAIL_CATEGORIES = {
   "annotation.mentioned": "mentions",
 } as const;
 
+/**
+ * High-volume types (P07-S03 task 4) that are never emailed one by one, so they are not in the table above: each
+ * recipient gets one digest email an hour, under the `runs` unsubscribe category. Every type in the table, SLA
+ * escalations included, is emailed on its own as soon as the sweep sees it.
+ */
+export const DIGEST_NOTIFICATION_TYPES = ["run.failed"] as const;
+
 export type NotificationEmailCategory =
   (typeof NOTIFICATION_EMAIL_CATEGORIES)[keyof typeof NOTIFICATION_EMAIL_CATEGORIES];
 
@@ -74,4 +81,75 @@ export async function markNotificationEmailHandled(db: PrismaClient, notificatio
     data: { emailHandledAt: now },
   });
   return count === 1;
+}
+
+/**
+ * System worker discovery for digests: each (organization, recipient) with unhandled digest notifications since
+ * `since` whose oldest one was written at or before `dueBefore`, so a recipient gets at most one digest per interval.
+ */
+export async function findDueNotificationDigests(db: PrismaClient, since: Date, dueBefore: Date) {
+  const groups = await db.notification.groupBy({
+    by: ["orgId", "userId"],
+    where: {
+      emailHandledAt: null,
+      createdAt: { gte: since },
+      type: { in: [...DIGEST_NOTIFICATION_TYPES] },
+      org: { deletedAt: null },
+    },
+    _min: { createdAt: true },
+    having: { createdAt: { _min: { lte: dueBefore } } },
+    orderBy: [{ orgId: "asc" }, { userId: "asc" }],
+    take: 50,
+  });
+  return groups.map(({ orgId, userId }) => ({ orgId, userId }));
+}
+
+/**
+ * Everything one digest email needs: the recipient and their unhandled digest notifications in `[since, upTo]`,
+ * oldest first. `recipientIsMember` is false when the user left, or the organization was deleted.
+ */
+export async function findNotificationDigest(
+  db: PrismaClient,
+  scope: { orgId: string; userId: string },
+  since: Date,
+  upTo: Date,
+) {
+  const [user, membership, org, rows] = await Promise.all([
+    db.user.findFirst({ where: { id: scope.userId }, select: { email: true, name: true, deletedAt: true } }),
+    db.orgMember.findFirst({ where: { orgId: scope.orgId, userId: scope.userId }, select: { userId: true } }),
+    db.organization.findFirst({ where: { id: scope.orgId }, select: { deletedAt: true } }),
+    db.notification.findMany({
+      where: {
+        orgId: scope.orgId,
+        userId: scope.userId,
+        emailHandledAt: null,
+        createdAt: { gte: since, lte: upTo },
+        type: { in: [...DIGEST_NOTIFICATION_TYPES] },
+      },
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        body: true,
+        linkPath: true,
+        readAt: true,
+        createdAt: true,
+        project: { select: { name: true } },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: 500,
+    }),
+  ]);
+  if (!user) return null;
+  return { user, rows, recipientIsMember: membership !== null && org !== null && org.deletedAt === null };
+}
+
+/** Marks several notifications' email handled; returns how many this call changed. */
+export async function markNotificationEmailsHandled(db: PrismaClient, notificationIds: readonly string[], now: Date) {
+  if (!notificationIds.length) return 0;
+  const { count } = await db.notification.updateMany({
+    where: { id: { in: [...notificationIds] }, emailHandledAt: null },
+    data: { emailHandledAt: now },
+  });
+  return count;
 }
