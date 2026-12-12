@@ -122,8 +122,8 @@
 | SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | — |
 | SC-REP-008 | `TESTPULSE_DISABLED=1`, or no API key is configured | Reporter no-ops with a single info message | U | FR-REP-06 | packages/reporter/test/config.test.ts, packages/reporter/test/playwright.acceptance.test.ts |
 | SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | packages/reporter/test/sanitize.test.ts |
-| SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | — |
-| SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | — |
+| SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
+| SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
 | SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | — |
 
 ## QRY — Query APIs
