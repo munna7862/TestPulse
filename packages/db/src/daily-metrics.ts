@@ -14,9 +14,10 @@ export type DailyMetricCounts = { projectRows: number; testCaseRows: number };
 /**
  * Rebuilds one project's daily metric rows for one UTC day from the raw runs and results (P08-S01), so running it
  * again gives the same rows and any drift is replaced. A run belongs to the day it finished; running runs are left
- * out. The all-branches row (`branch = '*'`) is written even when nothing finished that day. Run with a tenant
- * transaction: the project join repeats the tenant boundary because raw SQL bypasses model scoping, and a
- * transaction-scoped advisory lock keeps two rebuilds of the same project day from interleaving.
+ * out. The all-branches row (`branch = '*'`) is written even when nothing finished that day. A day whose rows
+ * counted runs that are gone (retention deleted the raw data) is left as it is and reports no rows written. Run
+ * with a tenant transaction: the project join repeats the tenant boundary because raw SQL bypasses model scoping,
+ * and a transaction-scoped advisory lock keeps two rebuilds of the same project day from interleaving.
  */
 export async function recomputeDailyMetrics(
   tx: Pick<TenantDb, "$queryRaw" | "$executeRaw">,
@@ -33,6 +34,21 @@ export async function recomputeDailyMetrics(
   `;
   if (!project) return undefined;
   await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`daily-metrics:${projectId}:${day}`}, 0))) l`;
+
+  // Retention deletes old raw runs but keeps their daily rows; rebuilding such a day from nothing would erase history.
+  const [state] = await tx.$queryRaw<Array<{ hasRuns: boolean; hasMetrics: boolean }>>`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM "TestRun" r
+        WHERE r."projectId" = ${projectId} AND r."status" <> 'RUNNING'
+          AND r."finishedAt" >= ${day}::date AND r."finishedAt" < ${day}::date + 1
+      ) AS "hasRuns",
+      EXISTS (
+        SELECT 1 FROM "ProjectDailyMetric" m
+        WHERE m."projectId" = ${projectId} AND m."date" = ${day}::date AND m."runCount" > 0
+      ) AS "hasMetrics"
+  `;
+  if (state && !state.hasRuns && state.hasMetrics) return { projectRows: 0, testCaseRows: 0 };
 
   await tx.$executeRaw`DELETE FROM "ProjectDailyMetric" WHERE "projectId" = ${projectId} AND "date" = ${day}::date`;
   await tx.$executeRaw`DELETE FROM "TestCaseDailyMetric" WHERE "projectId" = ${projectId} AND "date" = ${day}::date`;

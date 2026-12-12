@@ -8,6 +8,7 @@ export {
   type DailyMetricCounts,
   type StaleDailyMetricDay,
 } from "./daily-metrics";
+export { findRetentionProjects } from "./retention";
 export { readLeaderboard, type LeaderboardKind, type LeaderboardRow } from "./leaderboards";
 export { readMttrWeeks, type MttrWeekRow } from "./mttr";
 export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./quarantine-metrics";
