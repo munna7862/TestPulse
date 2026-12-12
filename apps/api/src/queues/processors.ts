@@ -8,6 +8,7 @@ import { reconcileDailyMetrics, refreshDailyMetrics } from "./daily-metrics";
 import { cleanUpReadNotifications } from "./notification-cleanup";
 import { deliverNotificationEmail, sweepNotificationEmails, type NotificationEmailDeps } from "./notification-email";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
+import { sweepExpiredRuns } from "./retention";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
 import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./annotation-mention-delivery";
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
@@ -89,6 +90,9 @@ export const processors: ProcessorMap = {
   },
   "system.daily-metrics-reconcile": async (_data, deps) => {
     await reconcileDailyMetrics(requireDb(deps), deps.now());
+  },
+  "system.retention-sweep": async (_data, deps) => {
+    await sweepExpiredRuns(requireDb(deps), deps.now());
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
