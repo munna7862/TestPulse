@@ -38,6 +38,7 @@ import {
   formatResolution,
 } from "../lib/analytics";
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
+import { AnalyticsExport } from "./AnalyticsExport";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
 
 const link = "font-medium text-primary-link hover:underline";
@@ -506,6 +507,13 @@ function Dashboard({ orgSlug, projectSlug, workspace, retry }: Slugs & { workspa
           Compare branches
         </h2>
         <BranchComparison projectId={projectId} defaultBranch={workspace.project.defaultBranch} span={span} />
+      </section>
+
+      <section aria-labelledby={`${scope}-export`} className="space-y-3">
+        <h2 id={`${scope}-export`} className="text-lg font-semibold">
+          Export
+        </h2>
+        <AnalyticsExport projectId={projectId} span={span} branch={branch} />
       </section>
     </>
   );
