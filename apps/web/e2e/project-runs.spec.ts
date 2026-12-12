@@ -361,3 +361,48 @@ test("[SC-DASH-004] shows bounded active runs and updates the panel in place", a
   await expect(running).toHaveCount(0);
   await expect(recent).toHaveCount(0);
 });
+
+test("[SC-RT-009] the header shows the live connection state instead of a fixed Live label", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.clock.install();
+  let available = false;
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    available
+      ? route.fulfill({ json: { ticket: "t".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } })
+      : route.fulfill({
+          status: 503,
+          json: { success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Down" } },
+        }),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${projectId}/runs`,
+    (route) => route.fulfill({ json: response([run(12, "RUNNING")]) }),
+  );
+  let joins = 0;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((packet) => {
+      if (typeof packet !== "string") return;
+      if (packet.startsWith("40")) ws.send('40{"sid":"pill"}');
+      const request = /^42(\d+)\[/.exec(packet);
+      if (request?.[1]) {
+        joins++;
+        ws.send(`43${request[1]}[{"ok":true}]`);
+      }
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+
+  await page.goto("/runs");
+  const header = page.getByRole("banner");
+  await expect(header.getByText("Reconnecting", { exact: true })).toBeVisible();
+  await expect(header.getByText("Live", { exact: true })).toHaveCount(0);
+
+  await page.clock.fastForward(15_100);
+  await expect(header.getByText("Offline", { exact: true })).toBeVisible();
+
+  available = true;
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => joins).toBeGreaterThan(0);
+  await expect(header.getByText("Live", { exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

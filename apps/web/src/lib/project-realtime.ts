@@ -10,6 +10,7 @@ import {
 import { io, type Socket } from "socket.io-client";
 import { ApiClientError, createApiClient } from "./api-client";
 import { relayNotificationHint } from "./notification-hints";
+import { trackRealtimeConnection } from "./realtime-status";
 
 type Client = Socket<RealtimeServerEvents, RealtimeClientEvents>;
 const request = createApiClient();
@@ -44,6 +45,9 @@ export function watchProject({
   degradedChanged?: (enabled: boolean) => void;
 }): () => void {
   const origin = socketOrigin(endpoint);
+  // Without a socket origin this page only polls; the header then claims nothing about live updates.
+  const connection = trackRealtimeConnection();
+  if (!origin) connection.release();
 
   let stopped = false;
   let current: Client | undefined;
@@ -61,6 +65,7 @@ export function watchProject({
     outage = setTimeout(() => {
       outage = undefined;
       polling = setInterval(catchUp, 5_000);
+      connection.set("polling");
       degradedChanged?.(true);
       catchUp();
     }, 15_000);
@@ -125,10 +130,12 @@ export function watchProject({
         current = undefined;
         socket.disconnect();
         if (tryAgain) {
+          if (polling === undefined) connection.set("connecting");
           if (!deferPolling) waitForLive();
           reconnect();
         } else {
           stopPolling();
+          connection.release();
         }
       };
       socket.on("connect_error", () => close(true));
@@ -143,6 +150,7 @@ export function watchProject({
             joined = true;
             failures = 0;
             stopPolling();
+            connection.set("live");
             refreshSoon(); // Close the gap before the initial join and every rejoin.
           } else if (reply.ok === false && "code" in reply && reply.code === "NOT_FOUND") {
             clearTimeout(update);
@@ -215,6 +223,7 @@ export function watchProject({
       if (stopped || attempt.signal.aborted) return;
       if (error instanceof ApiClientError && [401, 403].includes(error.status)) {
         stopPolling();
+        connection.release();
         if (flaky) accessChanged();
         return;
       }
@@ -229,6 +238,7 @@ export function watchProject({
   void connect();
   return () => {
     stopped = true;
+    connection.release();
     stopPolling();
     pending?.abort();
     clearTimeout(retry);

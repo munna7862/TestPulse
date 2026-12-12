@@ -134,7 +134,8 @@
 | SC-QRY-002 | Paginating with a cursor while new runs are inserted | No duplicates or skipped items | I | FR-QRY-01 | apps/api/test/runs/project-run-list.acceptance.test.ts, apps/api/test/runs/project-run-list.int.test.ts |
 | SC-QRY-003 | Run results are listed, then one result's detail is fetched | List omits stack traces with failures first; detail includes the full stack trace | I | FR-QRY-02 | apps/api/test/runs/run-details.acceptance.test.ts, apps/api/test/runs/run-details.int.test.ts |
 | SC-QRY-004 | Test case history is requested with and without a branch filter | Last N (default 20, max 100), correctly filtered | I | FR-QRY-03 | apps/api/test/test-cases/history.acceptance.test.ts |
-| SC-QRY-005 | Test cases are searched by partial title with flaky/quarantined/label filters | Correct matches, paginated | I | FR-QRY-04 | — |
+| SC-QRY-005 | Test cases are searched by partial title with flaky/quarantined/label filters | Correct matches, paginated | I | FR-QRY-04 | apps/api/test/test-cases/list.acceptance.test.ts |
+| SC-QRY-006 | A user filters the Test cases page by title, latest result, flaky state, quarantine and label, then pages and clears | Filters come from and go back to the URL, matching cases link to their pages, the next page loads, and an empty match says so | U, E | FR-QRY-04 | apps/web/src/lib/test-cases.test.ts; apps/web/e2e/test-case-search.spec.ts |
 
 ## RT — Real-time
 
@@ -148,7 +149,7 @@
 | SC-RT-006 | A connected member is removed from the org | Evicted from the org's project rooms; no further events | I | FR-RT-04 | apps/api/test/realtime/versioned-rooms.test.ts, apps/api/test/realtime/cross-gateway.contract.test.ts |
 | SC-RT-007 | The network drops mid-run and reconnects | Rooms re-joined; queries refetched; displayed state matches the latest REST snapshot | E | FR-RT-05 | apps/web/e2e/project-runs.spec.ts, apps/web/e2e/run-detail.spec.ts |
 | SC-RT-008 | The same `eventId` is delivered twice | Applied once | U | FR-RT-05 | apps/web/src/lib/project-realtime.test.ts |
-| SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | U, E | FR-RT-06 | apps/web/src/lib/project-realtime.test.ts, apps/web/e2e/project-runs.spec.ts |
+| SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | U, E | FR-RT-06 | apps/web/src/lib/project-realtime.test.ts, apps/web/e2e/project-runs.spec.ts, apps/web/src/lib/realtime-status.test.ts |
 | SC-RT-010 | A producer publishes a run lifecycle event | A valid envelope reaches its project channel once; invalid events are rejected and Redis errors reach the caller | U, C | FR-RT-03 | apps/api/test/realtime/run-publisher.acceptance.test.ts, apps/api/test/realtime/run-publisher.contract.test.ts |
 | SC-RT-011 | An active browser session requests a realtime ticket | Only a permitted origin with an active cookie gets a non-cacheable ticket; an outage fails closed | I | FR-RT-01 | apps/api/test/realtime/ticket.acceptance.test.ts |
 | SC-RT-012 | A realtime ticket is redeemed concurrently or after expiry | Exactly one redemption succeeds; expired and unknown tickets resolve to no user | C | FR-RT-01 | apps/api/test/realtime/ticket.contract.test.ts |
@@ -290,6 +291,11 @@
 | SC-ANN-016 | An event uses a nested delegate or attempts to reassign an identity | Only directly scoped event operations are allowed; event identity is immutable | U | FR-ANN-03 | `packages/db/src/annotation-mention-scope.test.ts` |
 | SC-ANN-017 | A contributor saves explicit mention candidates on a new or edited note | Only current workspace members resolve; stable pending events are deduplicated; no recipient details are returned | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-route.acceptance.test.ts` |
 | SC-ANN-018 | Writing a pending mention event fails within a comment transaction | The create or edit rolls back with no partial note or event | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-route.acceptance.test.ts` |
+| SC-ANN-019 | A Viewer opens the comments panel, pages and sees untrusted syntax | Read-only scoped feed, inert text, accessible pager and both themes | E | FR-ANN-01, FR-ANN-02 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-020 | A Member posts with an explicit teammate selection; the first write fails | Pending item rolls back, draft and selection remain, successful retry adds exactly one returned row | E | FR-ANN-01, FR-ANN-03, FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-021 | Initial comment access is denied | Case view and authoring controls disappear without showing comment data | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-022 | Member edits and removes their own comment, including a transient edit failure | Only own controls, failed draft retained, PATCH omits mention changes, confirmed deletion removes row | E | FR-ANN-01, FR-ANN-03 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-023 | Admin moderates another comment and Viewer reads their own | Delete only for other comment; denied write fails closed; Viewer has no mutation controls | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
 
 ## NOT — Notifications
 
@@ -301,7 +307,7 @@
 | SC-NOT-004 | Email sending fails transiently, then succeeds | Retried; exactly one email delivered | I | FR-NOT-03 | `apps/api/test/notifications/notification-email.acceptance.test.ts` |
 | SC-NOT-005 | A user clicks a category's unsubscribe link | That category stops; security emails (verify, reset, invite) still send | I | FR-NOT-04 | `apps/api/test/notifications/notification-email.acceptance.test.ts` |
 | SC-NOT-006 | A user turns email off for an event type; another member has no preferences | First: in-app only; second: project defaults apply | I | FR-NOT-05 | `apps/api/test/notifications/notification-defaults.acceptance.test.ts` |
-| SC-NOT-007 | 20 `run.failed` events in an hour, plus one SLA escalation | One digest email for the failures; the escalation email is sent immediately | I | FR-NOT-06 | — |
+| SC-NOT-007 | 20 `run.failed` events in an hour, plus one SLA escalation | One digest email for the failures; the escalation email is sent immediately | I | FR-NOT-06 | `apps/api/test/notifications/run-failure-digest.acceptance.test.ts` |
 | SC-NOT-008 | A notification is stored twice for the same user and event, or read from another organization | One row per user and dedupe key; other organizations cannot read or mark it | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 | SC-NOT-009 | The notification's project, recipient or organization is permanently removed | Its notifications are removed; other recipients' rows stay | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 | SC-NOT-010 | A user lists notifications across orgs, by org, unread only and page by page | Only their own rows in live orgs they still belong to, newest first, with the unread count | I | FR-NOT-02 | `apps/api/test/notifications/notification-center.acceptance.test.ts` |
@@ -325,9 +331,9 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-GH-001 | The reporter runs with `GITHUB_ACTIONS=true` | `$GITHUB_STEP_SUMMARY` contains counts, top failures, flaky/quarantined counts, and a dashboard link from the summary endpoint | I | FR-GH-01, FR-ING-10 | packages/reporter/test/job-summary.acceptance.test.ts, packages/reporter/test/github-summary.test.ts |
-| SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | packages/reporter/test/pr-comment.test.ts |
-| SC-GH-003 | The check-run option is on with 120 failures | Check run created; annotations sent in batches of 50 | I | FR-GH-03 | — |
-| SC-GH-004 | Fork PR (read-only token), or GitHub returns 403 / rate limit | Summary only, plus a warning; exit code unchanged | I | FR-GH-04 | — |
+| SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | packages/reporter/test/pr-comment.test.ts, packages/reporter/test/github.acceptance.test.ts |
+| SC-GH-003 | The check-run option is on with 120 failures | Check run created; annotations sent in batches of 50 | I | FR-GH-03 | packages/reporter/test/check-run.test.ts, packages/reporter/test/github.acceptance.test.ts |
+| SC-GH-004 | Fork PR (read-only token), or GitHub returns 403 / rate limit | Summary only, plus a warning; exit code unchanged | I | FR-GH-04 | packages/reporter/test/pr-comment.test.ts, packages/reporter/test/check-run.test.ts, packages/reporter/test/job-summary.acceptance.test.ts |
 
 ## WH — Webhooks
 

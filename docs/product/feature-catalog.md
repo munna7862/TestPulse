@@ -87,7 +87,7 @@
 | FR-QRY-01 | Run list with status/branch/date filters and cursor pagination | P04-S04 | SC-QRY-001, SC-QRY-002 | Done |
 | FR-QRY-02 | Run detail + paginated results (failures first; stack traces only in detail) | P04-S04 | SC-QRY-003 | Done |
 | FR-QRY-03 | Test case detail + history (last N, branch filter) | P04-S04 | SC-QRY-004 | Done |
-| FR-QRY-04 | Test case list with filters and title search | P04-S03, P04-S04 | SC-QRY-005 | Planned |
+| FR-QRY-04 | Test case list with filters and title search | P04-S03, P04-S04 | SC-QRY-005, SC-QRY-006 | Done |
 
 ## RT — Real-time
 
@@ -139,11 +139,11 @@
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-ANN-01 | Comments on test cases (create/edit/delete own; Admin+ delete any) | P06-S03 | SC-ANN-001, SC-ANN-002 | Planned |
-| FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008 | Planned |
-| FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016, SC-ANN-017, SC-ANN-018 | Planned |
+| FR-ANN-01 | Comments on test cases (create/edit/delete own; Admin+ delete any) | P06-S03 | SC-ANN-001, SC-ANN-002, SC-ANN-019, SC-ANN-020, SC-ANN-021, SC-ANN-022, SC-ANN-023 | Planned |
+| FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008, SC-ANN-019 | Planned |
+| FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016, SC-ANN-017, SC-ANN-018, SC-ANN-020, SC-ANN-022 | Planned |
 | FR-ANN-04 | User labels on test cases | P06-S03 | SC-ANN-005 | Done |
-| FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003 | Planned |
+| FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003, SC-ANN-020 | Planned |
 
 ## NOT — Notifications
 
@@ -154,7 +154,7 @@
 | FR-NOT-03 | Queued templated email with retries and idempotency | P07-S02 | SC-NOT-004, SC-NOT-016, SC-NOT-019 | In progress |
 | FR-NOT-04 | One-click unsubscribe (security emails exempt) | P07-S02 | SC-NOT-005, SC-NOT-017, SC-NOT-018 | In progress |
 | FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021, SC-NOT-022, SC-NOT-023, SC-NOT-024 | In progress |
-| FR-NOT-06 | Digests for noisy events; critical events never delayed | P07-S03 | SC-NOT-007 | Planned |
+| FR-NOT-06 | Digests for noisy events; critical events never delayed | P07-S03 | SC-NOT-007 | In progress |
 | FR-NOT-07 | Quiet hours, volume indicator | — | — | Deferred |
 
 ## GH — GitHub CI reporting
@@ -163,8 +163,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-GH-01 | Job summary in `$GITHUB_STEP_SUMMARY` | P07-S04 | SC-GH-001 | In progress |
 | FR-GH-02 | Upserted PR comment (no duplicates on re-runs) | P07-S04 | SC-GH-002 | In progress |
-| FR-GH-03 | Check run with failure annotations | P07-S04 | SC-GH-003 | Planned |
-| FR-GH-04 | Graceful degradation (fork PRs, rate limits, API errors) | P07-S04 | SC-GH-004 | Planned |
+| FR-GH-03 | Check run with failure annotations | P07-S04 | SC-GH-003 | In progress |
+| FR-GH-04 | Graceful degradation (fork PRs, rate limits, API errors) | P07-S04 | SC-GH-004 | In progress |
 
 ## WH — Webhooks
 
