@@ -1,7 +1,7 @@
 import { Button, Skeleton } from "@testpulse/ui";
 import Link from "next/link";
 import { useId } from "react";
-import { runDashboardPath, type ProjectRun } from "../lib/runs";
+import { runDashboardPath, runFailureSummary, type ProjectRun } from "../lib/runs";
 
 export function RunningNow({
   rows,
@@ -67,7 +67,7 @@ export function RunningNow({
                 <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
                   <p>
                     {expected === null ? `${reported} reported` : `${reported} / ${expected} reported`} ·{" "}
-                    {run.counters.failed} failed
+                    {runFailureSummary(run.counters)}
                   </p>
                   {expected !== null && (
                     <progress
