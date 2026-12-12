@@ -127,3 +127,33 @@ export async function findDailyMetricProjects(db: PrismaClient, afterId?: string
     take,
   });
 }
+
+export type StaleDailyMetricDay = { projectId: string; orgId: string; day: string };
+
+/**
+ * Job discovery only: project days (today and yesterday, UTC) where a finished run changed after the day's
+ * all-branches row was computed, or the row is missing. Catch-up safe: it compares timestamps rather than reacting
+ * to events, so a sweep that was skipped finds the same days next time. The `[status, lastActivityAt]` index
+ * bounds the scan to recently active runs.
+ */
+export async function findStaleDailyMetricDays(db: PrismaClient, now: Date, take = 20): Promise<StaleDailyMetricDay[]> {
+  const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
+  // A run's last activity is at or before it finished; a day of slack covers long runs that finished yesterday.
+  const activeSince = new Date(since.getTime() - 86_400_000);
+  const rows = await db.$queryRaw<Array<{ projectId: string; orgId: string; day: Date }>>`
+    SELECT r."projectId", p."orgId", r."finishedAt"::date AS "day"
+    FROM "TestRun" r
+    JOIN "Project" p ON p."id" = r."projectId" AND p."deletedAt" IS NULL
+    JOIN "Organization" o ON o."id" = p."orgId" AND o."deletedAt" IS NULL
+    LEFT JOIN "ProjectDailyMetric" m
+      ON m."projectId" = r."projectId" AND m."date" = r."finishedAt"::date AND m."branch" = '*'
+    WHERE r."status" IN ('PASSED', 'FAILED', 'CANCELLED', 'TIMED_OUT')
+      AND r."lastActivityAt" >= ${activeSince}
+      AND r."finishedAt" >= ${since}
+    GROUP BY r."projectId", p."orgId", r."finishedAt"::date
+    HAVING max(r."updatedAt") >= COALESCE(max(m."computedAt"), '-infinity'::timestamp)
+    ORDER BY min(r."updatedAt")
+    LIMIT ${take}
+  `;
+  return rows.map(({ projectId, orgId, day }) => ({ projectId, orgId, day: utcDay(day) }));
+}
