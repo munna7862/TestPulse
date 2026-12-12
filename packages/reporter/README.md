@@ -64,3 +64,7 @@ steps:
 ```
 
 The comment runs only for `pull_request` and `pull_request_target` events. Pull requests from forks get a read-only token, so the reporter logs one warning and keeps Playwright's exit status. The reporter finds its comment by a hidden marker at the start of the body.
+
+## Check run
+
+With `github: { checkRun: true }` and `checks: write`, the reporter adds a `TestPulse` check run to the tested commit with an annotation on each failed test's line. See [the GitHub setup guide](../../docs/integrations/github.md) for every option, permission and workflow example.

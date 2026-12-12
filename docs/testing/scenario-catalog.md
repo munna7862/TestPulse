@@ -325,9 +325,9 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-GH-001 | The reporter runs with `GITHUB_ACTIONS=true` | `$GITHUB_STEP_SUMMARY` contains counts, top failures, flaky/quarantined counts, and a dashboard link from the summary endpoint | I | FR-GH-01, FR-ING-10 | packages/reporter/test/job-summary.acceptance.test.ts, packages/reporter/test/github-summary.test.ts |
-| SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | packages/reporter/test/pr-comment.test.ts |
-| SC-GH-003 | The check-run option is on with 120 failures | Check run created; annotations sent in batches of 50 | I | FR-GH-03 | — |
-| SC-GH-004 | Fork PR (read-only token), or GitHub returns 403 / rate limit | Summary only, plus a warning; exit code unchanged | I | FR-GH-04 | — |
+| SC-GH-002 | The PR comment option is on and the workflow runs twice | The same comment is updated (marker), not duplicated; long suites are truncated | I | FR-GH-02 | packages/reporter/test/pr-comment.test.ts, packages/reporter/test/github.acceptance.test.ts |
+| SC-GH-003 | The check-run option is on with 120 failures | Check run created; annotations sent in batches of 50 | I | FR-GH-03 | packages/reporter/test/check-run.test.ts, packages/reporter/test/github.acceptance.test.ts |
+| SC-GH-004 | Fork PR (read-only token), or GitHub returns 403 / rate limit | Summary only, plus a warning; exit code unchanged | I | FR-GH-04 | packages/reporter/test/pr-comment.test.ts, packages/reporter/test/check-run.test.ts, packages/reporter/test/job-summary.acceptance.test.ts |
 
 ## WH — Webhooks
 

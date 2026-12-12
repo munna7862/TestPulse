@@ -11,6 +11,7 @@ import type {
 } from "@playwright/test/reporter";
 import { normalizeTestFilePath, ReportedResultSchema } from "@testpulse/shared";
 import {
+  githubFeature,
   ingestConfig,
   jobSummaryPath,
   playwrightRoot,
@@ -18,6 +19,7 @@ import {
   redactionEnabled,
   type PlaywrightReporterOptions,
 } from "./config";
+import { checkRunTarget, FailureAnnotations, publishCheckRun, type CheckRunTarget } from "./github/check-run";
 import { writeJobSummary } from "./github/job-summary";
 import { QuarantineGate, quarantineMode } from "./quarantine";
 import { clean, redactSecrets } from "./sanitize";
@@ -33,6 +35,8 @@ export default class TestPulseReporter implements Reporter {
   private gate: QuarantineGate | undefined;
   private redact = false;
   private pullRequest: PullRequestTarget | undefined;
+  private checkRun: CheckRunTarget | undefined;
+  private readonly failures = new FailureAnnotations();
 
   constructor(private readonly options: PlaywrightReporterOptions = {}) {}
 
@@ -47,11 +51,18 @@ export default class TestPulseReporter implements Reporter {
       this.summaryPath = jobSummaryPath(this.options, process.env);
       if (quarantineMode(this.options, process.env) === "non-blocking") this.gate = new QuarantineGate(settings);
       this.redact = redactionEnabled(this.options, process.env);
-      if (this.options.github?.prComment) {
+      if (githubFeature(this.options, process.env, "prComment")) {
         try {
           this.pullRequest = pullRequestTarget(process.env);
         } catch {
           console.warn("[TestPulse] Could not read the pull request for the comment.");
+        }
+      }
+      if (githubFeature(this.options, process.env, "checkRun")) {
+        try {
+          this.checkRun = checkRunTarget(process.env, config.shard);
+        } catch {
+          console.warn("[TestPulse] Could not read the commit for the check run.");
         }
       }
       this.session = new ReporterSession(
@@ -87,8 +98,17 @@ export default class TestPulseReporter implements Reporter {
         ...(firstError?.message ? { errorMessage: this.errorText(firstError.message, 4096) } : {}),
         ...(firstError?.stack ? { stackTrace: this.errorText(firstError.stack, 32768) } : {}),
       });
-      if (parsed.success) session.add(parsed.data);
-      else session.drop();
+      if (parsed.success) {
+        session.add(parsed.data);
+        if (this.checkRun && status === "failed") {
+          this.failures.add({
+            path: parsed.data.filePath,
+            line: test.location.line,
+            title: parsed.data.titlePath.join(" › "),
+            message: parsed.data.errorMessage ?? "",
+          });
+        }
+      } else session.drop();
       if (status === "failed") this.gate?.failed(parsed.success ? parsed.data : undefined);
     } catch {
       session.drop();
@@ -109,13 +129,17 @@ export default class TestPulseReporter implements Reporter {
     const session = this.session;
     const unblocked = result.status === "failed" ? this.gate?.unblocks().catch(() => false) : undefined;
     const runId = await session?.finish(outcome);
+    const passes = Boolean(await unblocked);
     if (session && runId) {
       let summary: ReturnType<ReporterSession["summary"]> | undefined;
       const read = () => (summary ??= session.summary(runId));
       if (this.summaryPath) await writeJobSummary(this.summaryPath, read);
       if (this.pullRequest) await upsertComment(this.pullRequest, read);
+      if (this.checkRun) {
+        await publishCheckRun(this.checkRun, read, this.failures.items, outcome === "passed" || passes);
+      }
     }
-    if (!(await unblocked)) return undefined;
+    if (!passes) return undefined;
     console.info(
       "[TestPulse] Every failure in this run is quarantined, so quarantineMode non-blocking passes the run.",
     );
