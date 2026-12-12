@@ -2,11 +2,15 @@ import {
   type ChangeQuarantineBodySchema,
   ChangeQuarantineResponseSchema,
   type CreateQuarantineBody,
+  LabelSchema,
+  MAX_LABELS_PER_TEST_CASE,
   OpenQuarantineResponseSchema,
+  ProjectLabelsResponseSchema,
   ProjectTestCaseParamsSchema,
   QuarantineDetailResponseSchema,
   TestCaseDetailResponseSchema,
   TestCaseHistoryResponseSchema,
+  TestCaseLabelsResponseSchema,
 } from "@testpulse/shared";
 import type { z } from "zod";
 import { createApiClient } from "./api-client";
@@ -100,4 +104,36 @@ export async function changeCaseQuarantine(
     throw new Error("Mismatched quarantine record");
   }
   return record;
+}
+
+/** Adds a typed label to the list, or explains why it can't be added. */
+export function addLabel(current: readonly string[], raw: string): { labels: string[] } | { error: string } {
+  const parsed = LabelSchema.safeParse(raw);
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Enter a valid label";
+    return { error: `${message}.` };
+  }
+  if (current.includes(parsed.data)) return { error: `“${parsed.data}” is already applied.` };
+  if (current.length >= MAX_LABELS_PER_TEST_CASE) {
+    return { error: `A test case can have at most ${MAX_LABELS_PER_TEST_CASE} labels.` };
+  }
+  return { labels: [...current, parsed.data] };
+}
+
+export async function saveTestCaseLabels(projectId: string, testCaseId: string, labels: string[]) {
+  const saved = await request({
+    path: `${testCaseApiPath(projectId, testCaseId)}/labels`,
+    method: "PUT",
+    schema: TestCaseLabelsResponseSchema.shape.data,
+    body: { labels },
+  });
+  return saved.labels;
+}
+
+export function getProjectLabels(projectId: string, signal: AbortSignal) {
+  return request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/labels`,
+    schema: ProjectLabelsResponseSchema.shape.data,
+    signal,
+  });
 }

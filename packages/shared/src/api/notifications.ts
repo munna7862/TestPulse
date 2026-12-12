@@ -66,7 +66,7 @@ export type NotificationListResponse = z.infer<typeof NotificationListResponseSc
  * Notification email categories a user can unsubscribe from with one click (P07-S02 task 5).
  * Security email (verification, password reset, invitations) has no category and cannot be unsubscribed.
  */
-export const EmailCategorySchema = z.enum(["quarantine", "mentions"]);
+export const EmailCategorySchema = z.enum(["quarantine", "mentions", "runs"]);
 export type EmailCategory = z.infer<typeof EmailCategorySchema>;
 
 const unsubscribeToken = z
