@@ -78,7 +78,7 @@
 | FR-REP-06 | Never fails or hangs customer CI (network errors, 4xx/5xx, quota, cold start) | P04-S05 | SC-REP-006, SC-REP-007, SC-REP-008 | In progress |
 | FR-REP-07 | Truncation, ANSI stripping, optional secret redaction | P04-S05 | SC-REP-009 | Done |
 | FR-REP-08 | Advisory quarantine by default; opt-in `quarantineMode: "non-blocking"` (Playwright in v1) unblocks CI only when every failure is quarantined (PRD §6) | P04-S05 | SC-REP-010, SC-REP-012 | Done |
-| FR-REP-09 | Published to npm with provenance | P10-S07 | SC-REP-011 | Planned |
+| FR-REP-09 | Published to npm with provenance | P10-S07 | SC-REP-011 | In progress |
 
 ## QRY — Query APIs
 
