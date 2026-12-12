@@ -290,6 +290,9 @@
 | SC-ANN-016 | An event uses a nested delegate or attempts to reassign an identity | Only directly scoped event operations are allowed; event identity is immutable | U | FR-ANN-03 | `packages/db/src/annotation-mention-scope.test.ts` |
 | SC-ANN-017 | A contributor saves explicit mention candidates on a new or edited note | Only current workspace members resolve; stable pending events are deduplicated; no recipient details are returned | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-route.acceptance.test.ts` |
 | SC-ANN-018 | Writing a pending mention event fails within a comment transaction | The create or edit rolls back with no partial note or event | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-route.acceptance.test.ts` |
+| SC-ANN-019 | A Viewer opens the comments panel, pages and sees untrusted syntax | Read-only scoped feed, inert text, accessible pager and both themes | E | FR-ANN-01, FR-ANN-02 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-020 | A Member posts with an explicit teammate selection; the first write fails | Pending item rolls back, draft and selection remain, successful retry adds exactly one returned row | E | FR-ANN-01, FR-ANN-03, FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-021 | Initial comment access is denied | Case view and authoring controls disappear without showing comment data | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
 
 ## NOT — Notifications
 
