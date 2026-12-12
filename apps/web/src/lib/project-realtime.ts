@@ -1,4 +1,5 @@
 import {
+  AnnotationCreatedEventSchema,
   FlakyStateRealtimeEventSchema,
   QuarantineChangedEventSchema,
   type RealtimeClientEvents,
@@ -199,6 +200,13 @@ export function watchProject({
         });
         const caseId = flaky.testCaseId;
         if (caseId) {
+          socket.on("annotation:created", (value: unknown) => {
+            if (!joined || !active()) return;
+            const event = AnnotationCreatedEventSchema.safeParse(value);
+            if (!event.success || event.data.projectId !== projectId || event.data.orgId !== flaky.orgId) return;
+            if (event.data.payload.testCaseId !== caseId) return;
+            refreshUnseen(event.data.eventId);
+          });
           socket.on("quarantine:changed", (value: unknown) => {
             if (!joined || !active()) return;
             const event = QuarantineChangedEventSchema.safeParse(value);
