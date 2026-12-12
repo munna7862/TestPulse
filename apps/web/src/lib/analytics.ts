@@ -1,10 +1,12 @@
 import {
+  type AnalyticsExportView,
   AnalyticsBranchResponseSchema,
   AnalyticsDailyResponseSchema,
   AnalyticsLeaderboardResponseSchema,
   AnalyticsMttrResponseSchema,
+  ApiFailureSchema,
 } from "@testpulse/shared";
-import { createApiClient } from "./api-client";
+import { ApiClientError, createApiClient } from "./api-client";
 
 const request = createApiClient();
 const DAY_MS = 86_400_000;
@@ -130,4 +132,70 @@ export function formatDuration(ms: number | null): string {
 export function barHeights(values: readonly (number | null)[]): (number | null)[] {
   const max = Math.max(0, ...values.map((value) => value ?? 0));
   return values.map((value) => (value === null ? null : max > 0 ? value / max : 0));
+}
+
+export type AnalyticsExportFormat = "csv" | "json";
+
+export interface AnalyticsExportFile {
+  blob: Blob;
+  filename: string;
+}
+
+const EXPORT_TYPES: Record<AnalyticsExportFormat, string> = { csv: "text/csv", json: "application/json" };
+
+/** Download URL of one analytics view; `branch` narrows only the daily view, as the API does. */
+export function analyticsExportPath(
+  projectId: string,
+  window: AnalyticsWindow,
+  view: AnalyticsExportView,
+  format: AnalyticsExportFormat,
+  branch: string,
+) {
+  const query = new URLSearchParams({ format, view, from: window.from, to: window.to });
+  if (view === "daily" && branch.trim()) query.set("branch", branch.trim());
+  return `/api/v1/projects/${encodeURIComponent(projectId)}/analytics/export?${query}`;
+}
+
+/** The file name from `Content-Disposition`, or a dated fallback when the header is missing or unusable. */
+export function exportFilename(
+  disposition: string | null,
+  view: AnalyticsExportView,
+  window: AnalyticsWindow,
+  format: AnalyticsExportFormat,
+) {
+  const named = /filename="([^"/\\]+)"/.exec(disposition ?? "")?.[1];
+  return named ?? `testpulse-${view}-${window.from}-to-${window.to}.${format}`;
+}
+
+/** Fetches an export as a file; API failures (413 above the row cap, 404 without access) throw `ApiClientError`. */
+export async function fetchAnalyticsExport(
+  projectId: string,
+  window: AnalyticsWindow,
+  view: AnalyticsExportView,
+  format: AnalyticsExportFormat,
+  branch: string,
+  signal: AbortSignal,
+): Promise<AnalyticsExportFile> {
+  const response = await fetch(analyticsExportPath(projectId, window, view, format, branch), {
+    method: "GET",
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    headers: { accept: EXPORT_TYPES[format] },
+    signal,
+  });
+  if (!response.ok) {
+    const failure = ApiFailureSchema.safeParse(await response.json().catch(() => undefined));
+    throw new ApiClientError(
+      response.status,
+      failure.success ? failure.data.error : { code: "INTERNAL", message: "Could not export analytics." },
+    );
+  }
+  if (response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== EXPORT_TYPES[format]) {
+    throw new Error("The server did not return the requested file type.");
+  }
+  return {
+    blob: await response.blob(),
+    filename: exportFilename(response.headers.get("content-disposition"), view, window, format),
+  };
 }
