@@ -346,6 +346,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-ANL-001 | A seeded dataset including empty days is aggregated | Pre-computed metrics equal raw-data calculations | I | FR-ANL-01 | packages/db/test/daily-metrics.acceptance.test.ts |
 | SC-ANL-002 | Backfill runs twice; incremental rows are deliberately corrupted, then reconciliation runs | Same rows after both backfills; reconciliation fixes the drift | I | FR-ANL-01 | apps/api/test/analytics/daily-metrics.acceptance.test.ts |
+| SC-ANL-007 | A run finishes, then the minute sweep runs twice; a running run, an old run and a deleted project's run exist | The first sweep rebuilds today's rows with the new run; the second changes nothing; the others are ignored | I | FR-ANL-01 | apps/api/test/analytics/daily-metrics-refresh.acceptance.test.ts |
 | SC-ANL-008 | Daily analytics are requested for a range with missing days, for one branch, with bad ranges, and for a deleted, foreign or unknown project | One point per UTC day with run and test pass rates and zeros for missing days; the branch's own rows; 400 VALIDATION_ERROR; 404 | U, I | FR-ANL-01 | packages/shared/src/api/analytics.test.ts, apps/api/test/analytics/daily-analytics-route.acceptance.test.ts |
 | SC-ANL-003 | Trend charts are opened with range and branch filters in both themes | Correct data; a data-table alternative exists; no axe violations | E | FR-ANL-02 | apps/web/e2e/analytics.spec.ts |
 | SC-ANL-004 | Leaderboards are computed with tied values | Correct ranking with deterministic tie-breaks | I | FR-ANL-03 | apps/api/test/analytics/leaderboards-route.acceptance.test.ts |
@@ -358,7 +359,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-PLAN-001 | A Free org creates its 3rd project | 403 `PLAN_LIMIT_REACHED`; the UI shows the upgrade (contact/waitlist) modal | I | FR-PLAN-01 | apps/api/test/projects/projects.acceptance.test.ts (API 403; the upgrade modal lands in S-004) |
 | SC-PLAN-002 | A Free org with 2 members and 1 pending invite sends another invite | 403 `PLAN_LIMIT_REACHED` | I | FR-PLAN-01 | apps/api/test/invitations/s006-review.acceptance.test.ts, apps/web/src/lib/members.acceptance.test.ts, apps/web/e2e/members-settings.spec.ts |
-| SC-PLAN-003 | The usage endpoint is called before and after the quota is exceeded | Correct used/limit values; the over-quota banner shows | I | FR-PLAN-02, FR-ING-07 | apps/api/test/orgs/usage.acceptance.test.ts (API used/limit; the over-quota banner lands later) |
+| SC-PLAN-003 | The usage endpoint is called before and after the quota is exceeded | Correct used/limit values; the over-quota banner shows | I | FR-PLAN-02, FR-ING-07 | apps/api/test/orgs/usage.acceptance.test.ts, apps/web/src/lib/org-usage.test.ts, apps/web/e2e/quota-banner.spec.ts |
 | SC-PLAN-004 | A Free project has `retentionDays = 30` | Effective retention is 7 days; only older raw data is deleted, in chunks; daily aggregates are kept | I | FR-PLAN-03 | — |
 
 ## SEC — Cross-cutting security
