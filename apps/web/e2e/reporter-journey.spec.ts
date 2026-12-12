@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { QuarantineChangedEventSchema, type QuarantineChangedEvent } from "@testpulse/shared";
 
 const root = new URL("../../../", import.meta.url);
 const repoPath = (relative: string) => fileURLToPath(new URL(relative, root));
@@ -41,6 +42,7 @@ function observeRunSocket(page: Page, host: string) {
   let joined = false;
   let progressReceived = false;
   let annotationReceived = false;
+  const quarantineEvents: QuarantineChangedEvent[] = [];
   page.on("websocket", (socket) => {
     if (new URL(socket.url()).host !== host) return;
     let joinId: string | undefined;
@@ -52,9 +54,21 @@ function observeRunSocket(page: Page, host: string) {
       if (joinId && payload === `43${joinId}[{"ok":true}]`) joined = true;
       if (payload.startsWith('42["run:progress",')) progressReceived = true;
       if (payload.startsWith('42["annotation:created",')) annotationReceived = true;
+      if (payload.startsWith('42["quarantine:changed",')) {
+        const frame: unknown = JSON.parse(payload.slice(2));
+        if (Array.isArray(frame)) {
+          const event = QuarantineChangedEventSchema.safeParse(frame[1]);
+          if (event.success) quarantineEvents.push(event.data);
+        }
+      }
     });
   });
-  return { joined: () => joined, progress: () => progressReceived, annotation: () => annotationReceived };
+  return {
+    joined: () => joined,
+    progress: () => progressReceived,
+    annotation: () => annotationReceived,
+    quarantines: () => quarantineEvents,
+  };
 }
 
 async function openRunningPanel(page: Page, live: ReturnType<typeof observeRunSocket>) {
@@ -68,7 +82,7 @@ async function openRunningPanel(page: Page, live: ReturnType<typeof observeRunSo
 // Don't capture the disposable password, verification token, cookie or ingestion key.
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] two members share a real Playwright run and live case comment", async ({
+test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a real Playwright run, quarantine and live case comment", async ({
   page,
   browser,
   baseURL,
@@ -257,7 +271,7 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] two members share a real Playwright
         await exit;
       }
 
-      await test.step("the authenticated Viewer receives an authoritative comment without a reload", async () => {
+      await test.step("the Owner and Viewer share authoritative quarantine state and comments without a reload", async () => {
         // Observe fresh case connections, not the earlier Runs subscriptions.
         const ownerCase = observeRunSocket(page, apiUrl.host);
         const viewerCase = observeRunSocket(viewer, apiUrl.host);
@@ -288,6 +302,59 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] two members share a real Playwright
           if (frame === viewer.mainFrame()) viewerNavigations++;
         });
 
+        const ownerQuarantine = page.getByRole("region", { name: "Quarantine", exact: true });
+        const viewerQuarantine = viewer.getByRole("region", { name: "Quarantine", exact: true });
+        const bothPanels = [ownerQuarantine, viewerQuarantine];
+        const caseId = casePath?.split("/").at(-1);
+        const quarantineEventsOf = (live: ReturnType<typeof observeRunSocket>) =>
+          live.quarantines().filter((event) => event.payload.testCaseId === caseId);
+        await Promise.all(
+          bothPanels.map((panel) =>
+            expect(panel.getByText("No quarantine has been recorded for this test.")).toBeVisible(),
+          ),
+        );
+        await expect(viewerQuarantine.getByRole("button", { name: "Quarantine test" })).toHaveCount(0);
+        await ownerQuarantine.getByRole("button", { name: "Quarantine test" }).click();
+        const openDialog = page.getByRole("dialog", { name: "Quarantine test" });
+        const reason = "Intermittent browser journey failure.";
+        await openDialog.getByLabel("Reason").fill(reason);
+        await openDialog.getByRole("button", { name: "Open quarantine" }).click();
+        await Promise.all(
+          bothPanels.map(async (panel) => {
+            await expect(panel.getByText("Active", { exact: true })).toBeVisible();
+            await expect(
+              panel.getByRole("list", { name: "Recent quarantine activity" }).getByText(reason),
+            ).toBeVisible();
+            await expect(panel.getByText("Unassigned", { exact: true }).first()).toBeVisible();
+          }),
+        );
+        await expect.poll(() => quarantineEventsOf(viewerCase).map((e) => e.payload.status)).toEqual(["ACTIVE"]);
+        const quarantineId = quarantineEventsOf(viewerCase)[0]?.payload.quarantineId;
+        expect(quarantineId).toBeTruthy();
+        await expect(viewerQuarantine.getByRole("button", { name: "Manage investigation" })).toHaveCount(0);
+        await expect(viewerQuarantine.getByRole("button", { name: "Close quarantine" })).toHaveCount(0);
+
+        await ownerQuarantine.getByRole("button", { name: "Manage investigation" }).click();
+        const assignee = ownerQuarantine.getByLabel("Investigation assignee");
+        await expect(assignee.getByRole("option", { name: "Sample Maintainer" })).toHaveCount(1);
+        await expect(assignee.getByRole("option", { name: "Sample Viewer" })).toHaveCount(0);
+        const [actorId] = await assignee.selectOption({ label: "Sample Maintainer" });
+        expect(actorId).toBeTruthy();
+        await ownerQuarantine.getByRole("button", { name: "Save investigation" }).click();
+        await Promise.all(
+          bothPanels.map(async (panel) => {
+            await expect(panel.getByText("Investigating", { exact: true })).toBeVisible();
+            await expect(panel.locator("dd").getByText(`User ${actorId}`, { exact: true })).toBeVisible();
+            await expect(panel.getByRole("list", { name: "Recent quarantine activity" })).toContainText(
+              "Active → Investigating",
+            );
+          }),
+        );
+        await expect
+          .poll(() => quarantineEventsOf(viewerCase).map((e) => e.payload.status))
+          .toEqual(["ACTIVE", "INVESTIGATING"]);
+        expect(quarantineEventsOf(viewerCase)[1]?.payload.assigneeId).toBe(actorId);
+
         const comment = "The reporter journey reproduced this failure.";
         await own.getByRole("textbox", { name: "Comment", exact: true }).fill(comment);
         await own.getByRole("button", { name: "Post comment" }).click();
@@ -302,6 +369,46 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] two members share a real Playwright
         await expect(ownerRow.getByRole("button", { name: "Edit comment" })).toBeVisible();
         await expect(viewerRow.getByRole("button", { name: "Edit comment" })).toHaveCount(0);
         await expect(viewerRow.getByRole("button", { name: "Delete comment" })).toHaveCount(0);
+        const note = "Fixed the intermittent browser check.";
+        await ownerQuarantine.getByRole("button", { name: "Close quarantine" }).click();
+        const closeDialog = page.getByRole("dialog", { name: "Close quarantine" });
+        await closeDialog.getByRole("radio", { name: "Resolve" }).check();
+        await closeDialog.getByLabel("Resolution note").fill(note);
+        await closeDialog.getByRole("button", { name: "Resolve quarantine" }).click();
+        await Promise.all(
+          bothPanels.map(async (panel) => {
+            await expect(panel.getByText("Resolved", { exact: true })).toBeVisible();
+            await expect(panel.locator("dd").getByText(note, { exact: true })).toBeVisible();
+            const rows = panel.getByRole("list", { name: "Recent quarantine activity" }).getByRole("listitem");
+            await expect(rows).toHaveCount(3);
+            const rowTitles = ["Investigating → Resolved", "Active → Investigating", "Quarantine opened"];
+            for (const [index, title] of rowTitles.entries()) {
+              const row = rows.nth(index);
+              await expect(row.getByText(title, { exact: true })).toBeVisible();
+              await expect(row).toContainText(`User ${actorId}`);
+              await expect(row.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/u);
+            }
+            await expect(rows.first()).toContainText(note);
+            await expect(rows.last()).toContainText(reason);
+            await expect(panel.getByRole("button", { name: "Close quarantine" })).toHaveCount(0);
+          }),
+        );
+        for (const live of [ownerCase, viewerCase]) {
+          await expect
+            .poll(() => quarantineEventsOf(live).map((event) => event.payload.status))
+            .toEqual(["ACTIVE", "INVESTIGATING", "RESOLVED"]);
+          expect(quarantineEventsOf(live).map((event) => event.payload.quarantineId)).toEqual([
+            quarantineId,
+            quarantineId,
+            quarantineId,
+          ]);
+          expect(new Set(quarantineEventsOf(live).map((event) => event.eventId)).size).toBe(3);
+        }
+        expect(quarantineEventsOf(ownerCase).map((event) => event.eventId)).toEqual(
+          quarantineEventsOf(viewerCase).map((event) => event.eventId),
+        );
+        await expect(page).toHaveURL(casePath ?? "");
+        await expect(viewer).toHaveURL(casePath ?? "");
         expect(viewerNavigations).toBe(0);
       });
     } finally {
