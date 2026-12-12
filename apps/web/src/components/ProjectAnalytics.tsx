@@ -1,7 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { AnalyticsDailyPoint, LeaderboardEntry } from "@testpulse/shared";
+import type {
+  AnalyticsBranchResponse,
+  AnalyticsDailyPoint,
+  AnalyticsMttrResponse,
+  LeaderboardEntry,
+} from "@testpulse/shared";
 import {
   Button,
   Input,
@@ -20,10 +25,17 @@ import {
   type AnalyticsRange,
   analyticsWindow,
   barHeights,
+  type BranchPair,
+  branchPairProblem,
+  fetchBranchComparison,
   fetchDailyAnalytics,
   fetchLeaderboards,
+  fetchMttr,
   formatDuration,
+  formatDurationChange,
   formatRate,
+  formatRateChange,
+  formatResolution,
 } from "../lib/analytics";
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
@@ -209,6 +221,180 @@ function Leaderboards({
   );
 }
 
+function Resolution({ data }: { data: AnalyticsMttrResponse["data"] }) {
+  if (data.resolvedCount === 0 && data.dismissedCount === 0) {
+    return <p role="status">No quarantines were closed in this range.</p>;
+  }
+  const dismissed = data.dismissedCount === 1 ? "1 was dismissed" : `${data.dismissedCount} were dismissed`;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm">
+        {data.resolvedCount === 1 ? "1 quarantine was resolved" : `${data.resolvedCount} quarantines were resolved`}
+        {data.resolvedCount > 0
+          ? `, in ${formatResolution(data.meanResolutionMs)} on average (median ${formatResolution(data.medianResolutionMs)})`
+          : ""}
+        , and {dismissed}.
+      </p>
+      <DailyBars
+        label="Average resolution time per week"
+        values={data.weeks.map((week) => week.meanResolutionMs)}
+        summary={`${data.weeks.length} weeks with closed quarantines, average ${formatResolution(data.meanResolutionMs)}`}
+      />
+      <details>
+        <summary className="cursor-pointer text-sm font-medium">Show the weeks as a table</summary>
+        <Table>
+          <TableCaption>Quarantines closed per week (weeks start on Monday, UTC)</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Week of</TableHead>
+              <TableHead scope="col">Resolved</TableHead>
+              <TableHead scope="col">Average</TableHead>
+              <TableHead scope="col">Median</TableHead>
+              <TableHead scope="col">Dismissed</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.weeks.map((week) => (
+              <TableRow key={week.weekStart}>
+                <TableCell>
+                  <time dateTime={week.weekStart}>{week.weekStart}</time>
+                </TableCell>
+                <TableCell>{week.resolvedCount}</TableCell>
+                <TableCell>{formatResolution(week.meanResolutionMs)}</TableCell>
+                <TableCell>{formatResolution(week.medianResolutionMs)}</TableCell>
+                <TableCell>{week.dismissedCount}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </details>
+    </div>
+  );
+}
+
+function BranchTable({ data }: { data: AnalyticsBranchResponse["data"] }) {
+  const { base, compare, difference } = data;
+  const rows: Array<[string, string, string, string]> = [
+    ["Runs", String(base.runCount), String(compare.runCount), "—"],
+    [
+      "Run pass rate",
+      formatRate(base.runPassRate),
+      formatRate(compare.runPassRate),
+      formatRateChange(difference.runPassRate),
+    ],
+    [
+      "Test pass rate",
+      formatRate(base.testPassRate),
+      formatRate(compare.testPassRate),
+      formatRateChange(difference.testPassRate),
+    ],
+    ["Flaky results", String(base.flakyResultCount), String(compare.flakyResultCount), "—"],
+    [
+      "Average run duration",
+      formatDuration(base.avgRunDurationMs),
+      formatDuration(compare.avgRunDurationMs),
+      formatDurationChange(difference.avgRunDurationMs),
+    ],
+  ];
+  return (
+    <Table>
+      <TableCaption>
+        {compare.branch} compared with {base.branch}; the change is {compare.branch} minus {base.branch}
+      </TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">Measure</TableHead>
+          <TableHead scope="col" className="break-all">
+            {base.branch}
+          </TableHead>
+          <TableHead scope="col" className="break-all">
+            {compare.branch}
+          </TableHead>
+          <TableHead scope="col">Change</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map(([measure, ...cells]) => (
+          <TableRow key={measure}>
+            <TableHead scope="row">{measure}</TableHead>
+            {cells.map((cell, index) => (
+              <TableCell key={index}>{cell}</TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function BranchComparison({
+  projectId,
+  defaultBranch,
+  span,
+}: {
+  projectId: string;
+  defaultBranch: string;
+  span: { from: string; to: string };
+}) {
+  const scope = useId();
+  const [draft, setDraft] = useState<BranchPair>({ base: defaultBranch, compare: "" });
+  const [pair, setPair] = useState<BranchPair | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const comparison = useQuery({
+    ...queryOptions,
+    queryKey: ["analytics-branches", scope, projectId, span, pair],
+    enabled: pair !== null,
+    queryFn: ({ signal }) => fetchBranchComparison(projectId, span, pair ?? draft, signal),
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = { base: draft.base.trim(), compare: draft.compare.trim() };
+    const why = branchPairProblem(next);
+    setProblem(why);
+    setPair(why ? null : next);
+  }
+
+  return (
+    <div className="space-y-3">
+      <form aria-label="Branches to compare" onSubmit={submit} className="flex flex-wrap items-end gap-2">
+        <Input
+          name="base"
+          label="Base branch"
+          maxLength={255}
+          value={draft.base}
+          onChange={(event) => setDraft({ ...draft, base: event.target.value })}
+        />
+        <Input
+          name="compare"
+          label="Compare branch"
+          maxLength={255}
+          value={draft.compare}
+          onChange={(event) => setDraft({ ...draft, compare: event.target.value })}
+        />
+        <Button type="submit" size="sm" variant="outline">
+          Compare
+        </Button>
+      </form>
+      {problem ? (
+        <p role="alert" className="text-sm">
+          {problem}
+        </p>
+      ) : pair === null ? (
+        <p className="text-sm text-muted-foreground">
+          Enter a second branch to compare it with {draft.base || "the base"}.
+        </p>
+      ) : comparison.isPending ? (
+        <p role="status">Comparing branches…</p>
+      ) : comparison.isError ? (
+        <LoadError what="the branch comparison" retry={() => void comparison.refetch()} />
+      ) : (
+        <BranchTable data={comparison.data.data} />
+      )}
+    </div>
+  );
+}
+
 function Dashboard({ orgSlug, projectSlug, workspace, retry }: Slugs & { workspace: Workspace; retry: () => void }) {
   const scope = useId();
   const [range, setRange] = useState<AnalyticsRange>(30);
@@ -226,7 +412,14 @@ function Dashboard({ orgSlug, projectSlug, workspace, retry }: Slugs & { workspa
     queryKey: ["analytics-leaderboards", scope, projectId, span],
     queryFn: ({ signal }) => fetchLeaderboards(projectId, span, signal),
   });
-  if (isRunAccessError(daily.error) || isRunAccessError(leaders.error)) return <Unavailable retry={retry} />;
+  const mttr = useQuery({
+    ...queryOptions,
+    queryKey: ["analytics-mttr", scope, projectId, span],
+    queryFn: ({ signal }) => fetchMttr(projectId, span, signal),
+  });
+  if (isRunAccessError(daily.error) || isRunAccessError(leaders.error) || isRunAccessError(mttr.error)) {
+    return <Unavailable retry={retry} />;
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -293,6 +486,26 @@ function Dashboard({ orgSlug, projectSlug, workspace, retry }: Slugs & { workspa
         ) : (
           <Leaderboards orgSlug={orgSlug} projectSlug={projectSlug} data={leaders.data.data} />
         )}
+      </section>
+
+      <section aria-labelledby={`${scope}-mttr`} className="space-y-3">
+        <h2 id={`${scope}-mttr`} className="text-lg font-semibold">
+          Quarantine resolution time
+        </h2>
+        {mttr.isPending ? (
+          <p role="status">Loading resolution times…</p>
+        ) : mttr.isError ? (
+          <LoadError what="resolution times" retry={() => void mttr.refetch()} />
+        ) : (
+          <Resolution data={mttr.data.data} />
+        )}
+      </section>
+
+      <section aria-labelledby={`${scope}-branches`} className="space-y-3">
+        <h2 id={`${scope}-branches`} className="text-lg font-semibold">
+          Compare branches
+        </h2>
+        <BranchComparison projectId={projectId} defaultBranch={workspace.project.defaultBranch} span={span} />
       </section>
     </>
   );

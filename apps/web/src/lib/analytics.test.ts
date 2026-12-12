@@ -3,10 +3,16 @@ import {
   analyticsDashboardPath,
   analyticsWindow,
   barHeights,
+  branchPairProblem,
+  fetchBranchComparison,
   fetchDailyAnalytics,
   fetchLeaderboards,
+  fetchMttr,
   formatDuration,
+  formatDurationChange,
   formatRate,
+  formatRateChange,
+  formatResolution,
 } from "./analytics";
 
 const request = vi.hoisted(() => vi.fn());
@@ -74,5 +80,50 @@ describe("project analytics client", () => {
     expect(barHeights([2, null, 4, 0])).toEqual([0.5, null, 1, 0]);
     expect(barHeights([null, 0])).toEqual([null, 0]);
     expect(barHeights([])).toEqual([]);
+  });
+
+  it("[SC-ANL-005] asks for MTTR and a branch comparison over the same window", async () => {
+    const signal = new AbortController().signal;
+    const window = { from: "2026-11-13", to: "2026-12-12" };
+    request.mockResolvedValue({ success: true });
+    await fetchMttr("p 1", window, signal);
+    await fetchBranchComparison("p 1", window, { base: "main", compare: "release/2" }, signal);
+    expect(request).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ path: "/api/v1/projects/p%201/analytics/mttr?from=2026-11-13&to=2026-12-12", signal }),
+    );
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        path: "/api/v1/projects/p%201/analytics/branches?from=2026-11-13&to=2026-12-12&base=main&compare=release%2F2",
+        signal,
+      }),
+    );
+  });
+
+  it("[SC-ANL-005] explains why a branch pair can't be compared", () => {
+    expect(branchPairProblem({ base: "main", compare: "" })).toBe("Enter both branch names.");
+    expect(branchPairProblem({ base: "*", compare: "main" })).toBe("Name a branch; * means all branches.");
+    expect(branchPairProblem({ base: "main", compare: " main " })).toBe("Pick two different branches.");
+    expect(branchPairProblem({ base: "main", compare: "release" })).toBeNull();
+  });
+
+  it("[SC-ANL-005] formats resolution times and signed changes", () => {
+    expect([formatResolution(null), formatResolution(5.5 * 3_600_000), formatResolution(77 * 3_600_000)]).toEqual([
+      "—",
+      "5.5 h",
+      "3.2 d",
+    ]);
+    expect([formatRateChange(null), formatRateChange(0.025), formatRateChange(-0.1), formatRateChange(0)]).toEqual([
+      "—",
+      "+2.5 pts",
+      "−10.0 pts",
+      "0.0 pts",
+    ]);
+    expect([formatDurationChange(null), formatDurationChange(1_200), formatDurationChange(-850)]).toEqual([
+      "—",
+      "+1.2 s",
+      "−850 ms",
+    ]);
   });
 });
