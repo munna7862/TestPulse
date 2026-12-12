@@ -20,6 +20,7 @@ import {
   getRunResult,
   listRunResults,
   reportedRunCount,
+  runFailureSummary,
   runStatusBadge,
   type ProjectRun,
   type RunResult,
@@ -169,6 +170,9 @@ function ResultRow({
           {...(result.status === "FLAKY" ? { label: "Passed on retry" } : {})}
           size="sm"
         />
+        {result.status === "FAILED" && result.isQuarantined && (
+          <StatusBadge status="quarantined" label="Known failure (quarantined)" size="sm" />
+        )}
         <FlakyBadge state={result.flakyState} />
         {result.status === "FAILED" && (
           <Button
@@ -240,7 +244,7 @@ function RunResults({
         <p className="break-all text-sm text-muted-foreground">{run.branch}</p>
         <p className="text-sm font-medium">{reportedRunCount(run)}</p>
         <p className="text-xs text-muted-foreground">
-          {run.counters.passed} passed · {run.counters.failed} failed · {run.counters.flaky} flaky ·{" "}
+          {run.counters.passed} passed · {runFailureSummary(run.counters)} · {run.counters.flaky} flaky ·{" "}
           {run.counters.skipped} skipped
         </p>
       </header>

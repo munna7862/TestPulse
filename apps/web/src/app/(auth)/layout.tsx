@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AuthHeader } from "@/components/AuthHeader";
+import { ServerWakingBanner } from "@/components/ServerWakingBanner";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -9,7 +10,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
       {/* Main Content Card Container */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 my-auto">
-        <div className="w-full max-w-md">{children}</div>
+        <div className="w-full max-w-md">
+          <ServerWakingBanner className="mb-4" />
+          {children}
+        </div>
       </main>
 
       {/* Auth Footer */}

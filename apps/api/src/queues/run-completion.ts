@@ -1,4 +1,6 @@
 import { createTenantDb, findPendingFlakyAnalyses, findPendingRunCompletions, type PrismaClient } from "@testpulse/db";
+import type { CreatedNotification } from "../modules/notifications/notification-delivery";
+import { notifyRunFailed } from "../modules/notifications/run-failure-notifications";
 import { recordRunWebhookEvent } from "../modules/webhooks/webhook-events";
 import type { JobData, QueueClient } from "./registry";
 
@@ -47,9 +49,10 @@ export async function receiveRunCompletionEvent(
   data: RunJob,
   kind: "FAILED" | "RECOVERED",
   now: Date,
-): Promise<void> {
-  // Keep the received event on the run, and queue its webhook deliveries in the same commit, even if Redis is reset.
-  await createTenantDb(db, data).$transaction(async (tx) => {
+): Promise<CreatedNotification[]> {
+  // Keep the received event on the run, and queue its webhook deliveries and notifications in the same commit, even
+  // if Redis is reset. The created notifications are returned so the worker can push them after commit.
+  return await createTenantDb(db, data).$transaction(async (tx) => {
     const { count } = await tx.testRun.updateMany({
       where: {
         id: data.runId,
@@ -59,6 +62,8 @@ export async function receiveRunCompletionEvent(
       },
       data: { completionDomainReceivedAt: now, completionDispatchPending: false },
     });
-    if (count) await recordRunWebhookEvent(tx, kind === "FAILED" ? "run.failed" : "run.recovered", data.runId, now);
+    if (!count) return [];
+    await recordRunWebhookEvent(tx, kind === "FAILED" ? "run.failed" : "run.recovered", data.runId, now);
+    return kind === "FAILED" ? await notifyRunFailed(tx, data) : [];
   });
 }

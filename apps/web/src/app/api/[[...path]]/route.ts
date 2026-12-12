@@ -70,12 +70,20 @@ async function forward(request: NextRequest): Promise<Response> {
     responseHeaders.delete("content-length");
     responseHeaders.delete(WEB_PROXY_SECRET_HEADER);
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
-  } catch {
+  } catch (caught) {
+    // A sleeping free-tier API can take longer than the proxy waits. Say so with Retry-After, so the browser's API
+    // client keeps waiting ("Waking up the server…") rather than showing an error. Refused connections stay a 502.
+    const timedOut = caught instanceof Error && caught.name === "TimeoutError" && !request.signal.aborted;
     const error: ApiFailure = {
       success: false,
-      error: { code: "SERVICE_UNAVAILABLE", message: "The API is temporarily unavailable." },
+      error: {
+        code: "SERVICE_UNAVAILABLE",
+        message: timedOut ? "The API is starting up." : "The API is temporarily unavailable.",
+      },
     };
-    return Response.json(error, { status: 502 });
+    return timedOut
+      ? Response.json(error, { status: 504, headers: { "retry-after": "5" } })
+      : Response.json(error, { status: 502 });
   }
 }
 
