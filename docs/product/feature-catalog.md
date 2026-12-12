@@ -116,10 +116,10 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-FLK-01 | Retry-flake signal | P06-S01 | SC-FLK-001, SC-FLK-002 | Planned |
-| FR-FLK-02 | Same-commit disagreement signal | P06-S01 | SC-FLK-003 | Planned |
+| FR-FLK-02 | Same-commit disagreement signal | P06-S01 | SC-FLK-003, SC-FLK-018 | Planned |
 | FR-FLK-03 | Transition heuristic on tracked branches (min samples) | P06-S01 | SC-FLK-004, SC-FLK-005, SC-FLK-006, SC-FLK-007 | Planned |
 | FR-FLK-04 | Decay back to STABLE | P06-S01 | SC-FLK-008 | Planned |
-| FR-FLK-05 | Flaky badge, flaky list endpoint, state-change events only | P06-S01 | SC-FLK-009, SC-FLK-010 | Planned |
+| FR-FLK-05 | Flaky badge, flaky list endpoint, state-change events only | P06-S01 | SC-FLK-009, SC-FLK-010, SC-FLK-018 | Planned |
 | FR-FLK-06 | Per-project detection settings (Admin+) | P06-S01 | SC-FLK-011 | Planned |
 
 ## QUA — Quarantine

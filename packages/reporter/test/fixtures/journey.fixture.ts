@@ -10,5 +10,7 @@ test("example failure", async () => {
   if (!gate) throw new Error("The browser must control the fixture gate");
   // Keep the run alive until the browser sees the first result stream in.
   await expect.poll(() => existsSync(gate), { timeout: 20_000 }).toBe(true);
-  throw new Error("Intentional failure from the reporter journey");
+  if (process.env.REPORTER_FIXTURE_RECOVER !== "1") {
+    throw new Error("Intentional failure from the reporter journey");
+  }
 });

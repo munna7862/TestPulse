@@ -5,7 +5,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { QuarantineChangedEventSchema, type QuarantineChangedEvent } from "@testpulse/shared";
+import {
+  FlakyStateRealtimeEventSchema,
+  QuarantineChangedEventSchema,
+  type FlakyStateRealtimeEvent,
+  type QuarantineChangedEvent,
+} from "@testpulse/shared";
 
 const root = new URL("../../../", import.meta.url);
 const repoPath = (relative: string) => fileURLToPath(new URL(relative, root));
@@ -43,6 +48,7 @@ function observeRunSocket(page: Page, host: string) {
   let progressReceived = false;
   let annotationReceived = false;
   const quarantineEvents: QuarantineChangedEvent[] = [];
+  const flakyEvents: FlakyStateRealtimeEvent[] = [];
   page.on("websocket", (socket) => {
     if (new URL(socket.url()).host !== host) return;
     let joinId: string | undefined;
@@ -54,6 +60,13 @@ function observeRunSocket(page: Page, host: string) {
       if (joinId && payload === `43${joinId}[{"ok":true}]`) joined = true;
       if (payload.startsWith('42["run:progress",')) progressReceived = true;
       if (payload.startsWith('42["annotation:created",')) annotationReceived = true;
+      if (payload.startsWith('42["testcase:flaky-changed",')) {
+        const frame: unknown = JSON.parse(payload.slice(2));
+        if (Array.isArray(frame)) {
+          const event = FlakyStateRealtimeEventSchema.safeParse(frame[1]);
+          if (event.success) flakyEvents.push(event.data);
+        }
+      }
       if (payload.startsWith('42["quarantine:changed",')) {
         const frame: unknown = JSON.parse(payload.slice(2));
         if (Array.isArray(frame)) {
@@ -68,6 +81,7 @@ function observeRunSocket(page: Page, host: string) {
     progress: () => progressReceived,
     annotation: () => annotationReceived,
     quarantines: () => quarantineEvents,
+    flaky: () => flakyEvents,
   };
 }
 
@@ -82,7 +96,7 @@ async function openRunningPanel(page: Page, live: ReturnType<typeof observeRunSo
 // Don't capture the disposable password, verification token, cookie or ingestion key.
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a real Playwright run, quarantine and live case comment", async ({
+test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two members share real reported flakiness, quarantine and live case comment", async ({
   page,
   browser,
   baseURL,
@@ -123,6 +137,8 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
   let apiReady = false;
+  let sweepPending = false;
+  let sweepFailed = false;
   const verificationTokens = new Map<string, string>();
   const invitationTokens = new Map<string, string>();
   const ownerEmail = `journey-owner-${randomUUID()}@example.test`;
@@ -133,6 +149,10 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
   api.on("message", (message: unknown) => {
     if (!message || typeof message !== "object" || !("kind" in message)) return;
     if (message.kind === "ready") apiReady = true;
+    if (message.kind === "flaky-sweep" && "ok" in message) {
+      sweepPending = false;
+      sweepFailed ||= message.ok !== true;
+    }
     if (
       (message.kind === "verification" || message.kind === "invitation") &&
       "to" in message &&
@@ -204,31 +224,41 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
 
       const gate = info.outputPath("finish-example");
       await mkdir(info.outputDir, { recursive: true });
-      const reporter = spawn(
-        process.execPath,
-        [playwrightCli, "test", "--config", repoPath("packages/reporter/test/fixtures/journey.config.ts")],
-        {
-          cwd: repoPath("packages/reporter"),
-          env: {
-            ...childEnv,
-            NODE_ENV: "test",
-            TESTPULSE_API_URL: apiUrl.origin,
-            TESTPULSE_API_KEY: key.trim(),
-            REPORTER_FIXTURE_OUTPUT: info.outputPath("reporter"),
-            REPORTER_FIXTURE_GATE: gate,
+      const startReporter = (recover: boolean) => {
+        const reporter = spawn(
+          process.execPath,
+          [playwrightCli, "test", "--config", repoPath("packages/reporter/test/fixtures/journey.config.ts")],
+          {
+            cwd: repoPath("packages/reporter"),
+            env: {
+              ...childEnv,
+              NODE_ENV: "test",
+              TESTPULSE_API_URL: apiUrl.origin,
+              TESTPULSE_API_KEY: key.trim(),
+              // Two independently reported CI runs of the same commit and case.
+              GITHUB_ACTIONS: "true",
+              GITHUB_SHA: "abcdef1234567",
+              GITHUB_REF_NAME: "main",
+              TESTPULSE_RUN_ID: `journey-${orgSuffix}-${recover ? "second" : "first"}`,
+              REPORTER_FIXTURE_OUTPUT: info.outputPath(recover ? "reporter-recovered" : "reporter"),
+              REPORTER_FIXTURE_GATE: gate,
+              REPORTER_FIXTURE_RECOVER: recover ? "1" : "0",
+            },
+            stdio: ["ignore", "ignore", "pipe"],
           },
-          stdio: ["ignore", "ignore", "pipe"],
-        },
-      );
-      let deliveryWarning = false;
-      reporter.stderr?.on("data", () => {
-        // The fixture's expected test error goes to the list reporter's stdout, not stderr.
-        deliveryWarning = true;
-      });
-      const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null } | null>((resolve) => {
-        reporter.once("close", (code, signal) => resolve({ code, signal }));
-        reporter.once("error", () => resolve(null));
-      });
+        );
+        let deliveryWarning = false;
+        reporter.stderr?.on("data", () => {
+          // The fixture's expected error goes to the list reporter's stdout, not stderr.
+          deliveryWarning = true;
+        });
+        const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null } | null>((resolve) => {
+          reporter.once("close", (code, signal) => resolve({ code, signal }));
+          reporter.once("error", () => resolve(null));
+        });
+        return { reporter, exit, warned: () => deliveryWarning };
+      };
+      const first = startReporter(false);
       try {
         const detailPath = `/o/reporter-example-${orgSuffix}/p/browser-checks/runs/1`;
         await Promise.all(
@@ -244,8 +274,8 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
           "both independent sockets received the real progress event",
         ).toBe(true);
         await writeFile(gate, "");
-        expect(await exit).toEqual({ code: 1, signal: null });
-        expect(deliveryWarning, "the reporter reported no delivery failure").toBe(false);
+        expect(await first.exit).toEqual({ code: 1, signal: null });
+        expect(first.warned(), "the reporter reported no delivery failure").toBe(false);
         await Promise.all(
           (
             [
@@ -267,8 +297,8 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
           }),
         );
       } finally {
-        if (reporter.exitCode === null) reporter.kill("SIGKILL");
-        await exit;
+        if (first.reporter.exitCode === null) first.reporter.kill("SIGKILL");
+        await first.exit;
       }
 
       await test.step("the Owner and Viewer share authoritative quarantine state and comments without a reload", async () => {
@@ -288,6 +318,70 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
           expect.poll(viewerCase.joined, { message: "Viewer joined the real case room" }).toBe(true),
         ]);
 
+        let ownerNavigations = 0;
+        let viewerNavigations = 0;
+        page.on("framenavigated", (frame) => {
+          if (frame === page.mainFrame()) ownerNavigations++;
+        });
+        viewer.on("framenavigated", (frame) => {
+          if (frame === viewer.mainFrame()) viewerNavigations++;
+        });
+
+        // Prove actual same-commit disagreement before starting triage. No seeded
+        // scores or intercepted API responses: a second reporter run passes.
+        await Promise.all(
+          [page, viewer].map(async (window) => {
+            await expect(window.getByText("Stable", { exact: true })).toBeVisible();
+            await expect(window.getByText("Score 0/100", { exact: true })).toBeVisible();
+          }),
+        );
+        const caseId = casePath?.split("/").at(-1);
+        const selectedEvents = (live: ReturnType<typeof observeRunSocket>) =>
+          live.flaky().filter((event) => event.payload.testCaseId === caseId);
+        const second = startReporter(true);
+        try {
+          expect(await second.exit).toEqual({ code: 0, signal: null });
+          expect(second.warned(), "the second reporter reported no delivery failure").toBe(false);
+        } finally {
+          if (second.reporter.exitCode === null) second.reporter.kill("SIGKILL");
+          await second.exit;
+        }
+        await expect
+          .poll(
+            () => {
+              if (sweepFailed) throw new Error("The fixture's real queue sweep failed");
+              if (selectedEvents(ownerCase).length && selectedEvents(viewerCase).length) return true;
+              if (!sweepPending) {
+                sweepPending = true;
+                api.send({ kind: "sweep-flaky" });
+              }
+              return false;
+            },
+            { timeout: 15_000, intervals: [100, 250, 500] },
+          )
+          .toBe(true);
+        for (const live of [ownerCase, viewerCase]) {
+          expect(selectedEvents(live)).toHaveLength(1);
+          expect(selectedEvents(live)[0]?.payload).toMatchObject({
+            testCaseId: caseId,
+            flakyState: "FLAKY",
+            flakyScore: 90,
+          });
+        }
+        expect(selectedEvents(ownerCase)[0]).toEqual(selectedEvents(viewerCase)[0]);
+        await expect.poll(() => sweepPending).toBe(false);
+        expect(sweepFailed).toBe(false);
+        await Promise.all(
+          [page, viewer].map(async (window) => {
+            await expect(window.getByText("Confirmed flaky", { exact: true })).toBeVisible();
+            await expect(window.getByText("Score 90/100", { exact: true })).toBeVisible();
+            await expect(window.getByRole("region", { name: "Why flaky?" })).toContainText(
+              "Both passed and failed on 1 commit.",
+            );
+            await expect(window).toHaveURL(casePath ?? "");
+          }),
+        );
+
         await Promise.all([
           page.getByRole("button", { name: "Show comments" }).click(),
           viewer.getByRole("button", { name: "Show comments" }).click(),
@@ -297,15 +391,10 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
         await expect(own.getByText("No comments yet.")).toBeVisible();
         await expect(other.getByText("No comments yet.")).toBeVisible();
         await expect(other.getByRole("button", { name: "Post comment" })).toHaveCount(0);
-        let viewerNavigations = 0;
-        viewer.on("framenavigated", (frame) => {
-          if (frame === viewer.mainFrame()) viewerNavigations++;
-        });
 
         const ownerQuarantine = page.getByRole("region", { name: "Quarantine", exact: true });
         const viewerQuarantine = viewer.getByRole("region", { name: "Quarantine", exact: true });
         const bothPanels = [ownerQuarantine, viewerQuarantine];
-        const caseId = casePath?.split("/").at(-1);
         const quarantineEventsOf = (live: ReturnType<typeof observeRunSocket>) =>
           live.quarantines().filter((event) => event.payload.testCaseId === caseId);
         await Promise.all(
@@ -409,6 +498,7 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] two members share a re
         );
         await expect(page).toHaveURL(casePath ?? "");
         await expect(viewer).toHaveURL(casePath ?? "");
+        expect(ownerNavigations).toBe(0);
         expect(viewerNavigations).toBe(0);
       });
     } finally {

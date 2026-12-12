@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createPrismaClient } from "@testpulse/db";
 import { buildApp } from "../../src/app";
 import { loadApiEnv } from "../../src/env";
@@ -7,6 +8,10 @@ import { createProjectRoomAccess, resolveProjectRoomVersion } from "../../src/pl
 import { createVersionedRealtimePublisher } from "../../src/realtime/publisher";
 import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "../../src/realtime/redis-gateway";
 import { RealtimeTicketStore } from "../../src/realtime/ticket-store";
+import { sweepFlakyStateChanges } from "../../src/queues/flaky-state-delivery";
+import { createQueueClient } from "../../src/queues/registry";
+import { sweepFlakyAnalyses } from "../../src/queues/run-completion";
+import { startWorkers } from "../../src/worker";
 
 // Test-only API process: equivalent ingress/authorization/realtime wiring with an IPC mailbox.
 // No test route or alternate verification path is registered in the application.
@@ -34,11 +39,16 @@ const db = createPrismaClient(database.href);
 const redis = createRedis(redisUrl, { failFast: true });
 await redis.connect();
 
+const producerRedis = createRedis(redisUrl, { failFast: true });
+await producerRedis.connect();
+const prefix = `reporter-journey-${randomUUID()}`;
+const queueClient = createQueueClient(producerRedis, prefix);
 const tickets = new RealtimeTicketStore(redis);
 const app = await buildApp({
   env,
   db,
   logger: false,
+  queueClient,
   rateLimitStore: new RedisRateLimitStore(redis),
   realtimeTickets: tickets,
   realtimePublisher: createVersionedRealtimePublisher(redis.publish.bind(redis), (orgId, projectId) =>
@@ -55,7 +65,7 @@ const app = await buildApp({
       send({ kind: "invitation", to, token });
     },
     async sendNotificationEmail() {
-      // The journey server runs no workers, so notification email is never sent here.
+      throw new Error("External notification mail is not part of this fixture");
     },
   },
 });
@@ -65,6 +75,26 @@ registerRedisRealtimeGateway(app, {
   publisher: createRealtimeAdapterClient(redisUrl),
   subscriber: createRealtimeAdapterClient(redisUrl),
   projectAccess: createProjectRoomAccess(db),
+});
+await startWorkers({ log: app.log, redisUrl, db, prefix });
+// Only the test parent can request deterministic sweeps on the isolated data;
+// production scheduling and the real BullMQ processors remain unchanged.
+let sweeping = false;
+process.on("message", (message: unknown) => {
+  if (sweeping || !message || typeof message !== "object" || !("kind" in message) || message.kind !== "sweep-flaky")
+    return;
+  sweeping = true;
+  void (async () => {
+    try {
+      await sweepFlakyAnalyses(db, queueClient);
+      await sweepFlakyStateChanges(db, queueClient);
+      send({ kind: "flaky-sweep", ok: true });
+    } catch {
+      send({ kind: "flaky-sweep", ok: false });
+    } finally {
+      sweeping = false;
+    }
+  })();
 });
 await app.listen({ host: env.HOST, port: env.PORT });
 send({ kind: "ready" });
