@@ -1,13 +1,16 @@
-import { createTenantDb, type PrismaClient } from "@testpulse/db";
+import { createTenantDb, type LeaderboardRow, type PrismaClient, readLeaderboard } from "@testpulse/db";
 import {
   type AnalyticsDailyPoint,
   AnalyticsDailyQuerySchema,
   AnalyticsDailyResponseSchema,
+  AnalyticsLeaderboardQuerySchema,
+  AnalyticsLeaderboardResponseSchema,
+  type LeaderboardEntry,
   analyticsRate,
   ProjectParamsSchema,
 } from "@testpulse/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { tenantContextOf } from "../../plugins/tenant-context";
+import { projectIdOf, tenantContextOf } from "../../plugins/tenant-context";
 
 const DAY_MS = 86_400_000;
 
@@ -26,6 +29,23 @@ function emptyDay(date: string): AnalyticsDailyPoint {
     testPassRate: null,
     avgRunDurationMs: null,
     p95RunDurationMs: null,
+  };
+}
+
+function leaderboardEntry(row: LeaderboardRow, index: number): LeaderboardEntry {
+  const day = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
+  return {
+    rank: index + 1,
+    testCaseId: row.testCaseId,
+    title: row.title,
+    resultCount: row.resultCount,
+    failedCount: row.failedCount,
+    flakyCount: row.flakyCount,
+    failureRate: analyticsRate(row.failedCount, row.resultCount),
+    avgDurationMs: row.avgDurationMs,
+    lastFailedOn: day(row.lastFailedOn),
+    lastFlakyOn: day(row.lastFlakyOn),
+    flakyScore: row.flakyScore,
   };
 }
 
@@ -74,6 +94,34 @@ export function analyticsRoutes(db: PrismaClient): FastifyPluginAsyncZod {
           });
         }
         return { success: true as const, data: { branch, from, to, days } };
+      },
+    });
+
+    app.get("/api/v1/projects/:projectId/analytics/leaderboards", {
+      schema: {
+        params: ProjectParamsSchema,
+        querystring: AnalyticsLeaderboardQuerySchema,
+        response: { 200: AnalyticsLeaderboardResponseSchema },
+      },
+      handler: async (request) => {
+        const { from, to, limit } = request.query;
+        const ctx = tenantContextOf(request);
+        const scope = { orgId: ctx.orgId, projectId: projectIdOf(ctx) };
+        const [failing, slowest, flakiest] = await createTenantDb(db, ctx).$transaction(async (tx) => [
+          await readLeaderboard(tx, scope, { from, to }, "failing", limit),
+          await readLeaderboard(tx, scope, { from, to }, "slowest", limit),
+          await readLeaderboard(tx, scope, { from, to }, "flakiest", limit),
+        ]);
+        return {
+          success: true as const,
+          data: {
+            from,
+            to,
+            failing: failing.map(leaderboardEntry),
+            slowest: slowest.map(leaderboardEntry),
+            flakiest: flakiest.map(leaderboardEntry),
+          },
+        };
       },
     });
   };
