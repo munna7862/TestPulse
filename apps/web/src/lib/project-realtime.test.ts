@@ -369,3 +369,64 @@ it("[SC-RT-009] reports reconnecting, offline and live to the header, and nothin
   expect(realtimeStatus()).toBeNull();
   unconfigured();
 });
+
+it("[SC-ANN-024] refreshes only for a valid unseen annotation hint in the joined case", async () => {
+  vi.useFakeTimers();
+  const first = peer();
+  const second = peer();
+  createSocket.mockReturnValueOnce(first).mockReturnValueOnce(second);
+  request.mockResolvedValue({ ticket: "a".repeat(43) });
+  const catchUp = vi.fn();
+  const accessChanged = vi.fn();
+  const testCaseId = "01950000-0000-7000-8000-000000000301";
+  const event = {
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    type: "annotation:created",
+    version: 1,
+    occurredAt: now,
+    orgId,
+    projectId,
+    payload: {
+      testCaseId,
+      annotationId: "01950000-0000-7000-8000-000000000302",
+      authorId: "01950000-0000-7000-8000-000000000303",
+    },
+  };
+  const stop = watchProject({
+    endpoint: "https://api.testpulse.test",
+    projectId,
+    catchUp,
+    accessChanged,
+    flaky: { orgId, testCaseId },
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  first.fire(event.type, event);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).not.toHaveBeenCalled();
+  await first.fire("connect");
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledOnce();
+  first.fire(event.type, { ...event, orgId: projectId });
+  first.fire(event.type, { ...event, projectId: orgId });
+  first.fire(event.type, { ...event, payload: { ...event.payload, testCaseId: orgId } });
+  first.fire(event.type, { ...event, payload: { ...event.payload, body: "Unexpected private text" } });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledOnce();
+  first.fire(event.type, event);
+  first.fire(event.type, event);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledTimes(2);
+  first.fire("disconnect");
+  await vi.advanceTimersByTimeAsync(2000);
+  await second.fire("connect");
+  await vi.advanceTimersByTimeAsync(200);
+  second.fire(event.type, event);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(catchUp).toHaveBeenCalledTimes(3);
+  second.fire("access:revoked", { projectId });
+  second.fire(event.type, { ...event, eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1M" });
+  await vi.advanceTimersByTimeAsync(200);
+  expect(accessChanged).toHaveBeenCalledOnce();
+  expect(catchUp).toHaveBeenCalledTimes(3);
+  stop();
+});

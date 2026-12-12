@@ -281,3 +281,124 @@ test("[SC-ANN-023] Admin may delete another user's comment; Viewer cannot change
   await expect(page.getByRole("button", { name: "Edit comment" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete comment" })).toHaveCount(0);
 });
+
+async function annotationSocket(page: Page, sid: string) {
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    route.fulfill({ json: { ticket: "a".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } }),
+  );
+  const joins: unknown[] = [];
+  let send: ((type: string, body: unknown) => void) | undefined;
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((message) => {
+      if (typeof message !== "string") return;
+      if (message.startsWith("40")) ws.send(`40{"sid":"${sid}"}`);
+      const packet = /^42(\d+)(\[.*\])$/.exec(message);
+      if (!packet?.[2]) return;
+      joins.push(JSON.parse(packet[2]) as unknown);
+      ws.send(`43${packet[1]}[{"ok":true}]`);
+      send = (type, body) => ws.send(`42${JSON.stringify([type, body])}`);
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+  return {
+    joins,
+    emit(type: string, body: unknown) {
+      if (!send) throw new Error("Project socket has not joined");
+      send(type, body);
+    },
+  };
+}
+
+test("[SC-ANN-006] a teammate sees a posted note live, then a failed write rolls back for the author only", async ({
+  browser,
+  page,
+}) => {
+  const viewerContext = await browser.newContext();
+  try {
+    const viewer = await viewerContext.newPage();
+    await mockCase(page, "MEMBER");
+    await mockCase(viewer, "VIEWER");
+    const authorSocket = await annotationSocket(page, "author");
+    const viewerSocket = await annotationSocket(viewer, "viewer");
+    let committed = false;
+    let writes = 0;
+    const body = "Investigation found the intermittent failure";
+    const failedBody = "A draft that should not appear elsewhere";
+    let releaseFailed: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseFailed = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === annotations,
+      async (route) => {
+        if (route.request().method() === "POST") {
+          writes++;
+          if (writes === 2) {
+            await gate;
+            return route.fulfill({ status: 503, json: fail("SERVICE_UNAVAILABLE") });
+          }
+          committed = true;
+          return route.fulfill({ status: 201, json: ok(item(addedId, body, true)) });
+        }
+        return route.fulfill({ json: pageOf(committed ? [item(addedId, body, true)] : []) });
+      },
+    );
+    await viewer.route(
+      (url) => url.pathname === annotations,
+      (route) => route.fulfill({ json: pageOf(committed ? [item(addedId, body)] : []) }),
+    );
+    let viewerSummaryReads = 0;
+    viewer.on("request", (request) => {
+      if (new URL(request.url()).pathname === endpoint) viewerSummaryReads++;
+    });
+    await Promise.all([page.goto(path), viewer.goto(path)]);
+    await expect.poll(() => authorSocket.joins).toEqual([["join:project", { projectId }]]);
+    await expect.poll(() => viewerSocket.joins).toEqual([["join:project", { projectId }]]);
+    // Initial join catch-up must already have started before the first comments read.
+    await expect.poll(() => viewerSummaryReads).toBeGreaterThanOrEqual(2);
+    await Promise.all([
+      page.getByRole("button", { name: "Show comments" }).click(),
+      viewer.getByRole("button", { name: "Show comments" }).click(),
+    ]);
+    const own = page.getByRole("region", { name: "Comments" });
+    const other = viewer.getByRole("region", { name: "Comments" });
+    await expect(own.getByText("No comments yet.")).toBeVisible();
+    await expect(other.getByText("No comments yet.")).toBeVisible();
+    await own.getByRole("textbox", { name: "Comment", exact: true }).fill(body);
+    await own.getByRole("button", { name: "Post comment" }).click();
+    await expect(own.getByRole("listitem").filter({ hasText: body })).toHaveCount(1);
+    await expect(other.getByText("No comments yet.")).toBeVisible();
+    const event = {
+      eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+      type: "annotation:created",
+      version: 1,
+      occurredAt: createdAt,
+      orgId,
+      projectId,
+      payload: { testCaseId: caseId, annotationId: addedId, authorId: teammateId },
+    };
+    viewerSocket.emit(event.type, event);
+    authorSocket.emit(event.type, event);
+    viewerSocket.emit(event.type, event); // Replay is harmless.
+    await expect(other.getByRole("listitem").filter({ hasText: body })).toHaveCount(1);
+    await expect(other.getByRole("button", { name: "Post comment" })).toHaveCount(0);
+    await own.getByRole("textbox", { name: "Comment", exact: true }).fill(failedBody);
+    await own.getByRole("button", { name: "Post comment" }).click();
+    try {
+      await expect(own.getByLabel("Pending comment")).toContainText(failedBody);
+      await expect(other.getByText(failedBody)).toHaveCount(0);
+    } finally {
+      releaseFailed();
+    }
+    await expect(own.getByLabel("Pending comment")).toHaveCount(0);
+    await expect(own.getByRole("alert")).toContainText("Your draft is still here");
+    await expect(own.getByRole("textbox", { name: "Comment", exact: true })).toHaveValue(failedBody);
+    await expect(other.getByRole("listitem")).toHaveCount(1);
+    expect(writes).toBe(2);
+    viewerSocket.emit("access:revoked", { projectId });
+    await expect(viewer.getByRole("heading", { name: "Test case unavailable" })).toBeVisible();
+    await expect(other).toHaveCount(0);
+  } finally {
+    await viewerContext.close();
+  }
+});

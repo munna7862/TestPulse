@@ -27,7 +27,11 @@ export function useProjectFlakyRealtime({
           queryKey: accessKey,
           predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
             queryKey[2] === "summary" ||
-            (queryKey[2] === projectId && queryKey[3] === testCaseId && queryKey[4] === "quarantine"),
+            (queryKey[2] === projectId && queryKey[3] === testCaseId && queryKey[4] === "quarantine") ||
+            (queryKey[2] === orgId &&
+              queryKey[3] === projectId &&
+              queryKey[4] === testCaseId &&
+              queryKey[5] === "annotations"),
         }
       : { queryKey: accessKey };
     let active = true;
