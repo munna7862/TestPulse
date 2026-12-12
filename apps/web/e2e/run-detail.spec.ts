@@ -2078,3 +2078,37 @@ test("[SC-QUA-076] a health read failure leaves the lists usable, and lost acces
   await expect(page.getByText(quarantineListRow.testCaseTitle, { exact: true })).toHaveCount(0);
   expect(reads).toBeGreaterThanOrEqual(3);
 });
+
+test("[SC-QUA-013] shows failures of quarantined tests apart from new failures", async ({ page }) => {
+  await mockWorkspace(page, true);
+  const knownRun = {
+    ...run,
+    expectedTestCount: 3,
+    counters: { total: 3, passed: 0, failed: 3, skipped: 0, flaky: 0, quarantinedFailed: 2 },
+  };
+  const newFailure = result("new-failure", "Rejects expired cards", "FAILED");
+  const knownFailure = { ...result("known-failure", "Loads saved cards", "FAILED"), isQuarantined: true };
+  await page.route(
+    (url) => url.pathname === runsApi,
+    (route) => route.fulfill({ json: paged([knownRun]) }),
+  );
+  await page.route(
+    (url) => url.pathname === summaryApi,
+    (route) => route.fulfill({ json: ok(knownRun) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi,
+    (route) => route.fulfill({ json: paged([newFailure, knownFailure]) }),
+  );
+
+  await page.goto("/runs");
+  await expect(page.getByText(/1 new, 2 known \(quarantined\)/u).first()).toBeVisible();
+  await page.getByRole("link", { name: "Run #12" }).click();
+  await expect(page.getByRole("heading", { name: "Run #12" })).toBeVisible();
+  await expect(page.getByText("0 passed · 1 new, 2 known (quarantined) · 0 flaky · 0 skipped")).toBeVisible();
+  const known = page.getByRole("listitem").filter({ hasText: knownFailure.title });
+  await expect(known.getByText("Known failure (quarantined)")).toBeVisible();
+  const fresh = page.getByRole("listitem").filter({ hasText: newFailure.title });
+  await expect(fresh.getByText("Known failure (quarantined)")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
