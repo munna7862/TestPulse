@@ -30,3 +30,4 @@ export * from "./events/quarantine";
 export * from "./api/notifications";
 export * from "./events/notification";
 export * from "./api/webhooks";
+export * from "./api/analytics";
