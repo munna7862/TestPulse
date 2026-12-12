@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import { createRedis } from "../../src/lib/redis";
 import {
   createQueueClient,
+  DAILY_METRICS_CRON,
+  DAILY_METRICS_SCHEDULER_ID,
   NOTIFICATION_CLEANUP_SCHEDULER_ID,
   QUARANTINE_SLA_SWEEP_SCHEDULER_ID,
   RUN_COMPLETION_SWEEP_SCHEDULER_ID,
@@ -90,6 +92,10 @@ it("[SC-ING-024] a restarted worker recovers pending completion jobs without que
       expect(await queue.queue("system").getJobScheduler(RUN_COMPLETION_SWEEP_SCHEDULER_ID)).toBeDefined();
       expect(await queue.queue("system").getJobScheduler(QUARANTINE_SLA_SWEEP_SCHEDULER_ID)).toBeDefined();
       expect(await queue.queue("system").getJobScheduler(NOTIFICATION_CLEANUP_SCHEDULER_ID)).toBeDefined();
+      expect(await queue.queue("system").getJobScheduler(DAILY_METRICS_SCHEDULER_ID)).toMatchObject({
+        pattern: DAILY_METRICS_CRON,
+        tz: "UTC",
+      });
       await expect.poll(async () => (await saved()).completionDispatchPending, { timeout: 15_000 }).toBe(false);
       await expect.poll(async () => (await saved()).completionDomainReceivedAt).not.toBeNull();
       const analysisQueue = queue.queue("flaky-analysis");
