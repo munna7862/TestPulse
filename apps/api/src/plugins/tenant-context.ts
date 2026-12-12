@@ -95,6 +95,8 @@ export const PROJECT_ROUTE_POLICY: readonly OrgRoutePolicy[] = [
   policyEntry("GET", "/api/v1/projects/:projectId/quarantines/metrics", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/analytics/daily", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/analytics/leaderboards", "project.read"),
+  policyEntry("GET", "/api/v1/projects/:projectId/analytics/mttr", "project.read"),
+  policyEntry("GET", "/api/v1/projects/:projectId/analytics/branches", "project.read"),
   policyEntry("GET", "/api/v1/projects/:projectId/quarantines/:quarantineId", "project.read"),
   policyEntry("POST", "/api/v1/projects/:projectId/quarantines/bulk", "quarantine.transition"),
   policyEntry("PATCH", "/api/v1/projects/:projectId/quarantines/:quarantineId", "quarantine.transition"),
