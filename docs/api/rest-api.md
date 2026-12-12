@@ -103,8 +103,8 @@ Organization behavior (S-001; schemas in `packages/shared/src/api/orgs.ts`):
 | `GET /projects/:projectId/test-cases` | V | List/search (`q`, `status`, `flakyState`, `quarantined`, `label`, `suite`) | P04-S03 |
 | `GET /projects/:projectId/test-cases/:testCaseId` | V | Case metadata, applied flaky reasons, and latest failed result reference (no failure text) | P04-S04, P06-S01 |
 | `GET /projects/:projectId/test-cases/:testCaseId/history` | V | Last N results (`limit` defaults to 20, max 100; optional exact `branch`; recording time then result ID, newest first) | P04-S04 |
-| `PUT /projects/:projectId/test-cases/:testCaseId/labels` | M | Set labels | P06-S03 |
-| `GET /projects/:projectId/labels` | V | Label autocomplete | P06-S03 |
+| `PUT /projects/:projectId/test-cases/:testCaseId/labels` | M | Replace labels: `{ labels }`, up to 20, each trimmed to 1–50 characters with no control characters; repeats dropped | P06-S03 |
+| `GET /projects/:projectId/labels` | V | Label autocomplete: labels in use (from the 500 most recently changed labeled cases), optional case-insensitive `q`, alphabetical, max 50 | P06-S03 |
 | `GET /projects/:projectId/flaky-tests` | V | Paginated confirmed/suspected cases, highest score first | P06-S01 |
 | `POST /projects/:projectId/test-cases/:testCaseId/quarantine` | M | Quarantine a test | P06-S02 |
 | `GET /projects/:projectId/quarantines` | V | List (filters) | P06-S04 |
