@@ -232,7 +232,7 @@
 | FR-GTM-01 | Landing page meeting §10 marketing targets; pricing from shared plan limits | P11-S01 | SC-GTM-001 | Planned |
 | FR-GTM-02 | Docs portal with tested quickstart (≤ 10 min to first live run) | P11-S02 | SC-GTM-002, SC-E2E-001 | Planned |
 | FR-GTM-03 | CI guides + OpenAPI reference generated from Zod | P11-S03 | SC-GTM-003 | Planned |
-| FR-GTM-04 | SEO metadata, sitemap, privacy-first funnel analytics (no PII) | P11-S04 | SC-GTM-004 | Planned |
+| FR-GTM-04 | SEO metadata, sitemap, privacy-first funnel analytics (no PII) | P11-S04 | SC-GTM-004 | In progress |
 
 ## DEV — Developer tooling & code quality
 

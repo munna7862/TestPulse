@@ -43,6 +43,8 @@ export function proxy(request: NextRequest): NextResponse {
   response.headers.set("content-security-policy", policy);
   response.headers.set("strict-transport-security", "max-age=31536000");
   response.headers.set("cache-control", "private, no-store");
+  // Only the current public landing page is indexable. New public routes must opt in explicitly.
+  if (request.nextUrl.pathname !== "/") response.headers.set("x-robots-tag", "noindex");
   return response;
 }
 
