@@ -116,15 +116,15 @@
 | SC-REP-001 | The example Playwright suite runs with the reporter against a local API | Results are queryable **before** the suite finishes; the run completes at the end | I | FR-REP-01 | packages/reporter/test/playwright.acceptance.test.ts, packages/reporter/test/session.test.ts, packages/reporter/test/config.test.ts |
 | SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | packages/reporter/test/vitest.acceptance.test.ts |
 | SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | packages/reporter/test/playwright.acceptance.test.ts |
-| SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | — |
+| SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | `packages/reporter/test/config.test.ts`, `packages/reporter/test/shards.acceptance.test.ts` |
 | SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | packages/reporter/test/ci.test.ts |
-| SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | — |
-| SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | — |
+| SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | packages/reporter/test/playwright.acceptance.test.ts, packages/reporter/test/session.test.ts |
+| SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | packages/reporter/test/cold-start.test.ts |
 | SC-REP-008 | `TESTPULSE_DISABLED=1`, or no API key is configured | Reporter no-ops with a single info message | U | FR-REP-06 | packages/reporter/test/config.test.ts, packages/reporter/test/playwright.acceptance.test.ts |
 | SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | packages/reporter/test/sanitize.test.ts |
 | SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
 | SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
-| SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | — |
+| SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | `packages/reporter/test/package.acceptance.test.ts` |
 
 ## QRY — Query APIs
 
@@ -187,6 +187,7 @@
 | SC-FLK-015 | A run result belongs to a stable, suspected or confirmed flaky case | The result retains its execution status while showing the case's current classification | I,E | FR-FLK-05 | `apps/api/test/runs/run-details.acceptance.test.ts`, `apps/web/e2e/run-detail.spec.ts` |
 | SC-FLK-016 | An assessment records or changes its evidence without a new classification | Case detail returns the stored evidence; reasons-only changes do not create an event | I | FR-FLK-05 | `apps/api/test/test-cases/flaky-analysis.acceptance.test.ts` |
 | SC-FLK-017 | A viewer opens a suspected or confirmed flaky test | Shows saved scoring signs, distinguishes missing and empty assessments, and hides evidence on access loss | E | FR-FLK-05 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-FLK-018 | The same test really reports a failure and pass on one commit while two browsers view the case | Production worker detects confirmed flaky, both receive the same scoped event and see score 90 and saved reason before triage | E | FR-FLK-02, FR-FLK-05 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## QUA — Quarantine
 
@@ -270,6 +271,7 @@
 | SC-QUA-076 | The health read fails, then project access is lost | Lists stay usable with a retry for the strip; lost access hides the project and its numbers | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-077 | Case comments are loading, mismatched, or a paged cursor disappears | Mismatched comments are hidden, retry works and stale cursors return to the latest page | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
 | SC-QUA-078 | Access to case comments is lost while paging on quarantine history | All record and comment data and case links are hidden | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
+| SC-QUA-079 | Two authenticated users open the case from a real reported run; the Owner opens, assigns, comments and resolves a quarantine | Both receive scoped real quarantine events and authoritative status and attributed audit; Viewer sees the comment without navigation or write controls | E | FR-QUA-01, FR-QUA-02 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## ANN — Annotations
 
@@ -383,7 +385,7 @@
 | SC-SEC-005 | API and web responses are inspected; a request comes from a foreign origin | JSON headers, per-document CSP nonce and HSTS are present. Only the configured origin gets credentialed CORS. The web app hydrates and navigates under CSP | I | FR-SEC-03 | apps/api/test/security/web-api-security.acceptance.test.ts, apps/web/e2e/security-headers.spec.ts |
 | SC-SEC-006 | Login, refresh, and ingest requests are logged | Logs redact passwords, tokens, cookies, API keys, and the web proxy credential | I | FR-SEC-04 | apps/api/test/security/audit-and-logging.acceptance.test.ts; apps/api/test/security/s009a-review.acceptance.test.ts; apps/api/test/log-redaction.test.ts; apps/api/test/security/s009b-resilience.int.test.ts |
 | SC-SEC-007 | Role change, key create/revoke, project delete, and ownership transfer occur | One `AuditEvent` each, with actor and target | I | FR-SEC-04 | apps/api/test/security/audit-and-logging.acceptance.test.ts; apps/api/test/security/s009a-review.acceptance.test.ts |
-| SC-SEC-008 | `<script>`, `javascript:` links, and ANSI escapes appear in test titles, stack traces, and comments | Rendered inert in every view | CT | FR-SEC-05, FR-ANN-02 | — |
+| SC-SEC-008 | `<script>`, `javascript:` links, and ANSI escapes appear in test titles, stack traces, and comments | Rendered inert in every view | CT | FR-SEC-05, FR-ANN-02 | `apps/web/e2e/run-detail.spec.ts`, `apps/web/e2e/flaky-tests.spec.ts`, `apps/web/e2e/test-case-search.spec.ts`, `apps/web/src/components/AnnotationFeedView.test.tsx` |
 | SC-SEC-009 | Webhook URLs targeting 127.0.0.1, 10.0.0.0/8, 169.254.169.254, `[::1]`, a DNS-rebinding host, or a redirect to a private IP | All blocked | I | FR-WH-04 | apps/api/test/webhooks/webhook-sender.test.ts |
 | SC-SEC-010 | A CSV export contains a cell beginning with `=`, `+`, `-`, or `@` | The cell is prefixed with `'` | U | FR-QUA-07, FR-ANL-05 | `apps/api/test/lib/csv.test.ts` |
 | SC-SEC-011 | A dependency with a high-severity advisory or a committed secret is introduced | CI fails (`npm audit --audit-level=high`, gitleaks) | M | FR-SEC-06 | — |
@@ -430,9 +432,9 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-E2E-001 | **Golden path:** sign up → verify → create org and project → create API key → run the example Playwright suite with the reporter | Results appear live while the suite runs. CI uses a test mailbox; the ≤ 10-minute new-user exercise with hosted email still needs staging verification. | E | FR-ORG-06, FR-REP-01, FR-GTM-02 | apps/web/e2e/reporter-journey.spec.ts |
 | SC-E2E-002 | **Live collaboration:** two browsers (two members) watch the same run | Both show identical live state with no duplicate rows | E | FR-DASH-01, FR-RT-03 | apps/web/e2e/reporter-journey.spec.ts |
-| SC-E2E-003 | **Triage lifecycle:** test detected flaky → quarantined → assigned → commented (seen live by the other user) → SLA warning (fake clock) → resolved | Every step visible to both users; notification received; audit trail complete | E | FR-FLK-05, FR-QUA-01, FR-QUA-02, FR-ANN-05, FR-NOT-02 | — |
+| SC-E2E-003 | **Triage lifecycle:** test detected flaky → quarantined → assigned → commented (seen live by the other user) → SLA warning (fake clock) → resolved | Every step visible to both users; notification received; audit trail complete | E | FR-FLK-05, FR-QUA-01, FR-QUA-02, FR-ANN-05, FR-NOT-02 | `apps/web/e2e/reporter-journey.spec.ts` |
 | SC-E2E-004 | **Invitation:** an Admin invites → the invitee signs up and verifies → accepts | Invitee sees the org's projects with the invited role, and nothing more | E | FR-ORG-07 | apps/web/e2e/invitation-accept.spec.ts |
-| SC-E2E-005 | **Notification delivery:** @mention and SLA escalation | In-app notifications plus emails (test transport), according to preferences | E | FR-NOT-02, FR-NOT-03 | — |
+| SC-E2E-005 | **Notification delivery:** @mention and SLA escalation | In-app notifications plus emails (test transport), according to preferences | E | FR-NOT-02, FR-NOT-03 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## GTM — Public site & docs
 
