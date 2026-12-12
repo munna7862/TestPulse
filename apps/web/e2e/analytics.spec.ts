@@ -292,15 +292,15 @@ test("[SC-ANL-005] shows quarantine resolution times and compares two branches",
   await expect(weeks.getByRole("row")).toHaveCount(3);
   await expect(weeks.getByRole("cell", { name: "8.0 d" }).first()).toBeVisible();
 
-  await expect(page.getByLabel("Base branch")).toHaveValue("main");
+  await expect(page.getByRole("textbox", { name: "Base branch" })).toHaveValue("main");
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Enter both branch names." })).toBeVisible();
-  await page.getByLabel("Compare branch").fill("main");
+  await page.getByRole("textbox", { name: "Compare branch" }).fill("main");
   await page.getByRole("button", { name: "Compare" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Pick two different branches." })).toBeVisible();
   expect(compared).toHaveLength(0);
 
-  await page.getByLabel("Compare branch").fill("release/2");
+  await page.getByRole("textbox", { name: "Compare branch" }).fill("release/2");
   await page.getByRole("button", { name: "Compare" }).click();
   const table = page.getByRole("table", { name: /release\/2 compared with main/u });
   await expect(table.getByRole("row", { name: /Run pass rate 90\.0% 75\.0% −15\.0 pts/u })).toBeVisible();
