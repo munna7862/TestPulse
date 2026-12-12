@@ -14,7 +14,7 @@ import {
 } from "@testpulse/ui";
 import { useTheme } from "../providers/ThemeProvider";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { ConnectionStatusPill } from "./ConnectionStatusPill";
+import { LiveConnectionStatus } from "./ConnectionStatusPill";
 import { NotificationBell } from "./NotificationBell";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
@@ -49,7 +49,7 @@ export function AppHeader({ onMobileMenuToggle }: AppHeaderProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        <ConnectionStatusPill status="live" />
+        <LiveConnectionStatus />
 
         <NotificationBell />
 

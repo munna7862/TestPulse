@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { watchProject, watchProjectRuns } from "./project-realtime";
+import { realtimeStatus } from "./realtime-status";
 
 const projectId = "01950000-0000-7000-8000-000000000101";
 const orgId = "01950000-0000-7000-8000-000000000001";
@@ -340,4 +341,31 @@ it("[SC-QUA-050] refreshes only for a valid unseen quarantine hint in the joined
   expect(accessChanged).toHaveBeenCalledOnce();
   expect(catchUp).toHaveBeenCalledTimes(3);
   stop();
+});
+
+it("[SC-RT-009] reports reconnecting, offline and live to the header, and nothing once stopped", async () => {
+  vi.useFakeTimers();
+  const socket = peer();
+  createSocket.mockReturnValueOnce(socket);
+  request.mockResolvedValueOnce({ ticket: "c".repeat(43) });
+  const stop = watchProjectRuns({
+    endpoint: "https://api.testpulse.test",
+    projectId,
+    catchUp: vi.fn(),
+    accessChanged: vi.fn(),
+  });
+  expect(realtimeStatus()).toBe("reconnecting");
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(realtimeStatus()).toBe("offline");
+  await socket.fire("connect");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(realtimeStatus()).toBe("live");
+  socket.fire("disconnect");
+  expect(realtimeStatus()).toBe("reconnecting");
+  stop();
+  expect(realtimeStatus()).toBeNull();
+
+  const unconfigured = watchProjectRuns({ endpoint: "", projectId, catchUp: vi.fn(), accessChanged: vi.fn() });
+  expect(realtimeStatus()).toBeNull();
+  unconfigured();
 });

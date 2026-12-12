@@ -2,32 +2,33 @@
 
 import * as React from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@testpulse/ui";
+import { realtimeStatus, subscribeRealtimeStatus, type RealtimeStatus } from "../lib/realtime-status";
 
-export type ConnectionStatus = "live" | "reconnecting" | "offline";
+export type ConnectionStatus = RealtimeStatus;
 
 interface ConnectionStatusPillProps {
-  status?: ConnectionStatus;
+  status: ConnectionStatus;
 }
 
 const statusConfig: Record<ConnectionStatus, { dot: string; label: string; tooltip: string }> = {
   live: {
     dot: "bg-status-passed",
     label: "Live",
-    tooltip: "Connected to real-time test event stream",
+    tooltip: "Connected to live test updates",
   },
   reconnecting: {
     dot: "bg-status-flaky animate-pulse",
     label: "Reconnecting",
-    tooltip: "Reconnecting to live socket gateway...",
+    tooltip: "Reconnecting to live test updates…",
   },
   offline: {
     dot: "bg-status-failed",
     label: "Offline",
-    tooltip: "Disconnected from event stream. Retrying...",
+    tooltip: "Live updates are unavailable, so this page refreshes every 5 seconds while it retries.",
   },
 };
 
-export function ConnectionStatusPill({ status = "live" }: ConnectionStatusPillProps) {
+export function ConnectionStatusPill({ status }: ConnectionStatusPillProps) {
   const config = statusConfig[status];
 
   return (
@@ -48,4 +49,10 @@ export function ConnectionStatusPill({ status = "live" }: ConnectionStatusPillPr
       </Tooltip>
     </TooltipProvider>
   );
+}
+
+/** The header pill, driven by the page's live connections; hidden on pages without a live view. */
+export function LiveConnectionStatus() {
+  const status = React.useSyncExternalStore(subscribeRealtimeStatus, realtimeStatus, () => null);
+  return status ? <ConnectionStatusPill status={status} /> : null;
 }
