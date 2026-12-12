@@ -2,6 +2,7 @@ export { checkDatabase, createPrismaClient, disconnectSystemDb, getSystemDb, typ
 export { assessFinalizedRunBatch } from "./flaky-analysis";
 export { findDailyMetricProjects, recomputeDailyMetrics, utcDay, type DailyMetricCounts } from "./daily-metrics";
 export { readLeaderboard, type LeaderboardKind, type LeaderboardRow } from "./leaderboards";
+export { readMttrWeeks, type MttrWeekRow } from "./mttr";
 export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./quarantine-metrics";
 export { deleteReadNotificationsBefore } from "./notification-cleanup";
 export { isUnsubscribedFromEmail, unsubscribeFromEmail } from "./email-unsubscribes";

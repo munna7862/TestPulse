@@ -9,6 +9,15 @@ const CountSchema = z.int().min(0);
 const RateSchema = z.number().min(0).max(1).nullable();
 const DurationSchema = z.int().min(0).nullable();
 
+/** Inclusive UTC day window: `to` not before `from`, at most MAX_ANALYTICS_DAYS days. */
+function checkWindow({ from, to }: { from: string; to: string }, ctx: z.RefinementCtx) {
+  const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
+  if (span < 1) ctx.addIssue({ code: "custom", path: ["to"], message: "to must not be before from." });
+  if (span > MAX_ANALYTICS_DAYS) {
+    ctx.addIssue({ code: "custom", path: ["to"], message: `At most ${MAX_ANALYTICS_DAYS} days at once.` });
+  }
+}
+
 /** `branch` defaults to `*`, the all-branches total. */
 export const AnalyticsDailyQuerySchema = z
   .strictObject({
@@ -16,13 +25,7 @@ export const AnalyticsDailyQuerySchema = z
     to: UtcDaySchema,
     branch: z.string().trim().min(1).max(255).default("*"),
   })
-  .superRefine(({ from, to }, ctx) => {
-    const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
-    if (span < 1) ctx.addIssue({ code: "custom", path: ["to"], message: "to must not be before from." });
-    if (span > MAX_ANALYTICS_DAYS) {
-      ctx.addIssue({ code: "custom", path: ["to"], message: `At most ${MAX_ANALYTICS_DAYS} days at once.` });
-    }
-  });
+  .superRefine(checkWindow);
 export type AnalyticsDailyQuery = z.infer<typeof AnalyticsDailyQuerySchema>;
 
 /**
@@ -72,13 +75,7 @@ export const AnalyticsLeaderboardQuerySchema = z
     to: UtcDaySchema,
     limit: z.coerce.number().int().min(1).max(50).default(10),
   })
-  .superRefine(({ from, to }, ctx) => {
-    const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
-    if (span < 1) ctx.addIssue({ code: "custom", path: ["to"], message: "to must not be before from." });
-    if (span > MAX_ANALYTICS_DAYS) {
-      ctx.addIssue({ code: "custom", path: ["to"], message: `At most ${MAX_ANALYTICS_DAYS} days at once.` });
-    }
-  });
+  .superRefine(checkWindow);
 
 export const LeaderboardEntrySchema = z.strictObject({
   rank: z.int().min(1),
@@ -106,3 +103,85 @@ export const AnalyticsLeaderboardResponseSchema = z.strictObject({
   }),
 });
 export type AnalyticsLeaderboardResponse = z.infer<typeof AnalyticsLeaderboardResponseSchema>;
+
+/** Quarantine resolution trend over the same inclusive UTC day window as the other analytics. */
+export const AnalyticsMttrQuerySchema = z
+  .strictObject({ from: UtcDaySchema, to: UtcDaySchema })
+  .superRefine(checkWindow);
+
+/**
+ * Records closed in one ISO week (Monday, UTC). Mean and median count RESOLVED records only (time from quarantine to
+ * close); DISMISSED records are counted on their own so they never make resolution look faster.
+ */
+export const MttrWeekSchema = z.strictObject({
+  weekStart: UtcDaySchema,
+  resolvedCount: CountSchema,
+  meanResolutionMs: DurationSchema,
+  medianResolutionMs: DurationSchema,
+  dismissedCount: CountSchema,
+});
+export type MttrWeek = z.infer<typeof MttrWeekSchema>;
+
+export const AnalyticsMttrResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.strictObject({
+    from: UtcDaySchema,
+    to: UtcDaySchema,
+    resolvedCount: CountSchema,
+    meanResolutionMs: DurationSchema,
+    medianResolutionMs: DurationSchema,
+    dismissedCount: CountSchema,
+    weeks: z.array(MttrWeekSchema),
+  }),
+});
+export type AnalyticsMttrResponse = z.infer<typeof AnalyticsMttrResponseSchema>;
+
+const BranchNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((value) => value !== "*", "Name a branch; * is the all-branches total.");
+
+/** Two named branches over the same window; `base` and `compare` must differ. */
+export const AnalyticsBranchQuerySchema = z
+  .strictObject({ from: UtcDaySchema, to: UtcDaySchema, base: BranchNameSchema, compare: BranchNameSchema })
+  .superRefine((query, ctx) => {
+    checkWindow(query, ctx);
+    if (query.base === query.compare) {
+      ctx.addIssue({ code: "custom", path: ["compare"], message: "compare must differ from base." });
+    }
+  });
+
+/** One branch's totals over the window. `avgRunDurationMs` weights each day's average by its run count. */
+export const BranchTotalsSchema = z.strictObject({
+  branch: z.string(),
+  daysWithRuns: CountSchema,
+  runCount: CountSchema,
+  passedRunCount: CountSchema,
+  failedRunCount: CountSchema,
+  runPassRate: RateSchema,
+  resultCount: CountSchema,
+  failedResultCount: CountSchema,
+  flakyResultCount: CountSchema,
+  testPassRate: RateSchema,
+  avgRunDurationMs: DurationSchema,
+});
+export type BranchTotals = z.infer<typeof BranchTotalsSchema>;
+
+/** `difference` is compare minus base; null where either side has nothing to measure. */
+export const AnalyticsBranchResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.strictObject({
+    from: UtcDaySchema,
+    to: UtcDaySchema,
+    base: BranchTotalsSchema,
+    compare: BranchTotalsSchema,
+    difference: z.strictObject({
+      runPassRate: z.number().min(-1).max(1).nullable(),
+      testPassRate: z.number().min(-1).max(1).nullable(),
+      avgRunDurationMs: z.int().nullable(),
+    }),
+  }),
+});
+export type AnalyticsBranchResponse = z.infer<typeof AnalyticsBranchResponseSchema>;
