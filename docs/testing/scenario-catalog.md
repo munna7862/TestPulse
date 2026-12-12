@@ -278,7 +278,7 @@
 | SC-ANN-003 | A comment @mentions an org member | `annotation.mentioned` domain event enqueued for that user | I | FR-ANN-03 | — |
 | SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | — |
 | SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I, E | FR-ANN-04 | apps/api/test/labels/labels-route.acceptance.test.ts; apps/web/src/lib/test-case-detail.test.ts; apps/web/e2e/test-case-labels.spec.ts |
-| SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | — |
+| SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-007 | A scoped annotation is created, edited or soft-deleted | Body length enforced; mention IDs and lifecycle timestamps persist; active reads exclude deleted rows | I | FR-ANN-01, FR-ANN-03 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-008 | An annotation refers to a sibling or foreign case, or is queried from another project | Wrong case references fail; scoped reads and writes cannot reach the other project’s annotations | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-009 | An annotation’s author leaves the workspace, is deleted, or the case is purged | Membership removal preserves history; user deletion clears attribution; case purge removes the note | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
@@ -296,6 +296,7 @@
 | SC-ANN-021 | Initial comment access is denied | Case view and authoring controls disappear without showing comment data | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-022 | Member edits and removes their own comment, including a transient edit failure | Only own controls, failed draft retained, PATCH omits mention changes, confirmed deletion removes row | E | FR-ANN-01, FR-ANN-03 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-023 | Admin moderates another comment and Viewer reads their own | Delete only for other comment; denied write fails closed; Viewer has no mutation controls | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-024 | A joined case socket receives annotation hints before join, from other scopes, malformed, duplicated or after revocation | Only a valid unseen hint for the joined case triggers a scoped refresh; reconnect catches up and revocation stops callbacks | U | FR-ANN-05 | `apps/web/src/lib/project-realtime.test.ts` |
 
 ## NOT — Notifications
 
