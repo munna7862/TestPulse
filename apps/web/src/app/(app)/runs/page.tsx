@@ -8,6 +8,7 @@ import { ProjectRunList, RunListLoading } from "../../../components/ProjectRunLi
 import { analyticsDashboardPath } from "../../../lib/analytics";
 import { flakyTestsDashboardPath } from "../../../lib/flaky-tests";
 import { projectOverviewPath } from "../../../lib/project-overview";
+import { testCasesDashboardPath } from "../../../lib/test-cases";
 import { quarantineDashboardPath } from "../../../lib/quarantines";
 import { getOnboardingStep } from "../../../lib/workspace";
 import { useWorkspace } from "../../../providers/WorkspaceProvider";
@@ -69,6 +70,13 @@ export default function RunsPage() {
               prefetch={false}
             >
               View quarantines
+            </Link>
+            <Link
+              className="hover:underline"
+              href={testCasesDashboardPath(activeOrg.slug, activeProject.slug)}
+              prefetch={false}
+            >
+              Search test cases
             </Link>
             <Link
               className="hover:underline"
