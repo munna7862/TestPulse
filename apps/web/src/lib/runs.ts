@@ -38,6 +38,16 @@ export function reportedRunCount(run: ProjectRun): string {
     : `${total} ${total === 1 ? "result" : "results"}`;
 }
 
+/**
+ * Failed count for a run, with failures of quarantined tests shown apart from new ones
+ * ("1 new, 2 known (quarantined)"), so a known failure doesn't read as a regression.
+ */
+export function runFailureSummary(counters: Pick<ProjectRun["counters"], "failed" | "quarantinedFailed">): string {
+  const known = Math.min(counters.quarantinedFailed, counters.failed);
+  if (known === 0) return `${counters.failed} failed`;
+  return `${counters.failed - known} new, ${known} known (quarantined)`;
+}
+
 export function runDashboardPath(orgSlug: string, projectSlug: string, runNumber: number): string {
   return `/o/${encodeURIComponent(orgSlug)}/p/${encodeURIComponent(projectSlug)}/runs/${runNumber}`;
 }

@@ -133,7 +133,7 @@
 | FR-QUA-05 | SLA markers at 80/100/200% (once each, catch-up safe) | P06-S05 | SC-QUA-009, SC-QUA-010, SC-QUA-011, SC-QUA-070, SC-QUA-071 | Planned |
 | FR-QUA-06 | Quarantine metrics (MTTR, resolution rate, open count) | P06-S05, P08-S04 | SC-QUA-012, SC-QUA-072, SC-QUA-073, SC-QUA-074, SC-QUA-075, SC-QUA-076 | Planned |
 | FR-QUA-07 | Quarantine CSV export (injection-safe) | P06-S04 | SC-SEC-010 | Planned |
-| FR-QUA-08 | Known-failure labeling: quarantined failures shown separately from new failures in runs, dashboard and GitHub summary; `quarantinedFailedCount` on runs (PRD §6) | P04-S02, P05-S03, P06-S02, P07-S04 | SC-QUA-013 | Planned |
+| FR-QUA-08 | Known-failure labeling: quarantined failures shown separately from new failures in runs, dashboard and GitHub summary; `quarantinedFailedCount` on runs (PRD §6) | P04-S02, P05-S03, P06-S02, P07-S04 | SC-QUA-013 | Done |
 
 ## ANN — Annotations
 
