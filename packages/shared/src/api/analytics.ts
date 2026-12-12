@@ -185,3 +185,21 @@ export const AnalyticsBranchResponseSchema = z.strictObject({
   }),
 });
 export type AnalyticsBranchResponse = z.infer<typeof AnalyticsBranchResponseSchema>;
+
+export const AnalyticsExportViewSchema = z.enum(["daily", "test-cases"]);
+export type AnalyticsExportView = z.infer<typeof AnalyticsExportViewSchema>;
+
+/**
+ * Export of one analytics view as CSV or JSON over the usual window. `daily` is the project's daily rows for `branch`
+ * (default `*`, all branches); `test-cases` is one row per test case per day. `branch` applies to `daily` only.
+ */
+export const AnalyticsExportQuerySchema = z
+  .strictObject({
+    format: z.enum(["csv", "json"]),
+    view: AnalyticsExportViewSchema,
+    from: UtcDaySchema,
+    to: UtcDaySchema,
+    branch: z.string().trim().min(1).max(255).default("*"),
+  })
+  .superRefine(checkWindow);
+export type AnalyticsExportQuery = z.infer<typeof AnalyticsExportQuerySchema>;
