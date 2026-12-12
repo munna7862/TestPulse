@@ -112,3 +112,23 @@ export const OrgResponseSchema = apiSuccess(OrgSchema);
 export const OrgListResponseSchema = apiSuccess(z.array(OrgSchema));
 export const OrgMemberResponseSchema = apiSuccess(OrgMemberSchema);
 export const OrgMemberListResponseSchema = apiSuccess(z.array(OrgMemberSchema));
+
+/** One counted plan limit: what the org uses now and its ceiling (`null` limit means unlimited). */
+export const UsageMeterSchema = z.object({
+  used: z.number().int().nonnegative(),
+  limit: z.number().int().positive().nullable(),
+});
+
+/** `GET /orgs/:orgId/usage` (FR-PLAN-02): plan, limits and current usage for the usage page and quota banner. */
+export const OrgUsageSchema = z.object({
+  planTier: PlanTierSchema,
+  /** Runs started this calendar month (UTC); the counter resets at `resetsAt`. */
+  runs: UsageMeterSchema.extend({ periodStart: z.iso.datetime(), resetsAt: z.iso.datetime() }),
+  /** Members plus active (pending, unexpired) invitations, as the invite limit counts them. */
+  members: UsageMeterSchema,
+  /** Live (not deleted) projects. */
+  projects: UsageMeterSchema,
+  retentionDays: z.number().int().positive(),
+});
+export type OrgUsage = z.infer<typeof OrgUsageSchema>;
+export const OrgUsageResponseSchema = apiSuccess(OrgUsageSchema);
