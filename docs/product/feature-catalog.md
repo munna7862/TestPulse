@@ -71,7 +71,7 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-REP-01 | Playwright reporter streams results during the run | P04-S05 | SC-REP-001, SC-E2E-001 | In progress |
-| FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Planned |
+| FR-REP-02 | Vitest reporter streams results during the run | P04-S05 | SC-REP-002 | Done |
 | FR-REP-03 | Retries reported as FLAKY with retry count | P04-S05 | SC-REP-003 | In progress |
 | FR-REP-04 | Shard support with a stable `externalRunId` from CI metadata | P04-S05 | SC-REP-004 | In progress |
 | FR-REP-05 | CI metadata auto-detection (GitHub, GitLab, Jenkins, CircleCI, generic) | P04-S05 | SC-REP-005 | Done |
