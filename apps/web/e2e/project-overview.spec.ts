@@ -161,5 +161,7 @@ test("[SC-DASH-007] shows pass rate, flakiest tests and quarantine health for th
 test("[SC-DASH-007] shows the access message for a project that is gone", async ({ page }) => {
   await mockWorkspace(page);
   await page.goto("/o/example/p/missing");
-  await expect(page.getByRole("alert")).toHaveText("This project is unavailable or you no longer have access.");
+  await expect(
+    page.getByRole("alert").filter({ hasText: "This project is unavailable or you no longer have access." }),
+  ).toBeVisible();
 });
