@@ -170,7 +170,9 @@ test("[SC-SEC-008] shows hostile titles, suites and labels in test case search a
     "href",
     `/o/example/p/api/tests/${caseId(1)}`,
   );
-  await expect(page.getByText(`${hostileSuite.name} · ${hostileSuite.filePath}`, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`${hostileSuite.name} · ${hostileSuite.filePath} · chromium`, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(`Labels: ${hostileLabel}`, { exact: true })).toBeVisible();
 
   await expect(page.locator('img[src="x"], svg[onload], b[onclick]')).toHaveCount(0);
