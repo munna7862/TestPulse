@@ -17,7 +17,7 @@ const statusConfig: Record<ConnectionStatus, { dot: string; label: string; toolt
     tooltip: "Connected to live test updates",
   },
   reconnecting: {
-    dot: "bg-status-flaky animate-pulse",
+    dot: "bg-status-flaky",
     label: "Reconnecting",
     tooltip: "Reconnecting to live test updates…",
   },
