@@ -181,7 +181,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | FR-ANL-01 | Daily metric aggregation (incremental + nightly reconciliation, backfill) | P08-S01 | SC-ANL-001, SC-ANL-002, SC-ANL-008 | In progress |
 | FR-ANL-02 | Pass rate and duration trend charts (accessible, themed) | P08-S02 | SC-ANL-003 | Planned |
-| FR-ANL-03 | Top failing / slowest / flakiest leaderboards | P08-S03 | SC-ANL-004 | Planned |
+| FR-ANL-03 | Top failing / slowest / flakiest leaderboards | P08-S03 | SC-ANL-004 | In progress |
 | FR-ANL-04 | MTTR trend and branch comparison | P08-S04 | SC-ANL-005 | Planned |
 | FR-ANL-05 | CSV/JSON export (authenticated, streamed, capped) | P08-S04 | SC-ANL-006, SC-SEC-010 | Planned |
 | FR-ANL-06 | Public shareable dashboard links | — | — | Deferred |
