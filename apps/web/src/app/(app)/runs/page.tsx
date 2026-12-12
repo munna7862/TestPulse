@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { OnboardingChecklist } from "../../../components/OnboardingChecklist";
 import { ProjectRunList, RunListLoading } from "../../../components/ProjectRunList";
+import { analyticsDashboardPath } from "../../../lib/analytics";
 import { flakyTestsDashboardPath } from "../../../lib/flaky-tests";
 import { quarantineDashboardPath } from "../../../lib/quarantines";
 import { getOnboardingStep } from "../../../lib/workspace";
@@ -60,6 +61,13 @@ export default function RunsPage() {
               prefetch={false}
             >
               View quarantines
+            </Link>
+            <Link
+              className="hover:underline"
+              href={analyticsDashboardPath(activeOrg.slug, activeProject.slug)}
+              prefetch={false}
+            >
+              View analytics
             </Link>
           </nav>
         )}
