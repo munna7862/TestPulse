@@ -1,6 +1,6 @@
 export { checkDatabase, createPrismaClient, disconnectSystemDb, getSystemDb, type PrismaClient } from "./client";
 export { assessFinalizedRunBatch } from "./flaky-analysis";
-export { recomputeDailyMetrics, utcDay, type DailyMetricCounts } from "./daily-metrics";
+export { findDailyMetricProjects, recomputeDailyMetrics, utcDay, type DailyMetricCounts } from "./daily-metrics";
 export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./quarantine-metrics";
 export { deleteReadNotificationsBefore } from "./notification-cleanup";
 export { isUnsubscribedFromEmail, unsubscribeFromEmail } from "./email-unsubscribes";
