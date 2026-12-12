@@ -7,6 +7,7 @@ import { OnboardingChecklist } from "../../../components/OnboardingChecklist";
 import { ProjectRunList, RunListLoading } from "../../../components/ProjectRunList";
 import { analyticsDashboardPath } from "../../../lib/analytics";
 import { flakyTestsDashboardPath } from "../../../lib/flaky-tests";
+import { projectOverviewPath } from "../../../lib/project-overview";
 import { quarantineDashboardPath } from "../../../lib/quarantines";
 import { getOnboardingStep } from "../../../lib/workspace";
 import { useWorkspace } from "../../../providers/WorkspaceProvider";
@@ -48,6 +49,13 @@ export default function RunsPage() {
             aria-label="Project test views"
             className="mt-2 flex flex-wrap gap-4 text-sm font-medium text-primary-link"
           >
+            <Link
+              className="hover:underline"
+              href={projectOverviewPath(activeOrg.slug, activeProject.slug)}
+              prefetch={false}
+            >
+              Project overview
+            </Link>
             <Link
               className="hover:underline"
               href={flakyTestsDashboardPath(activeOrg.slug, activeProject.slug)}
