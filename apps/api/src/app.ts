@@ -25,6 +25,7 @@ import { projectRoutes } from "./modules/projects";
 import { annotationRoutes } from "./modules/annotations/annotation.routes";
 import { quarantineRoutes } from "./modules/quarantine/quarantine.routes";
 import { runDetailRoutes } from "./modules/runs/run-detail.routes";
+import { analyticsRoutes } from "./modules/analytics/analytics.routes";
 import { testCaseListRoutes } from "./modules/test-cases/test-case-list.routes";
 import { labelRoutes } from "./modules/labels/labels.routes";
 import { testCaseHistoryRoutes } from "./modules/test-cases/test-case-history.routes";
@@ -190,6 +191,7 @@ export async function buildApp({
     await app.register(runRoutes(activeDb));
     await app.register(runDetailRoutes(activeDb));
     await app.register(testCaseListRoutes(activeDb));
+    await app.register(analyticsRoutes(activeDb));
     await app.register(labelRoutes(activeDb));
     await app.register(testCaseHistoryRoutes(activeDb));
     await app.register(annotationRoutes(activeDb, realtimePublisher));
