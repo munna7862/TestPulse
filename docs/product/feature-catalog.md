@@ -108,7 +108,7 @@
 | FR-DASH-01 | Live run progress view (virtualized, on-demand error details, copy) | P05-S03 | SC-DASH-001, SC-DASH-002, SC-E2E-002 | Planned |
 | FR-DASH-02 | Run list with summary cards, URL-persisted filters, live inserts | P05-S04 | SC-DASH-003, SC-DASH-004 | In progress |
 | FR-DASH-03 | Test case detail with history timeline and duration trend | P05-S05 | SC-DASH-005 | Done |
-| FR-DASH-04 | Connection status indicator and cold-start ("waking up") state | P05-S02, P05-S06 | SC-DASH-006 | Planned |
+| FR-DASH-04 | Connection status indicator and cold-start ("waking up") state | P05-S02, P05-S06 | SC-DASH-006 | In progress |
 | FR-DASH-05 | Project overview dashboard cards | P06-S05, P08-S02, P08-S03 | SC-DASH-007 | Planned |
 
 ## FLK — Flaky detection
