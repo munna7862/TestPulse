@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { AnalyticsDailyQuerySchema, analyticsRate, MAX_ANALYTICS_DAYS } from "./analytics";
+import {
+  AnalyticsBranchQuerySchema,
+  AnalyticsDailyQuerySchema,
+  AnalyticsMttrQuerySchema,
+  analyticsRate,
+  MAX_ANALYTICS_DAYS,
+} from "./analytics";
 
 describe("daily analytics query", () => {
   it("[SC-ANL-008] defaults to the all-branches total and accepts up to the day limit", () => {
@@ -21,5 +27,24 @@ describe("daily analytics query", () => {
     expect(analyticsRate(1, 3)).toBe(0.3333);
     expect(analyticsRate(2, 3)).toBe(0.6667);
     expect(analyticsRate(0, 0)).toBeNull();
+  });
+});
+
+describe("branch comparison query", () => {
+  it("[SC-ANL-005] needs two different named branches inside the day limit", () => {
+    const ok = { from: "2026-12-01", to: "2026-12-07", base: " main ", compare: "release/1" };
+    expect(AnalyticsBranchQuerySchema.parse(ok)).toEqual({ ...ok, base: "main" });
+    for (const bad of [
+      { ...ok, compare: "main" },
+      { ...ok, base: "*" },
+      { ...ok, compare: "" },
+      { ...ok, to: "2026-11-30" },
+    ]) {
+      expect(AnalyticsBranchQuerySchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(AnalyticsMttrQuerySchema.safeParse({ from: "2026-12-01", to: "2026-12-01" }).success).toBe(true);
+    expect(AnalyticsMttrQuerySchema.safeParse({ from: "2026-12-01", to: "2026-12-01", branch: "x" }).success).toBe(
+      false,
+    );
   });
 });
