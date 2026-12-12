@@ -460,6 +460,63 @@ test("[SC-DASH-005] follows a run result to scoped test history, trend, and lazy
   await expect(page.getByRole("heading", { name: "Run #12" })).toBeVisible();
 });
 
+test("[SC-SEC-008] renders hostile test case titles, suites, tags and latest failure as inert text", async ({
+  page,
+}) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await mockWorkspace(page);
+  const hostileTitle = '<img src="x" onerror="window.__hostile = 1"> javascript:alert(1)';
+  const hostileSuite = "<script>window.__hostile = 2</script>";
+  const hostileTag = '@<b onclick="window.__hostile = 3">tag</b>';
+  const hostileMessage = 'Expected <a href="javascript:alert(4)">total</a>';
+  const hostileResult = { ...caseResult, title: hostileTitle, titlePath: ["Checkout", hostileTitle] };
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...caseInfo,
+          title: hostileTitle,
+          titlePath: hostileResult.titlePath,
+          suite: { name: hostileSuite, filePath: "tests/<svg onload=alert(5)>.spec.ts" },
+          tags: [hostileTag],
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => route.fulfill({ json: ok(caseHistory) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi + "/" + caseResult.id,
+    (route) =>
+      route.fulfill({
+        json: ok({ ...hostileResult, errorMessage: ansi + "[31m" + hostileMessage + ansi + "[0m", stackTrace: stack }),
+      }),
+  );
+
+  await page.goto(casePath);
+  await expect(page.getByRole("heading", { name: hostileTitle })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Test case breadcrumb" })).toContainText(hostileSuite);
+  await expect(page.getByText(hostileTag, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show latest failure" }).press("Enter");
+  await expect(page.getByText(hostileMessage, { exact: true })).toBeVisible();
+
+  await expect(page.locator('img[src="x"], svg[onload], b[onclick]')).toHaveCount(0);
+  await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
+  const rendered = await page.evaluate(() => ({
+    hostile: (window as unknown as { __hostile?: number }).__hostile,
+    injectedScripts: [...document.scripts].filter((script) => script.textContent.includes("__hostile")).length,
+    escapes: document.body.innerText.includes(String.fromCharCode(27)),
+  }));
+  expect(rendered).toEqual({ hostile: undefined, injectedScripts: 0, escapes: false });
+  expect(dialogs).toEqual([]);
+});
+
 test("[SC-DASH-005] retries history, preserves an empty case and hides protected content when access is denied", async ({
   page,
 }) => {
