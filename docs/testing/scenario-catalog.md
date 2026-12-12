@@ -114,17 +114,17 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-REP-001 | The example Playwright suite runs with the reporter against a local API | Results are queryable **before** the suite finishes; the run completes at the end | I | FR-REP-01 | — |
-| SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | — |
+| SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | packages/reporter/test/vitest.acceptance.test.ts |
 | SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | — |
-| SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | — |
+| SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | `packages/reporter/test/config.test.ts`, `packages/reporter/test/shards.acceptance.test.ts` |
 | SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | packages/reporter/test/ci.test.ts |
-| SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | — |
-| SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | — |
+| SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | packages/reporter/test/playwright.acceptance.test.ts, packages/reporter/test/session.test.ts |
+| SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | packages/reporter/test/cold-start.test.ts |
 | SC-REP-008 | `TESTPULSE_DISABLED=1`, or no API key is configured | Reporter no-ops with a single info message | U | FR-REP-06 | packages/reporter/test/config.test.ts, packages/reporter/test/playwright.acceptance.test.ts |
 | SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | packages/reporter/test/sanitize.test.ts |
 | SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
 | SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
-| SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | — |
+| SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | `packages/reporter/test/package.acceptance.test.ts` |
 
 ## QRY — Query APIs
 
@@ -149,7 +149,7 @@
 | SC-RT-006 | A connected member is removed from the org | Evicted from the org's project rooms; no further events | I | FR-RT-04 | apps/api/test/realtime/versioned-rooms.test.ts, apps/api/test/realtime/cross-gateway.contract.test.ts |
 | SC-RT-007 | The network drops mid-run and reconnects | Rooms re-joined; queries refetched; displayed state matches the latest REST snapshot | E | FR-RT-05 | apps/web/e2e/project-runs.spec.ts, apps/web/e2e/run-detail.spec.ts |
 | SC-RT-008 | The same `eventId` is delivered twice | Applied once | U | FR-RT-05 | apps/web/src/lib/project-realtime.test.ts |
-| SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | U, E | FR-RT-06 | apps/web/src/lib/project-realtime.test.ts, apps/web/e2e/project-runs.spec.ts |
+| SC-RT-009 | The socket is unavailable for 15 s | Polling every 5 s plus degraded-mode banner; polling stops on reconnect | U, E | FR-RT-06 | apps/web/src/lib/project-realtime.test.ts, apps/web/e2e/project-runs.spec.ts, apps/web/src/lib/realtime-status.test.ts |
 | SC-RT-010 | A producer publishes a run lifecycle event | A valid envelope reaches its project channel once; invalid events are rejected and Redis errors reach the caller | U, C | FR-RT-03 | apps/api/test/realtime/run-publisher.acceptance.test.ts, apps/api/test/realtime/run-publisher.contract.test.ts |
 | SC-RT-011 | An active browser session requests a realtime ticket | Only a permitted origin with an active cookie gets a non-cacheable ticket; an outage fails closed | I | FR-RT-01 | apps/api/test/realtime/ticket.acceptance.test.ts |
 | SC-RT-012 | A realtime ticket is redeemed concurrently or after expiry | Exactly one redemption succeeds; expired and unknown tickets resolve to no user | C | FR-RT-01 | apps/api/test/realtime/ticket.contract.test.ts |
@@ -163,7 +163,7 @@
 | SC-DASH-003 | Run list filters are set, then the page is reloaded or the URL shared | Filters are restored from the URL | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-004 | A new run starts while the run list is open | It appears at the top; running cards update counters live | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-005 | A test case detail page is opened | Timeline, latest error, duration trend, and breadcrumbs render | E | FR-DASH-03 | apps/web/e2e/run-detail.spec.ts |
-| SC-DASH-006 | The API is cold-starting (slow or 503 on the first call) | "Waking up the server…" state, then data; never an error page | CT | FR-DASH-04 | — |
+| SC-DASH-006 | The API is cold-starting (slow or 503 on the first call) | "Waking up the server…" state, then data; never an error page | CT | FR-DASH-04 | `apps/web/src/lib/api-client.test.ts`, `apps/web/src/app/api/[[...path]]/route.test.ts`, `apps/web/e2e/server-waking.spec.ts` |
 | SC-DASH-007 | The project dashboard is opened with seeded data | Pass rate, quarantine health, and flakiest-test cards show correct values | E | FR-DASH-05 | apps/web/src/lib/project-overview.test.ts, apps/web/e2e/project-overview.spec.ts |
 
 ## FLK — Flaky detection (pure algorithm unless noted)
@@ -187,6 +187,7 @@
 | SC-FLK-015 | A run result belongs to a stable, suspected or confirmed flaky case | The result retains its execution status while showing the case's current classification | I,E | FR-FLK-05 | `apps/api/test/runs/run-details.acceptance.test.ts`, `apps/web/e2e/run-detail.spec.ts` |
 | SC-FLK-016 | An assessment records or changes its evidence without a new classification | Case detail returns the stored evidence; reasons-only changes do not create an event | I | FR-FLK-05 | `apps/api/test/test-cases/flaky-analysis.acceptance.test.ts` |
 | SC-FLK-017 | A viewer opens a suspected or confirmed flaky test | Shows saved scoring signs, distinguishes missing and empty assessments, and hides evidence on access loss | E | FR-FLK-05 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-FLK-018 | The same test really reports a failure and pass on one commit while two browsers view the case | Production worker detects confirmed flaky, both receive the same scoped event and see score 90 and saved reason before triage | E | FR-FLK-02, FR-FLK-05 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## QUA — Quarantine
 
@@ -198,13 +199,13 @@
 | SC-QUA-004 | Every valid transition in master plan §5 / Phase 06 | Returns the expected from/to status and normalized transition text | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
-| SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and comments | E | FR-QUA-03 | — |
+| SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and case-wide comments | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts`, `apps/web/e2e/quarantine-comments.spec.ts` |
 | SC-QUA-008 | A bulk resolve of 10 items, 2 of which are invalid | 8 succeed; API returns 2 item failures with reasons | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
 | SC-QUA-009 | Fake clock passes 80%, 100%, and 200% of the SLA | `warnedAt` / `escalatedAt` / `overdueFlaggedAt` set, and each matching domain event enqueued exactly once | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts`, `packages/shared/src/quarantine/sla.acceptance.test.ts` |
 | SC-QUA-010 | The SLA job is retried or runs concurrently | No duplicate markers or events | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts` |
 | SC-QUA-011 | The process sleeps across both the 80% and 100% thresholds (free-tier catch-up) | On wake, both markers are set in order, once each | I | FR-QUA-05, FR-OPS-03 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts`, `packages/shared/src/quarantine/sla.acceptance.test.ts` |
 | SC-QUA-012 | MTTR is calculated over resolved, dismissed, and no records | Uses RESOLVED only; dismissed reported separately; no data → null (not 0) | U | FR-QUA-06 |`packages/shared/src/quarantine/metrics.acceptance.test.ts` |
-| SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | — |
+| SC-QUA-013 | A run has 1 new failure and 2 failures of quarantined tests | Run status FAILED; `quarantinedFailedCount = 2`; UI shows "1 new, 2 known (quarantined)"; GitHub summary lists new failures first | I | FR-QUA-08 | `apps/api/test/ingest/run-complete.int.test.ts`, `apps/web/src/lib/runs.test.ts`, `apps/web/e2e/run-detail.spec.ts`, `packages/reporter/test/github-summary.test.ts` |
 | SC-QUA-014 | A valid quarantine transition commits or fails while writing its audit row | Status, case flag and audit row with actor and timestamp commit together or not at all | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
 | SC-QUA-015 | Two database writes try to open quarantine for the same case; after closure the case is re-quarantined | Exactly one open record; a separate later record preserves the old history | I | FR-QUA-01 | `packages/db/test/quarantine-storage.int.test.ts` |
 | SC-QUA-016 | A scoped client references a sibling project case or quarantine row | PostgreSQL rejects the references and scoped reads hide the sibling history | I | FR-QUA-02 | `packages/db/test/quarantine-storage.int.test.ts` |
@@ -268,6 +269,9 @@
 | SC-QUA-074 | The dashboard client reads quarantine metrics and formats means and rates | Encoded project path; durations in words and whole percentages; a dash when there is no data | U | FR-QUA-06 | `apps/web/src/lib/quarantines.test.ts` |
 | SC-QUA-075 | A Viewer opens the quarantine dashboard for a project with and without resolved quarantines | Health strip shows counts, mean time to resolve and rates; no data shows dashes, never 0; no axe violations in light or dark | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-076 | The health read fails, then project access is lost | Lists stay usable with a retry for the strip; lost access hides the project and its numbers | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-077 | Case comments are loading, mismatched, or a paged cursor disappears | Mismatched comments are hidden, retry works and stale cursors return to the latest page | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
+| SC-QUA-078 | Access to case comments is lost while paging on quarantine history | All record and comment data and case links are hidden | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
+| SC-QUA-079 | Two authenticated users open the case from a real reported run; the Owner opens, assigns, comments and resolves a quarantine | Both receive scoped real quarantine events and authoritative status and attributed audit; Viewer sees the comment without navigation or write controls | E | FR-QUA-01, FR-QUA-02 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## ANN — Annotations
 
@@ -278,7 +282,7 @@
 | SC-ANN-003 | A comment @mentions an org member | `annotation.mentioned` domain event enqueued for that user | I | FR-ANN-03 | — |
 | SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | — |
 | SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I, E | FR-ANN-04 | apps/api/test/labels/labels-route.acceptance.test.ts; apps/web/src/lib/test-case-detail.test.ts; apps/web/e2e/test-case-labels.spec.ts |
-| SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | — |
+| SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-007 | A scoped annotation is created, edited or soft-deleted | Body length enforced; mention IDs and lifecycle timestamps persist; active reads exclude deleted rows | I | FR-ANN-01, FR-ANN-03 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-008 | An annotation refers to a sibling or foreign case, or is queried from another project | Wrong case references fail; scoped reads and writes cannot reach the other project’s annotations | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-009 | An annotation’s author leaves the workspace, is deleted, or the case is purged | Membership removal preserves history; user deletion clears attribution; case purge removes the note | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
@@ -294,6 +298,10 @@
 | SC-ANN-019 | A Viewer opens the comments panel, pages and sees untrusted syntax | Read-only scoped feed, inert text, accessible pager and both themes | E | FR-ANN-01, FR-ANN-02 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-020 | A Member posts with an explicit teammate selection; the first write fails | Pending item rolls back, draft and selection remain, successful retry adds exactly one returned row | E | FR-ANN-01, FR-ANN-03, FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-021 | Initial comment access is denied | Case view and authoring controls disappear without showing comment data | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-022 | Member edits and removes their own comment, including a transient edit failure | Only own controls, failed draft retained, PATCH omits mention changes, confirmed deletion removes row | E | FR-ANN-01, FR-ANN-03 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-023 | Admin moderates another comment and Viewer reads their own | Delete only for other comment; denied write fails closed; Viewer has no mutation controls | E | FR-ANN-01 | `apps/web/e2e/annotations.spec.ts` |
+| SC-ANN-024 | A joined case socket receives annotation hints before join, from other scopes, malformed, duplicated or after revocation | Only a valid unseen hint for the joined case triggers a scoped refresh; reconnect catches up and revocation stops callbacks | U | FR-ANN-05 | `apps/web/src/lib/project-realtime.test.ts` |
+| SC-ANN-025 | Two authenticated workspace members open the same case from a real reported run; the Owner posts a comment | The Viewer receives the real project socket event, sees exactly one authoritative comment without navigation, and cannot edit or delete it | E | FR-ANN-05 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## NOT — Notifications
 
@@ -305,7 +313,7 @@
 | SC-NOT-004 | Email sending fails transiently, then succeeds | Retried; exactly one email delivered | I | FR-NOT-03 | `apps/api/test/notifications/notification-email.acceptance.test.ts` |
 | SC-NOT-005 | A user clicks a category's unsubscribe link | That category stops; security emails (verify, reset, invite) still send | I | FR-NOT-04 | `apps/api/test/notifications/notification-email.acceptance.test.ts` |
 | SC-NOT-006 | A user turns email off for an event type; another member has no preferences | First: in-app only; second: project defaults apply | I | FR-NOT-05 | `apps/api/test/notifications/notification-defaults.acceptance.test.ts` |
-| SC-NOT-007 | 20 `run.failed` events in an hour, plus one SLA escalation | One digest email for the failures; the escalation email is sent immediately | I | FR-NOT-06 | — |
+| SC-NOT-007 | 20 `run.failed` events in an hour, plus one SLA escalation | One digest email for the failures; the escalation email is sent immediately | I | FR-NOT-06 | `apps/api/test/notifications/run-failure-digest.acceptance.test.ts` |
 | SC-NOT-008 | A notification is stored twice for the same user and event, or read from another organization | One row per user and dedupe key; other organizations cannot read or mark it | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 | SC-NOT-009 | The notification's project, recipient or organization is permanently removed | Its notifications are removed; other recipients' rows stay | I | FR-NOT-01 | `packages/db/test/notification-storage.int.test.ts` |
 | SC-NOT-010 | A user lists notifications across orgs, by org, unread only and page by page | Only their own rows in live orgs they still belong to, newest first, with the unread count | I | FR-NOT-02 | `apps/api/test/notifications/notification-center.acceptance.test.ts` |
@@ -390,10 +398,10 @@
 | SC-UX-001 | The component catalog is rendered in both themes | Every primitive appears; no axe critical/serious violations; visual snapshots match | E | FR-UX-01 | apps/web/e2e/catalog.spec.ts |
 | SC-UX-002 | The page loads with a dark system preference | The first paint uses dark tokens (no flash) | E | FR-UX-02 | apps/web/e2e/catalog.spec.ts |
 | SC-UX-003 | The user picks a theme, reloads, then logs in on another device | Choice persists locally and (from P09-S02) across devices | E | FR-UX-02 | apps/web/e2e/catalog.spec.ts |
-| SC-UX-004 | Each key screen is forced into loading, empty, error, read-only (Viewer), and plan-limit states | Each state renders as designed in P01-S02 | CT | FR-UX-03 | packages/ui/src/index.test.ts, apps/web/e2e/members-settings.spec.ts, apps/web/e2e/invitation-accept.spec.ts, apps/web/e2e/api-keys-settings.spec.ts |
+| SC-UX-004 | Each key screen is forced into loading, empty, error, read-only (Viewer), and plan-limit states | Each state renders as designed in P01-S02 | CT | FR-UX-03 | packages/ui/src/index.test.ts, apps/web/e2e/members-settings.spec.ts, apps/web/e2e/invitation-accept.spec.ts, apps/web/e2e/api-keys-settings.spec.ts, apps/web/src/components/ErrorScreen.test.tsx, apps/web/e2e/not-found.spec.ts |
 | SC-UX-005 | Every page is scanned with axe-core in both themes | 0 critical/serious violations | E | FR-UX-04 | apps/web/e2e/catalog.spec.ts, apps/web/e2e/members-settings.spec.ts, apps/web/e2e/invitation-accept.spec.ts, apps/web/e2e/api-keys-settings.spec.ts |
 | SC-UX-006 | The quarantine workflow and live run view are used keyboard-only and with a screen reader | Completable; focus visible; live-region announcements are throttled and meaningful | M | FR-UX-04 | — |
-| SC-UX-007 | `prefers-reduced-motion: reduce` is set | Non-essential animations are disabled | E | FR-UX-05 | — |
+| SC-UX-007 | `prefers-reduced-motion: reduce` is set | Non-essential animations are disabled | E | FR-UX-05 | `apps/web/e2e/reduced-motion.spec.ts` |
 
 ## OPS — Operations & deployment
 
@@ -424,9 +432,9 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-E2E-001 | **Golden path:** sign up → verify → create org and project → create API key → run the example Playwright suite with the reporter | Results appear live while the suite runs. CI uses a test mailbox; the ≤ 10-minute new-user exercise with hosted email still needs staging verification. | E | FR-ORG-06, FR-REP-01, FR-GTM-02 | apps/web/e2e/reporter-journey.spec.ts |
 | SC-E2E-002 | **Live collaboration:** two browsers (two members) watch the same run | Both show identical live state with no duplicate rows | E | FR-DASH-01, FR-RT-03 | apps/web/e2e/reporter-journey.spec.ts |
-| SC-E2E-003 | **Triage lifecycle:** test detected flaky → quarantined → assigned → commented (seen live by the other user) → SLA warning (fake clock) → resolved | Every step visible to both users; notification received; audit trail complete | E | FR-FLK-05, FR-QUA-01, FR-QUA-02, FR-ANN-05, FR-NOT-02 | — |
+| SC-E2E-003 | **Triage lifecycle:** test detected flaky → quarantined → assigned → commented (seen live by the other user) → SLA warning (fake clock) → resolved | Every step visible to both users; notification received; audit trail complete | E | FR-FLK-05, FR-QUA-01, FR-QUA-02, FR-ANN-05, FR-NOT-02 | `apps/web/e2e/reporter-journey.spec.ts` |
 | SC-E2E-004 | **Invitation:** an Admin invites → the invitee signs up and verifies → accepts | Invitee sees the org's projects with the invited role, and nothing more | E | FR-ORG-07 | apps/web/e2e/invitation-accept.spec.ts |
-| SC-E2E-005 | **Notification delivery:** @mention and SLA escalation | In-app notifications plus emails (test transport), according to preferences | E | FR-NOT-02, FR-NOT-03 | — |
+| SC-E2E-005 | **Notification delivery:** @mention and SLA escalation | In-app notifications plus emails (test transport), according to preferences | E | FR-NOT-02, FR-NOT-03 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## GTM — Public site & docs
 
