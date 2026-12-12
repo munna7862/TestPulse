@@ -7,8 +7,12 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import {
   FlakyStateRealtimeEventSchema,
+  NotificationListResponseSchema,
+  NotificationNewEventSchema,
   QuarantineChangedEventSchema,
+  QuarantineDetailResponseSchema,
   type FlakyStateRealtimeEvent,
+  type NotificationNewEvent,
   type QuarantineChangedEvent,
 } from "@testpulse/shared";
 
@@ -49,6 +53,7 @@ function observeRunSocket(page: Page, host: string) {
   let annotationReceived = false;
   const quarantineEvents: QuarantineChangedEvent[] = [];
   const flakyEvents: FlakyStateRealtimeEvent[] = [];
+  const notificationEvents: NotificationNewEvent[] = [];
   page.on("websocket", (socket) => {
     if (new URL(socket.url()).host !== host) return;
     let joinId: string | undefined;
@@ -67,6 +72,13 @@ function observeRunSocket(page: Page, host: string) {
           if (event.success) flakyEvents.push(event.data);
         }
       }
+      if (payload.startsWith('42["notification:new",')) {
+        const frame: unknown = JSON.parse(payload.slice(2));
+        if (Array.isArray(frame)) {
+          const event = NotificationNewEventSchema.safeParse(frame[1]);
+          if (event.success) notificationEvents.push(event.data);
+        }
+      }
       if (payload.startsWith('42["quarantine:changed",')) {
         const frame: unknown = JSON.parse(payload.slice(2));
         if (Array.isArray(frame)) {
@@ -82,6 +94,7 @@ function observeRunSocket(page: Page, host: string) {
     annotation: () => annotationReceived,
     quarantines: () => quarantineEvents,
     flaky: () => flakyEvents,
+    notifications: () => notificationEvents,
   };
 }
 
@@ -96,7 +109,7 @@ async function openRunningPanel(page: Page, live: ReturnType<typeof observeRunSo
 // Don't capture the disposable password, verification token, cookie or ingestion key.
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
-test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two members share real reported flakiness, quarantine and live case comment", async ({
+test("[SC-E2E-001] [SC-E2E-002] [SC-E2E-003] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two members share real reported flakiness and complete quarantine triage", async ({
   page,
   browser,
   baseURL,
@@ -139,6 +152,7 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two membe
   let apiReady = false;
   let sweepPending = false;
   let sweepFailed = false;
+  let slaResult: boolean | undefined;
   const verificationTokens = new Map<string, string>();
   const invitationTokens = new Map<string, string>();
   const ownerEmail = `journey-owner-${randomUUID()}@example.test`;
@@ -149,6 +163,7 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two membe
   api.on("message", (message: unknown) => {
     if (!message || typeof message !== "object" || !("kind" in message)) return;
     if (message.kind === "ready") apiReady = true;
+    if (message.kind === "sla-sweep" && "ok" in message) slaResult = message.ok === true;
     if (message.kind === "flaky-sweep" && "ok" in message) {
       sweepPending = false;
       sweepFailed ||= message.ok !== true;
@@ -458,6 +473,84 @@ test("[SC-E2E-001] [SC-E2E-002] [SC-ANN-025] [SC-QUA-079] [SC-FLK-018] two membe
         await expect(ownerRow.getByRole("button", { name: "Edit comment" })).toBeVisible();
         await expect(viewerRow.getByRole("button", { name: "Edit comment" })).toHaveCount(0);
         await expect(viewerRow.getByRole("button", { name: "Delete comment" })).toHaveCount(0);
+        // Drive the production SLA marker and delivery sweep at the precise
+        // threshold using only the isolated worker's clock, not browser time.
+        const opened = quarantineEventsOf(viewerCase)[0];
+        const detailUrl = `/api/v1/projects/${opened?.projectId}/quarantines/${quarantineId}`;
+        const readQuarantine = async (window: Page) => {
+          const response = await window.request.get(detailUrl);
+          expect(response.ok()).toBe(true);
+          return QuarantineDetailResponseSchema.parse(await response.json()).data;
+        };
+        const readWarnings = async (window: Page) => {
+          const response = await window.request.get("/api/v1/notifications?limit=100");
+          expect(response.ok()).toBe(true);
+          return NotificationListResponseSchema.parse(await response.json()).data.filter(
+            (row) => row.type === "quarantine.sla_warning",
+          );
+        };
+        const warningEvents = (live: ReturnType<typeof observeRunSocket>) =>
+          live.notifications().filter((event) => event.payload.type === "quarantine.sla_warning");
+        const record = await readQuarantine(page);
+        expect(record.assigneeId).toBe(actorId);
+        expect(record.warnedAt).toBeNull();
+        const created = Date.parse(record.createdAt);
+        const due = Date.parse(record.slaDueAt);
+        expect(due).toBeGreaterThan(created);
+        const warningAt = created + Math.round((due - created) * 0.8);
+        const sweepSla = async (ms: number) => {
+          slaResult = undefined;
+          api.send({ kind: "sweep-sla", at: new Date(ms).toISOString() });
+          await expect.poll(() => slaResult).toBe(true);
+        };
+        await sweepSla(warningAt - 1);
+        for (const window of [page, viewer]) {
+          expect((await readQuarantine(window)).warnedAt).toBeNull();
+          expect(await readWarnings(window)).toEqual([]);
+        }
+        expect(warningEvents(ownerCase)).toEqual([]);
+        expect(warningEvents(viewerCase)).toEqual([]);
+
+        // Open both menus first so the warning must update the existing UI.
+        const bell = (window: Page) => window.getByRole("button", { name: /^Notifications(?:, .* unread)?$/ });
+        await Promise.all([bell(page).click(), bell(viewer).click()]);
+        const warningRow = (window: Page) => window.getByRole("menuitem", { name: /Quarantine due soon/ });
+        await expect(warningRow(page)).toHaveCount(0);
+        await expect(warningRow(viewer)).toHaveCount(0);
+        await sweepSla(warningAt);
+        await expect.poll(() => warningEvents(ownerCase).length).toBe(1);
+        const warning = warningEvents(ownerCase)[0];
+        const warningLink = casePath?.replace(/\/tests\/[^/]+$/u, `/quarantines/${quarantineId}`);
+        expect(warning?.payload).toMatchObject({
+          title: "Quarantine due soon",
+          type: "quarantine.sla_warning",
+          linkPath: warningLink,
+        });
+        await expect(warningRow(page)).toBeVisible();
+        await expect(warningRow(page)).toContainText("has used 80% of its SLA.");
+        await expect(warningRow(page)).toHaveAttribute("href", warningLink ?? "");
+        await expect(warningRow(page)).toHaveCount(1);
+        for (const window of [page, viewer]) {
+          const marked = await readQuarantine(window);
+          expect(marked.warnedAt).toBe(new Date(warningAt).toISOString());
+          expect(marked.escalatedAt).toBeNull();
+          expect(marked.overdueFlaggedAt).toBeNull();
+        }
+        await sweepSla(warningAt);
+        const warnings = await readWarnings(page);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toMatchObject({
+          id: warning?.payload.notificationId,
+          projectId: opened?.projectId,
+          linkPath: warningLink,
+          readAt: null,
+        });
+        expect(await readWarnings(viewer)).toEqual([]);
+        expect(warningEvents(viewerCase)).toEqual([]);
+        expect(warningEvents(ownerCase)).toHaveLength(1);
+        await expect(warningRow(viewer)).toHaveCount(0);
+        await Promise.all([page.keyboard.press("Escape"), viewer.keyboard.press("Escape")]);
+
         const note = "Fixed the intermittent browser check.";
         await ownerQuarantine.getByRole("button", { name: "Close quarantine" }).click();
         const closeDialog = page.getByRole("dialog", { name: "Close quarantine" });
