@@ -1,4 +1,4 @@
-# TestPulse Playwright reporter
+# TestPulse reporters for Playwright and Vitest
 
 The reporter streams Playwright results to TestPulse while a suite runs. Build the workspace with `npm run build -w @testpulse/reporter`. The package currently runs from the workspace or a locally packed tarball.
 
@@ -28,6 +28,10 @@ Any other CI (`CI` set) reports as `other` with branch `local`. To merge shards 
 The reporter sends final test outcomes, including flaky tests and retry counts. Test paths are relative to the directory containing the Playwright config file. Set the `repositoryRoot` reporter option to the checkout root if your config lives in a subdirectory.
 
 A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.
+
+## Quarantine mode
+
+By default quarantine is advisory: a failing quarantined test still fails the job, exactly as without TestPulse. To let quarantine unblock CI, set the `quarantineMode: "non-blocking"` reporter option or `TESTPULSE_QUARANTINE_MODE=non-blocking`. The reporter then reads the project's open quarantines once at run start, and if every failure in the run belongs to a quarantined test, it marks the run as passed in Playwright and prints a line saying so. Any other failure, an error outside a test, or an unreadable quarantine list keeps the run failed. TestPulse still stores every failure as failed. Vitest is not supported.
 
 ## Error text and secrets
 
@@ -60,3 +64,23 @@ steps:
 ```
 
 The comment runs only for `pull_request` and `pull_request_target` events. Pull requests from forks get a read-only token, so the reporter logs one warning and keeps Playwright's exit status. The reporter finds its comment by a hidden marker at the start of the body.
+
+## Check run
+
+With `github: { checkRun: true }` and `checks: write`, the reporter adds a `TestPulse` check run to the tested commit with an annotation on each failed test's line. See [the GitHub setup guide](../../docs/integrations/github.md) for every option, permission and workflow example.
+
+## Vitest
+
+The same package has a Vitest reporter. It reads the same settings (`TESTPULSE_API_KEY`, `TESTPULSE_API_URL`, the CI run ID, `redactSecrets`, `github`) and, like the Playwright reporter, never changes Vitest's exit status. Use Vitest 5 or a compatible release.
+
+```ts
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    reporters: ["default", "@testpulse/reporter/vitest"],
+  },
+});
+```
+
+It reports in run mode only, so `vitest --watch` sends nothing. Test paths are relative to the Vitest root (or `repositoryRoot`), the Vitest project name is the runner project, and a test that passes after a retry is reported as flaky with its retry count. With `--shard=2/4`, each shard joins the same run. Quarantine mode and the check run are not supported for Vitest.

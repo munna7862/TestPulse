@@ -26,6 +26,7 @@ import {
   listRunningProjectRuns,
   readRunFilters,
   reportedRunCount,
+  runFailureSummary,
   runDashboardPath,
   runFilterSearch,
   runStatusBadge,
@@ -174,7 +175,7 @@ function RunRow({ run, href }: { run: ProjectRun; href: string }) {
       <div>
         <p className="text-sm font-medium tabular-nums">{reportedRunCount(run)}</p>
         <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {run.counters.passed} passed · {run.counters.failed} failed · {run.counters.flaky} flaky ·{" "}
+          {run.counters.passed} passed · {runFailureSummary(run.counters)} · {run.counters.flaky} flaky ·{" "}
           {run.counters.skipped} skipped
         </p>
       </div>

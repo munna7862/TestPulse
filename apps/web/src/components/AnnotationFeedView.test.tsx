@@ -80,3 +80,16 @@ it("shows author and edit metadata, and allows navigating only available pages",
   expect(markup).toMatch(/<button[^>]*disabled[^>]*>Next page<\/button>/);
   expect(markup).toContain("<strong>intermittent</strong>");
 });
+
+it("shows the temporary posting item and removes it when the pending state rolls back", () => {
+  const state = { kind: "ready", rows: [item], pageNumber: 1, hasNext: true } as const;
+  const pending = renderToStaticMarkup(
+    <AnnotationFeedView state={state} pendingBody="Optimistic text" navigationDisabled {...navigation} />,
+  );
+  expect(pending).toContain("Optimistic text");
+  expect(pending).toContain("Posting comment");
+  expect(pending).toMatch(/<button[^>]*disabled[^>]*>Next page<\/button>/);
+  const rolledBack = renderToStaticMarkup(<AnnotationFeedView state={state} pendingBody={null} {...navigation} />);
+  expect(rolledBack).not.toContain("Optimistic text");
+  expect(rolledBack).toContain("intermittent");
+});
