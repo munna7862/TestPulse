@@ -54,6 +54,7 @@ async function exercise(mode: "stream" | "offline") {
         GITHUB_RUN_ATTEMPT: "1",
         GITHUB_SHA: "abcdef1",
         GITHUB_REF_NAME: "main",
+        GITHUB_HEAD_REF: "",
         GITHUB_STEP_SUMMARY: "",
         CI: "true",
       },
