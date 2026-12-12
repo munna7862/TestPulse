@@ -61,3 +61,48 @@ export type AnalyticsDailyResponse = z.infer<typeof AnalyticsDailyResponseSchema
 export function analyticsRate(part: number, whole: number): number | null {
   return whole > 0 ? Math.round((part / whole) * 10_000) / 10_000 : null;
 }
+
+export const LeaderboardKindSchema = z.enum(["failing", "slowest", "flakiest"]);
+export type LeaderboardKindName = z.infer<typeof LeaderboardKindSchema>;
+
+/** Leaderboards cover the same inclusive UTC day window as the daily series; `limit` is per board. */
+export const AnalyticsLeaderboardQuerySchema = z
+  .strictObject({
+    from: UtcDaySchema,
+    to: UtcDaySchema,
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .superRefine(({ from, to }, ctx) => {
+    const span = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
+    if (span < 1) ctx.addIssue({ code: "custom", path: ["to"], message: "to must not be before from." });
+    if (span > MAX_ANALYTICS_DAYS) {
+      ctx.addIssue({ code: "custom", path: ["to"], message: `At most ${MAX_ANALYTICS_DAYS} days at once.` });
+    }
+  });
+
+export const LeaderboardEntrySchema = z.strictObject({
+  rank: z.int().min(1),
+  testCaseId: z.uuid(),
+  title: z.string(),
+  resultCount: CountSchema,
+  failedCount: CountSchema,
+  flakyCount: CountSchema,
+  failureRate: RateSchema,
+  avgDurationMs: DurationSchema,
+  lastFailedOn: UtcDaySchema.nullable(),
+  lastFlakyOn: UtcDaySchema.nullable(),
+  flakyScore: CountSchema,
+});
+export type LeaderboardEntry = z.infer<typeof LeaderboardEntrySchema>;
+
+export const AnalyticsLeaderboardResponseSchema = z.strictObject({
+  success: z.literal(true),
+  data: z.strictObject({
+    from: UtcDaySchema,
+    to: UtcDaySchema,
+    failing: z.array(LeaderboardEntrySchema),
+    slowest: z.array(LeaderboardEntrySchema),
+    flakiest: z.array(LeaderboardEntrySchema),
+  }),
+});
+export type AnalyticsLeaderboardResponse = z.infer<typeof AnalyticsLeaderboardResponseSchema>;
