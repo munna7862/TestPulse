@@ -1,6 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Activity, ArrowRight, LayoutDashboard, Terminal } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, StatusBadge } from "@testpulse/ui";
+
+import { publicHomeUrl } from "../lib/public-discovery";
+
+export function generateMetadata(): Metadata {
+  const home = publicHomeUrl();
+  const title = "TestPulse";
+  const description = "Real-time test execution monitoring, collaborative flaky test triage, and quarantine lifecycle.";
+  return {
+    title: { absolute: title },
+    description,
+    ...(home ? { alternates: { canonical: home } } : {}),
+    openGraph: { type: "website", title, description, ...(home ? { url: home } : {}) },
+    twitter: { card: "summary", title, description },
+  };
+}
 
 export default function HomePage() {
   return (
