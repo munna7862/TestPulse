@@ -34,3 +34,8 @@ export function checkLimit(tier: PlanTier, limit: CountedLimit, current: number)
   const max = PLAN_LIMITS[tier][limit];
   return { allowed: max === null || current < max, limit: max };
 }
+
+/** Days of raw run history kept for a project: its own setting, capped by the plan's maximum (master plan §8). */
+export function effectiveRetentionDays(tier: PlanTier, projectRetentionDays: number): number {
+  return Math.min(projectRetentionDays, PLAN_LIMITS[tier].retentionDays);
+}

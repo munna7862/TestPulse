@@ -12,6 +12,7 @@ import {
   type AnalyticsDailyPoint,
   AnalyticsDailyQuerySchema,
   AnalyticsDailyResponseSchema,
+  AnalyticsExportQuerySchema,
   AnalyticsLeaderboardQuerySchema,
   AnalyticsLeaderboardResponseSchema,
   AnalyticsMttrQuerySchema,
@@ -23,6 +24,7 @@ import {
 } from "@testpulse/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { projectIdOf, tenantContextOf } from "../../plugins/tenant-context";
+import { prepareAnalyticsExport } from "./analytics-export.service";
 
 const DAY_MS = 86_400_000;
 
@@ -266,6 +268,20 @@ export function analyticsRoutes(db: PrismaClient): FastifyPluginAsyncZod {
             },
           },
         };
+      },
+    });
+    app.get("/api/v1/projects/:projectId/analytics/export", {
+      schema: { params: ProjectParamsSchema, querystring: AnalyticsExportQuerySchema },
+      handler: async (request, reply) => {
+        const ctx = tenantContextOf(request);
+        const scope = { orgId: ctx.orgId, projectId: projectIdOf(ctx), userId: ctx.userId };
+        const file = await prepareAnalyticsExport(db, scope, request.query);
+        return reply
+          .type(file.contentType)
+          .header("Content-Disposition", `attachment; filename="${file.filename}"`)
+          .header("Cache-Control", "private, no-store")
+          .header("X-Content-Type-Options", "nosniff")
+          .send(file.body);
       },
     });
   };

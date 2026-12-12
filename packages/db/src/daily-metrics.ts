@@ -14,9 +14,10 @@ export type DailyMetricCounts = { projectRows: number; testCaseRows: number };
 /**
  * Rebuilds one project's daily metric rows for one UTC day from the raw runs and results (P08-S01), so running it
  * again gives the same rows and any drift is replaced. A run belongs to the day it finished; running runs are left
- * out. The all-branches row (`branch = '*'`) is written even when nothing finished that day. Run with a tenant
- * transaction: the project join repeats the tenant boundary because raw SQL bypasses model scoping, and a
- * transaction-scoped advisory lock keeps two rebuilds of the same project day from interleaving.
+ * out. The all-branches row (`branch = '*'`) is written even when nothing finished that day. A day whose rows
+ * counted runs that are gone (retention deleted the raw data) is left as it is and reports no rows written. Run
+ * with a tenant transaction: the project join repeats the tenant boundary because raw SQL bypasses model scoping,
+ * and a transaction-scoped advisory lock keeps two rebuilds of the same project day from interleaving.
  */
 export async function recomputeDailyMetrics(
   tx: Pick<TenantDb, "$queryRaw" | "$executeRaw">,
@@ -33,6 +34,21 @@ export async function recomputeDailyMetrics(
   `;
   if (!project) return undefined;
   await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`daily-metrics:${projectId}:${day}`}, 0))) l`;
+
+  // Retention deletes old raw runs but keeps their daily rows; rebuilding such a day from nothing would erase history.
+  const [state] = await tx.$queryRaw<Array<{ hasRuns: boolean; hasMetrics: boolean }>>`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM "TestRun" r
+        WHERE r."projectId" = ${projectId} AND r."status" <> 'RUNNING'
+          AND r."finishedAt" >= ${day}::date AND r."finishedAt" < ${day}::date + 1
+      ) AS "hasRuns",
+      EXISTS (
+        SELECT 1 FROM "ProjectDailyMetric" m
+        WHERE m."projectId" = ${projectId} AND m."date" = ${day}::date AND m."runCount" > 0
+      ) AS "hasMetrics"
+  `;
+  if (state && !state.hasRuns && state.hasMetrics) return { projectRows: 0, testCaseRows: 0 };
 
   await tx.$executeRaw`DELETE FROM "ProjectDailyMetric" WHERE "projectId" = ${projectId} AND "date" = ${day}::date`;
   await tx.$executeRaw`DELETE FROM "TestCaseDailyMetric" WHERE "projectId" = ${projectId} AND "date" = ${day}::date`;
@@ -110,4 +126,34 @@ export async function findDailyMetricProjects(db: PrismaClient, afterId?: string
     orderBy: { id: "asc" },
     take,
   });
+}
+
+export type StaleDailyMetricDay = { projectId: string; orgId: string; day: string };
+
+/**
+ * Job discovery only: project days (today and yesterday, UTC) where a finished run changed after the day's
+ * all-branches row was computed, or the row is missing. Catch-up safe: it compares timestamps rather than reacting
+ * to events, so a sweep that was skipped finds the same days next time. The `[status, lastActivityAt]` index
+ * bounds the scan to recently active runs.
+ */
+export async function findStaleDailyMetricDays(db: PrismaClient, now: Date, take = 20): Promise<StaleDailyMetricDay[]> {
+  const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
+  // A run's last activity is at or before it finished; a day of slack covers long runs that finished yesterday.
+  const activeSince = new Date(since.getTime() - 86_400_000);
+  const rows = await db.$queryRaw<Array<{ projectId: string; orgId: string; day: Date }>>`
+    SELECT r."projectId", p."orgId", r."finishedAt"::date AS "day"
+    FROM "TestRun" r
+    JOIN "Project" p ON p."id" = r."projectId" AND p."deletedAt" IS NULL
+    JOIN "Organization" o ON o."id" = p."orgId" AND o."deletedAt" IS NULL
+    LEFT JOIN "ProjectDailyMetric" m
+      ON m."projectId" = r."projectId" AND m."date" = r."finishedAt"::date AND m."branch" = '*'
+    WHERE r."status" IN ('PASSED', 'FAILED', 'CANCELLED', 'TIMED_OUT')
+      AND r."lastActivityAt" >= ${activeSince}
+      AND r."finishedAt" >= ${since}
+    GROUP BY r."projectId", p."orgId", r."finishedAt"::date
+    HAVING max(r."updatedAt") >= COALESCE(max(m."computedAt"), '-infinity'::timestamp)
+    ORDER BY min(r."updatedAt")
+    LIMIT ${take}
+  `;
+  return rows.map(({ projectId, orgId, day }) => ({ projectId, orgId, day: utcDay(day) }));
 }
