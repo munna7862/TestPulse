@@ -203,7 +203,7 @@
 | FR-SEC-03 | Security headers (API Helmet, web CSP/HSTS) and CORS allow-list | P03-S06 | SC-SEC-005 | Done |
 | FR-SEC-04 | Secret-free logs (redaction) and audit events | P03-S06 | SC-SEC-006, SC-SEC-007 | Done |
 | FR-SEC-05 | Untrusted content rendered safely (titles, stacks, ANSI, comments) | P05-S03, P06-S03 | SC-SEC-008 | Done |
-| FR-SEC-06 | Dependency audit and secret scanning in CI | P02-S05, P10-S04 | SC-SEC-011 | Planned |
+| FR-SEC-06 | Dependency audit and secret scanning in CI | P02-S05, P10-S04 | SC-SEC-011 | Done |
 
 ## UX — Design system, states, accessibility
 
