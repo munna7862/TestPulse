@@ -113,9 +113,9 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-REP-001 | The example Playwright suite runs with the reporter against a local API | Results are queryable **before** the suite finishes; the run completes at the end | I | FR-REP-01 | — |
+| SC-REP-001 | The example Playwright suite runs with the reporter against a local API | Results are queryable **before** the suite finishes; the run completes at the end | I | FR-REP-01 | packages/reporter/test/playwright.acceptance.test.ts, packages/reporter/test/session.test.ts, packages/reporter/test/config.test.ts |
 | SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | packages/reporter/test/vitest.acceptance.test.ts |
-| SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | — |
+| SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | packages/reporter/test/playwright.acceptance.test.ts |
 | SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | `packages/reporter/test/config.test.ts`, `packages/reporter/test/shards.acceptance.test.ts` |
 | SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | packages/reporter/test/ci.test.ts |
 | SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | packages/reporter/test/playwright.acceptance.test.ts, packages/reporter/test/session.test.ts |
@@ -159,7 +159,7 @@
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-DASH-001 | A live run streams 10,000 results | List is virtualized; no main-thread task over 200 ms | P | FR-DASH-01 | — |
-| SC-DASH-002 | A failed result is expanded | Details load on demand, render as text (ANSI stripped), and copy to the clipboard | CT | FR-DASH-01 | — |
+| SC-DASH-002 | A failed result is expanded | Details load on demand, render as text (ANSI stripped), and copy to the clipboard | CT | FR-DASH-01 | apps/web/e2e/run-detail.spec.ts, apps/web/e2e/run-detail-navigation.spec.ts |
 | SC-DASH-003 | Run list filters are set, then the page is reloaded or the URL shared | Filters are restored from the URL | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-004 | A new run starts while the run list is open | It appears at the top; running cards update counters live | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-005 | A test case detail page is opened | Timeline, latest error, duration trend, and breadcrumbs render | E | FR-DASH-03 | apps/web/e2e/run-detail.spec.ts |
@@ -454,5 +454,5 @@
 | SC-DEV-003 | Prettier check (`npm run format:check`) runs across the repository | All matched files adhere to formatting rules without ESLint conflicts | U | FR-DEV-01 | apps/api/test/dev-tooling.test.ts |
 | SC-DEV-004 | TypeScript compiler runs typecheck across all workspaces (`npm run typecheck`) | 0 compiler errors under strict, noUncheckedIndexedAccess, and noImplicitOverride | U | FR-DEV-01 | apps/api/test/dev-tooling.test.ts |
 | SC-DEV-005 | Git commit is created with Husky pre-commit and commit-msg hooks | `lint-staged` auto-fixes staged files and `commitlint` validates conventional commit formats and monorepo scopes | U | FR-DEV-01 | apps/api/test/dev-tooling.test.ts |
-| SC-DEV-006 | Developer opens monorepo in VS Code | Workspace settings and extension recommendations configure auto-formatting on save and recommended tooling | M | FR-DEV-01 | — |
+| SC-DEV-006 | Developer opens monorepo in VS Code | Workspace settings and extension recommendations configure auto-formatting on save and recommended tooling | M | FR-DEV-01 | apps/api/test/dev-tooling.test.ts |
 
