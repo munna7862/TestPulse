@@ -6,7 +6,9 @@ import {
   type Org,
   OrgIdSchema,
   type OrgMember,
+  type OrgUsage,
   type OrgRole,
+  PLAN_LIMITS,
   type PermissionAction,
   rolesAtLeast,
   rolesWithPermission,
@@ -97,6 +99,40 @@ export class OrgService {
     const org = await createTenantDb(this.db, ctx).organization.findFirst({ where: { deletedAt: null } });
     if (!org) throw new OrgError(404, "Organization not found.");
     return toOrg(org, ctx.role);
+  }
+
+  /**
+   * Plan limits and what counts against them now (FR-PLAN-02), read the same way the limits are enforced: the
+   * run counter only for the current UTC month, members plus active invitations, and live projects.
+   */
+  async usage(ctx: TenantRequestContext, now: Date = new Date()): Promise<OrgUsage> {
+    const db = createTenantDb(this.db, ctx);
+    const org = await db.organization.findFirst({
+      where: { deletedAt: null },
+      select: { planTier: true, runQuotaMonth: true, runQuotaCount: true },
+    });
+    if (!org) throw new OrgError(404, "Organization not found.");
+    const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const resetsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const runsUsed = org.runQuotaMonth?.getTime() === periodStart.getTime() ? org.runQuotaCount : 0;
+    const [memberCount, pendingCount, projectCount] = await Promise.all([
+      db.orgMember.count(),
+      db.invitation.count({ where: { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } } }),
+      db.project.count({ where: { deletedAt: null } }),
+    ]);
+    const limits = PLAN_LIMITS[org.planTier];
+    return {
+      planTier: org.planTier,
+      runs: {
+        used: runsUsed,
+        limit: limits.runsPerMonth,
+        periodStart: periodStart.toISOString(),
+        resetsAt: resetsAt.toISOString(),
+      },
+      members: { used: memberCount + pendingCount, limit: limits.membersPerOrg },
+      projects: { used: projectCount, limit: limits.projectsPerOrg },
+      retentionDays: limits.retentionDays,
+    };
   }
 
   /**
