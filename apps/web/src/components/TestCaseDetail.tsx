@@ -11,6 +11,7 @@ import { getTestCase, getTestCaseHistory, testCaseDashboardPath } from "../lib/t
 import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 import { FlakyBadge } from "./FlakyBadge";
 import { OpenQuarantineDialog } from "./OpenQuarantineDialog";
+import { TestCaseLabels } from "./TestCaseLabels";
 import { TestCaseQuarantinePanel } from "./TestCaseQuarantinePanel";
 
 const queryOptions = { retry: false, gcTime: 0 } as const;
@@ -393,7 +394,20 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
           </div>
           <div>
             <dt className="font-medium">Labels</dt>
-            <dd className="break-all">{data.labels.join(", ") || "None"}</dd>
+            <dd>
+              <TestCaseLabels
+                projectId={workspace.project.id}
+                testCaseId={data.id}
+                labels={data.labels}
+                canEdit={can(workspace.project.role, "label.manage")}
+                onSaved={(labels) =>
+                  queryClient.setQueryData<typeof lookup.data>(
+                    summaryKey,
+                    (current) => current && { ...current, data: { ...current.data, labels } },
+                  )
+                }
+              />
+            </dd>
           </div>
           <div>
             <dt className="font-medium">Last seen</dt>
