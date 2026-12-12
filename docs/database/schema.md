@@ -87,6 +87,10 @@ Use the project-scoped `testRun`, `testSuite`, `testCase`, and `testResult` dele
 | `ProjectDailyMetric` | `(projectId, date, branch)` | — | `branch = '*'` row for the all-branches total |
 | `TestCaseDailyMetric` | `(testCaseId, date)` | `(projectId, date)` | |
 
+Daily metric rows (P08-S01) are rebuilt per project and UTC day by `recomputeDailyMetrics` in `packages/db`: a run
+belongs to the day it finished, running runs are left out, and the `'*'` row is written even for an empty day. They
+store counts and the run duration average and p95, not rates, and are not removed by raw-result retention.
+
 Mention event records contain IDs and dates only. The composite annotation foreign key keeps the event in
 the annotation’s project. A pending event is not authorization to contact a recipient: production resolution
 and delivery must use active membership in that project’s workspace.
