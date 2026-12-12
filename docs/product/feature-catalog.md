@@ -154,7 +154,7 @@
 | FR-NOT-03 | Queued templated email with retries and idempotency | P07-S02 | SC-NOT-004, SC-NOT-016, SC-NOT-019 | In progress |
 | FR-NOT-04 | One-click unsubscribe (security emails exempt) | P07-S02 | SC-NOT-005, SC-NOT-017, SC-NOT-018 | In progress |
 | FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021, SC-NOT-022, SC-NOT-023, SC-NOT-024 | In progress |
-| FR-NOT-06 | Digests for noisy events; critical events never delayed | P07-S03 | SC-NOT-007 | Planned |
+| FR-NOT-06 | Digests for noisy events; critical events never delayed | P07-S03 | SC-NOT-007 | In progress |
 | FR-NOT-07 | Quiet hours, volume indicator | — | — | Deferred |
 
 ## GH — GitHub CI reporting
