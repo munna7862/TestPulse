@@ -432,7 +432,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-E2E-001 | **Golden path:** sign up → verify → create org and project → create API key → run the example Playwright suite with the reporter | Results appear live while the suite runs. CI uses a test mailbox; the ≤ 10-minute new-user exercise with hosted email still needs staging verification. | E | FR-ORG-06, FR-REP-01, FR-GTM-02 | apps/web/e2e/reporter-journey.spec.ts |
 | SC-E2E-002 | **Live collaboration:** two browsers (two members) watch the same run | Both show identical live state with no duplicate rows | E | FR-DASH-01, FR-RT-03 | apps/web/e2e/reporter-journey.spec.ts |
-| SC-E2E-003 | **Triage lifecycle:** test detected flaky → quarantined → assigned → commented (seen live by the other user) → SLA warning (fake clock) → resolved | Every step visible to both users; notification received; audit trail complete | E | FR-FLK-05, FR-QUA-01, FR-QUA-02, FR-ANN-05, FR-NOT-02 | — |
+| SC-E2E-003 | **Triage lifecycle:** test detected flaky → quarantined → assigned → commented (seen live by the other user) → SLA warning (fake clock) → resolved | Every step visible to both users; notification received; audit trail complete | E | FR-FLK-05, FR-QUA-01, FR-QUA-02, FR-ANN-05, FR-NOT-02 | `apps/web/e2e/reporter-journey.spec.ts` |
 | SC-E2E-004 | **Invitation:** an Admin invites → the invitee signs up and verifies → accepts | Invitee sees the org's projects with the invited role, and nothing more | E | FR-ORG-07 | apps/web/e2e/invitation-accept.spec.ts |
 | SC-E2E-005 | **Notification delivery:** @mention and SLA escalation | In-app notifications plus emails (test transport), according to preferences | E | FR-NOT-02, FR-NOT-03 | — |
 

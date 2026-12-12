@@ -119,15 +119,15 @@
 | FR-FLK-02 | Same-commit disagreement signal | P06-S01 | SC-FLK-003, SC-FLK-018 | Planned |
 | FR-FLK-03 | Transition heuristic on tracked branches (min samples) | P06-S01 | SC-FLK-004, SC-FLK-005, SC-FLK-006, SC-FLK-007 | Planned |
 | FR-FLK-04 | Decay back to STABLE | P06-S01 | SC-FLK-008 | Planned |
-| FR-FLK-05 | Flaky badge, flaky list endpoint, state-change events only | P06-S01 | SC-FLK-009, SC-FLK-010, SC-FLK-018 | Planned |
+| FR-FLK-05 | Flaky badge, flaky list endpoint, state-change events only | P06-S01 | SC-FLK-009, SC-FLK-010, SC-FLK-018, SC-E2E-003 | Planned |
 | FR-FLK-06 | Per-project detection settings (Admin+) | P06-S01 | SC-FLK-011 | Planned |
 
 ## QUA — Quarantine
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-QUA-01 | Quarantine a test (Member+) with reason and assignee; one open record per test | P06-S02 | SC-QUA-001, SC-QUA-002, SC-QUA-003, SC-QUA-015, SC-QUA-017, SC-QUA-018, SC-QUA-019, SC-QUA-040, SC-QUA-041, SC-QUA-042, SC-QUA-043, SC-QUA-079 | Planned |
-| FR-QUA-02 | State machine transitions with audit trail | P06-S02 | SC-QUA-004, SC-QUA-005, SC-QUA-006, SC-QUA-014, SC-QUA-016, SC-QUA-037, SC-QUA-038, SC-QUA-039, SC-QUA-044, SC-QUA-045, SC-QUA-046, SC-QUA-047, SC-QUA-048, SC-QUA-049, SC-QUA-050, SC-QUA-051, SC-QUA-079 | Planned |
+| FR-QUA-01 | Quarantine a test (Member+) with reason and assignee; one open record per test | P06-S02 | SC-QUA-001, SC-QUA-002, SC-QUA-003, SC-QUA-015, SC-QUA-017, SC-QUA-018, SC-QUA-019, SC-QUA-040, SC-QUA-041, SC-QUA-042, SC-QUA-043, SC-QUA-079, SC-E2E-003 | Planned |
+| FR-QUA-02 | State machine transitions with audit trail | P06-S02 | SC-QUA-004, SC-QUA-005, SC-QUA-006, SC-QUA-014, SC-QUA-016, SC-QUA-037, SC-QUA-038, SC-QUA-039, SC-QUA-044, SC-QUA-045, SC-QUA-046, SC-QUA-047, SC-QUA-048, SC-QUA-049, SC-QUA-050, SC-QUA-051, SC-QUA-079, SC-E2E-003 | Planned |
 | FR-QUA-03 | Quarantine dashboard with filters and timeline | P06-S04 | SC-QUA-007, SC-QUA-052, SC-QUA-053, SC-QUA-054, SC-QUA-055, SC-QUA-056, SC-QUA-057, SC-QUA-058, SC-QUA-068, SC-QUA-069, SC-QUA-077, SC-QUA-078 | Done |
 | FR-QUA-04 | Bulk transitions with per-item results | P06-S04 | SC-QUA-008 | Planned |
 | FR-QUA-05 | SLA markers at 80/100/200% (once each, catch-up safe) | P06-S05 | SC-QUA-009, SC-QUA-010, SC-QUA-011, SC-QUA-070, SC-QUA-071 | Planned |
@@ -150,7 +150,7 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-NOT-01 | Notification router from domain events (dedupe per event+user) | P07-S01 | SC-NOT-001, SC-NOT-002, SC-NOT-008, SC-NOT-009 | In progress |
-| FR-NOT-02 | In-app notification center (unread count, mark read, click-through) | P07-S01 | SC-NOT-003, SC-NOT-010, SC-NOT-011, SC-NOT-012, SC-NOT-013, SC-NOT-014, SC-NOT-015, SC-E2E-005 | In progress |
+| FR-NOT-02 | In-app notification center (unread count, mark read, click-through) | P07-S01 | SC-NOT-003, SC-NOT-010, SC-NOT-011, SC-NOT-012, SC-NOT-013, SC-NOT-014, SC-NOT-015, SC-E2E-005, SC-E2E-003 | In progress |
 | FR-NOT-03 | Queued templated email with retries and idempotency | P07-S02 | SC-NOT-004, SC-NOT-016, SC-NOT-019 | In progress |
 | FR-NOT-04 | One-click unsubscribe (security emails exempt) | P07-S02 | SC-NOT-005, SC-NOT-017, SC-NOT-018 | In progress |
 | FR-NOT-05 | Preferences per project × event × channel; project defaults | P07-S03 | SC-NOT-006, SC-NOT-020, SC-NOT-021, SC-NOT-022, SC-NOT-023, SC-NOT-024 | In progress |

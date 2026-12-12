@@ -9,6 +9,7 @@ import { createVersionedRealtimePublisher } from "../../src/realtime/publisher";
 import { createRealtimeAdapterClient, registerRedisRealtimeGateway } from "../../src/realtime/redis-gateway";
 import { RealtimeTicketStore } from "../../src/realtime/ticket-store";
 import { sweepFlakyStateChanges } from "../../src/queues/flaky-state-delivery";
+import { applyQuarantineSlaMarkers, sweepQuarantineSlaEvents } from "../../src/queues/quarantine-sla";
 import { createQueueClient } from "../../src/queues/registry";
 import { sweepFlakyAnalyses } from "../../src/queues/run-completion";
 import { startWorkers } from "../../src/worker";
@@ -76,21 +77,38 @@ registerRedisRealtimeGateway(app, {
   subscriber: createRealtimeAdapterClient(redisUrl),
   projectAccess: createProjectRoomAccess(db),
 });
-await startWorkers({ log: app.log, redisUrl, db, prefix });
+let workerNow: Date | undefined;
+await startWorkers({ log: app.log, redisUrl, db, prefix, now: () => workerNow ?? new Date() });
 // Only the test parent can request deterministic sweeps on the isolated data;
 // production scheduling and the real BullMQ processors remain unchanged.
 let sweeping = false;
 process.on("message", (message: unknown) => {
-  if (sweeping || !message || typeof message !== "object" || !("kind" in message) || message.kind !== "sweep-flaky")
-    return;
+  if (sweeping || !message || typeof message !== "object" || !("kind" in message)) return;
+  const flaky = message.kind === "sweep-flaky";
+  const sla = message.kind === "sweep-sla";
+  if (!flaky && !sla) return;
+  let sweepAt: Date | undefined;
+  if (sla) {
+    if (!("at" in message) || typeof message.at !== "string") return;
+    const date = new Date(message.at);
+    if (!Number.isFinite(date.getTime()) || date.toISOString() !== message.at) return;
+    sweepAt = date;
+  }
+  const receipt = flaky ? "flaky-sweep" : "sla-sweep";
   sweeping = true;
   void (async () => {
     try {
-      await sweepFlakyAnalyses(db, queueClient);
-      await sweepFlakyStateChanges(db, queueClient);
-      send({ kind: "flaky-sweep", ok: true });
+      if (sweepAt) {
+        workerNow = sweepAt;
+        await applyQuarantineSlaMarkers(db, sweepAt);
+        await sweepQuarantineSlaEvents(db, queueClient);
+      } else {
+        await sweepFlakyAnalyses(db, queueClient);
+        await sweepFlakyStateChanges(db, queueClient);
+      }
+      send({ kind: receipt, ok: true });
     } catch {
-      send({ kind: "flaky-sweep", ok: false });
+      send({ kind: receipt, ok: false });
     } finally {
       sweeping = false;
     }
