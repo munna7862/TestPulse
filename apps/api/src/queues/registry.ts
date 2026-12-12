@@ -55,6 +55,10 @@ export const JOBS = {
     queue: "system",
     schema: z.strictObject({}),
   },
+  "system.retention-sweep": {
+    queue: "system",
+    schema: z.strictObject({}),
+  },
   "flaky-analysis": { queue: "flaky-analysis", schema: RunCompletionJobSchema },
   "run.failed": { queue: "domain-events", schema: RunCompletionJobSchema },
   "run.recovered": { queue: "domain-events", schema: RunCompletionJobSchema },
@@ -108,6 +112,9 @@ export const NOTIFICATION_CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
 export const DAILY_METRICS_SCHEDULER_ID = "system.daily-metrics-reconcile.daily";
 /** 00:15 UTC every day, after the previous UTC day has closed (P08-S01). */
 export const DAILY_METRICS_CRON = "15 0 * * *";
+export const RETENTION_SWEEP_SCHEDULER_ID = "system.retention-sweep.daily";
+/** 00:45 UTC every day, after the nightly metric reconciliation has read the previous day (P04-S06). */
+export const RETENTION_SWEEP_CRON = "45 0 * * *";
 
 export interface QueueClient {
   enqueue<N extends JobName>(name: N, data: JobData<N>, opts?: { jobId?: string; delayMs?: number }): Promise<string>;

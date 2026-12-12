@@ -109,7 +109,7 @@
 | FR-DASH-02 | Run list with summary cards, URL-persisted filters, live inserts | P05-S04 | SC-DASH-003, SC-DASH-004 | In progress |
 | FR-DASH-03 | Test case detail with history timeline and duration trend | P05-S05 | SC-DASH-005 | Done |
 | FR-DASH-04 | Connection status indicator and cold-start ("waking up") state | P05-S02, P05-S06 | SC-DASH-006 | Planned |
-| FR-DASH-05 | Project overview dashboard cards | P06-S05, P08-S02, P08-S03 | SC-DASH-007 | Planned |
+| FR-DASH-05 | Project overview dashboard cards | P06-S05, P08-S02, P08-S03 | SC-DASH-007 | Done |
 
 ## FLK — Flaky detection
 
@@ -173,17 +173,17 @@
 | FR-WH-01 | Webhook CRUD (Admin+), encrypted secret shown once | P07-S05 | SC-WH-001, SC-WH-006 | In progress |
 | FR-WH-02 | Signed delivery (HMAC over timestamp.body) with event filters | P07-S05 | SC-WH-002, SC-WH-005 | In progress |
 | FR-WH-03 | Retries, auto-disable, delivery log, redeliver, test event | P07-S05 | SC-WH-003, SC-WH-004, SC-WH-006 | In progress |
-| FR-WH-04 | SSRF protection | P07-S05 | SC-SEC-009 | Planned |
+| FR-WH-04 | SSRF protection | P07-S05 | SC-SEC-009 | Done |
 
 ## ANL — Analytics
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-ANL-01 | Daily metric aggregation (incremental + nightly reconciliation, backfill) | P08-S01 | SC-ANL-001, SC-ANL-002, SC-ANL-008 | In progress |
+| FR-ANL-01 | Daily metric aggregation (incremental + nightly reconciliation, backfill) | P08-S01 | SC-ANL-001, SC-ANL-002, SC-ANL-007, SC-ANL-008 | In progress |
 | FR-ANL-02 | Pass rate and duration trend charts (accessible, themed) | P08-S02 | SC-ANL-003 | In progress |
 | FR-ANL-03 | Top failing / slowest / flakiest leaderboards | P08-S03 | SC-ANL-004 | In progress |
-| FR-ANL-04 | MTTR trend and branch comparison | P08-S04 | SC-ANL-005 | In progress |
-| FR-ANL-05 | CSV/JSON export (authenticated, streamed, capped) | P08-S04 | SC-ANL-006, SC-SEC-010 | Planned |
+| FR-ANL-04 | MTTR trend and branch comparison | P08-S04 | SC-ANL-005 | Done |
+| FR-ANL-05 | CSV/JSON export (authenticated, streamed, capped) | P08-S04 | SC-ANL-006, SC-SEC-010 | Done |
 | FR-ANL-06 | Public shareable dashboard links | — | — | Deferred |
 
 ## PLAN — Plan limits & retention
@@ -191,8 +191,8 @@
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | FR-PLAN-01 | Project and member limits (`403 PLAN_LIMIT_REACHED` + upgrade modal) | P03-S03, P03-S04 | SC-PLAN-001, SC-PLAN-002, SC-ORG-017 | In progress |
-| FR-PLAN-02 | Usage endpoint and over-quota banner | P04-S06 | SC-PLAN-003 | In progress |
-| FR-PLAN-03 | Retention = min(project setting, plan max), chunked deletion | P04-S06 | SC-PLAN-004 | Planned |
+| FR-PLAN-02 | Usage endpoint and over-quota banner | P04-S06 | SC-PLAN-003 | Done |
+| FR-PLAN-03 | Retention = min(project setting, plan max), chunked deletion | P04-S06 | SC-PLAN-004 | Done |
 
 ## SEC — Cross-cutting security
 
