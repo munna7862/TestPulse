@@ -4,7 +4,7 @@ import type { RealtimePublisher } from "../realtime/publisher";
 import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
 import { pushNotifications } from "../modules/notifications/notification-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
-import { reconcileDailyMetrics } from "./daily-metrics";
+import { reconcileDailyMetrics, refreshDailyMetrics } from "./daily-metrics";
 import { cleanUpReadNotifications } from "./notification-cleanup";
 import { deliverNotificationEmail, sweepNotificationEmails, type NotificationEmailDeps } from "./notification-email";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
@@ -74,6 +74,7 @@ export const processors: ProcessorMap = {
       sweepAnnotationMentionEvents(db, deps.queue),
       sweepQuarantineSlaEvents(db, deps.queue),
       sweepStaleRuns(db, deps.now(), deps.realtime),
+      refreshDailyMetrics(db, deps.now()),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
       ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
       ...(deps.webhooks ? [sweepWebhookDeliveries(db, deps.queue, deps.now())] : []),
