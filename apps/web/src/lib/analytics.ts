@@ -1,4 +1,9 @@
-import { AnalyticsDailyResponseSchema, AnalyticsLeaderboardResponseSchema } from "@testpulse/shared";
+import {
+  AnalyticsBranchResponseSchema,
+  AnalyticsDailyResponseSchema,
+  AnalyticsLeaderboardResponseSchema,
+  AnalyticsMttrResponseSchema,
+} from "@testpulse/shared";
 import { createApiClient } from "./api-client";
 
 const request = createApiClient();
@@ -43,6 +48,68 @@ export function fetchLeaderboards(projectId: string, window: AnalyticsWindow, si
     parseEnvelope: true,
     signal,
   });
+}
+
+export function fetchMttr(projectId: string, window: AnalyticsWindow, signal: AbortSignal) {
+  const query = new URLSearchParams({ from: window.from, to: window.to });
+  return request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/analytics/mttr?${query}`,
+    schema: AnalyticsMttrResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+}
+
+export interface BranchPair {
+  base: string;
+  compare: string;
+}
+
+export function fetchBranchComparison(
+  projectId: string,
+  window: AnalyticsWindow,
+  pair: BranchPair,
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ from: window.from, to: window.to, base: pair.base, compare: pair.compare });
+  return request({
+    path: `/api/v1/projects/${encodeURIComponent(projectId)}/analytics/branches?${query}`,
+    schema: AnalyticsBranchResponseSchema,
+    parseEnvelope: true,
+    signal,
+  });
+}
+
+/** Why a branch pair can't be compared, or null when it can. Mirrors the API's rules. */
+export function branchPairProblem(pair: BranchPair): string | null {
+  const base = pair.base.trim();
+  const compare = pair.compare.trim();
+  if (!base || !compare) return "Enter both branch names.";
+  if (base === "*" || compare === "*") return "Name a branch; * means all branches.";
+  if (base === compare) return "Pick two different branches.";
+  return null;
+}
+
+/** A resolution time as hours under two days (`5.5 h`) and days above (`3.2 d`); an em dash when unknown. */
+export function formatResolution(ms: number | null): string {
+  if (ms === null) return "—";
+  const hours = ms / 3_600_000;
+  return hours < 48 ? `${hours.toFixed(1)} h` : `${(hours / 24).toFixed(1)} d`;
+}
+
+/** A change in a 0–1 share as signed percentage points (`+2.5 pts`); an em dash when unknown. */
+export function formatRateChange(change: number | null): string {
+  if (change === null) return "—";
+  const points = change * 100;
+  const sign = points > 0 ? "+" : points < 0 ? "−" : "";
+  return `${sign}${Math.abs(points).toFixed(1)} pts`;
+}
+
+/** A change in duration, signed (`+1.2 s`, `−850 ms`); an em dash when unknown. */
+export function formatDurationChange(ms: number | null): string {
+  if (ms === null) return "—";
+  const sign = ms > 0 ? "+" : ms < 0 ? "−" : "";
+  return `${sign}${formatDuration(Math.abs(ms))}`;
 }
 
 /** A 0–1 share as a percentage with one decimal, or an em dash when there was nothing to measure. */

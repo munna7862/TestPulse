@@ -4,10 +4,11 @@ import type { RealtimePublisher } from "../realtime/publisher";
 import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
 import { pushNotifications } from "../modules/notifications/notification-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
-import { reconcileDailyMetrics } from "./daily-metrics";
+import { reconcileDailyMetrics, refreshDailyMetrics } from "./daily-metrics";
 import { cleanUpReadNotifications } from "./notification-cleanup";
 import { deliverNotificationEmail, sweepNotificationEmails, type NotificationEmailDeps } from "./notification-email";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
+import { sweepExpiredRuns } from "./retention";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
 import { receiveAnnotationMentionEvent, sweepAnnotationMentionEvents } from "./annotation-mention-delivery";
 import { applyQuarantineSlaMarkers, receiveQuarantineSlaEvent, sweepQuarantineSlaEvents } from "./quarantine-sla";
@@ -74,6 +75,7 @@ export const processors: ProcessorMap = {
       sweepAnnotationMentionEvents(db, deps.queue),
       sweepQuarantineSlaEvents(db, deps.queue),
       sweepStaleRuns(db, deps.now(), deps.realtime),
+      refreshDailyMetrics(db, deps.now()),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
       ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
       ...(deps.webhooks ? [sweepWebhookDeliveries(db, deps.queue, deps.now())] : []),
@@ -88,6 +90,9 @@ export const processors: ProcessorMap = {
   },
   "system.daily-metrics-reconcile": async (_data, deps) => {
     await reconcileDailyMetrics(requireDb(deps), deps.now());
+  },
+  "system.retention-sweep": async (_data, deps) => {
+    await sweepExpiredRuns(requireDb(deps), deps.now());
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
