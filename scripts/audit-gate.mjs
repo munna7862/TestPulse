@@ -6,6 +6,8 @@
 // date. Expired exceptions also fail, so accepted risk cannot rot silently.
 //
 // Usage: node scripts/audit-gate.mjs            (exit 0 = pass, 1 = fail, 2 = could not run audit)
+// Tests (SC-SEC-011) can pass a saved report instead of running npm audit:
+//   node scripts/audit-gate.mjs --report <audit.json> [--exceptions <exceptions.json>] [--today YYYY-MM-DD]
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,6 +15,11 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BLOCKING = new Set(["high", "critical"]);
+
+function option(name) {
+  const index = process.argv.indexOf(name);
+  return index === -1 ? undefined : process.argv[index + 1];
+}
 
 function runAudit() {
   try {
@@ -25,9 +32,11 @@ function runAudit() {
   }
 }
 
-const report = JSON.parse(runAudit());
-const exceptions = JSON.parse(readFileSync(path.join(root, "security", "audit-exceptions.json"), "utf8")).exceptions;
-const today = new Date().toISOString().slice(0, 10);
+const reportPath = option("--report");
+const exceptionsPath = option("--exceptions") ?? path.join(root, "security", "audit-exceptions.json");
+const report = JSON.parse(reportPath ? readFileSync(reportPath, "utf8") : runAudit());
+const exceptions = JSON.parse(readFileSync(exceptionsPath, "utf8")).exceptions;
+const today = option("--today") ?? new Date().toISOString().slice(0, 10);
 
 const findings = [];
 for (const [pkg, vuln] of Object.entries(report.vulnerabilities ?? {})) {
