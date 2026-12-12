@@ -8,6 +8,7 @@ export {
   type DailyMetricCounts,
   type StaleDailyMetricDay,
 } from "./daily-metrics";
+export { readLeaderboard, type LeaderboardKind, type LeaderboardRow } from "./leaderboards";
 export { readQuarantineMetricTotals, type QuarantineMetricTotalsRow } from "./quarantine-metrics";
 export { deleteReadNotificationsBefore } from "./notification-cleanup";
 export { isUnsubscribedFromEmail, unsubscribeFromEmail } from "./email-unsubscribes";
