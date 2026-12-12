@@ -159,7 +159,7 @@ async function countWebhookFailure(
         type: "webhook.disabled",
         title: "A webhook was turned off",
         body: `Deliveries to ${host} failed ${WEBHOOK_DISABLE_AFTER_FAILURES} times in a row. Check the endpoint, then turn the webhook back on.`,
-        linkPath: "/settings/project",
+        linkPath: "/settings/webhooks",
         dedupeKey: `webhook.disabled:${webhook.id}:${now.getTime()}`,
         emailHandledAt: now,
       })),

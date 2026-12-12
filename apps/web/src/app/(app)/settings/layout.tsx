@@ -10,6 +10,7 @@ const settingsLinks = [
   { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/members", label: "Members" },
   { href: "/settings/api-keys", label: "API keys" },
+  { href: "/settings/webhooks", label: "Webhooks" },
 ];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
