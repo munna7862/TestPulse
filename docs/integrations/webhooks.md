@@ -70,6 +70,9 @@ Quarantine reasons, notes and people are never sent. Only active webhooks that s
   the last attempt's status, response code, latency and error. Deliveries are kept for 30 days.
 - `POST …/deliveries/:deliveryId/redeliver` sends a finished delivery again with the same event ID and body.
 
-## Not available yet
+## Settings page
 
-The webhook settings page in the web app is the last step of P07-S05.
+Owners and admins manage webhooks at **Settings → Webhooks**: add an endpoint and pick its events, copy the signing
+secret (shown once, with a verification snippet), turn a webhook off or on, send a test event, rotate the secret,
+delete it, and read its latest 20 deliveries with a **Send again** button for finished ones. Members and viewers see a
+note that only owners and admins can manage webhooks.
