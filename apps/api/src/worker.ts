@@ -19,6 +19,8 @@ import {
   NOTIFICATION_CLEANUP_SCHEDULER_ID,
   DAILY_METRICS_CRON,
   DAILY_METRICS_SCHEDULER_ID,
+  RETENTION_SWEEP_CRON,
+  RETENTION_SWEEP_SCHEDULER_ID,
   PURGE_SWEEP_INTERVAL_MS,
   PURGE_SWEEP_SCHEDULER_ID,
   QUARANTINE_SLA_SWEEP_INTERVAL_MS,
@@ -160,6 +162,11 @@ export async function startWorkers({
               DAILY_METRICS_SCHEDULER_ID,
               { pattern: DAILY_METRICS_CRON, tz: "UTC" },
               { name: "system.daily-metrics-reconcile", data: {} },
+            ),
+            systemQueue.upsertJobScheduler(
+              RETENTION_SWEEP_SCHEDULER_ID,
+              { pattern: RETENTION_SWEEP_CRON, tz: "UTC" },
+              { name: "system.retention-sweep", data: {} },
             ),
           ]
         : []),
