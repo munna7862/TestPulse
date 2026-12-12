@@ -6,7 +6,12 @@ import { pushNotifications } from "../modules/notifications/notification-deliver
 import { analyzeCompletedRun } from "./flaky-analysis";
 import { reconcileDailyMetrics, refreshDailyMetrics } from "./daily-metrics";
 import { cleanUpReadNotifications } from "./notification-cleanup";
-import { deliverNotificationEmail, sweepNotificationEmails, type NotificationEmailDeps } from "./notification-email";
+import {
+  deliverNotificationEmail,
+  sendNotificationDigests,
+  sweepNotificationEmails,
+  type NotificationEmailDeps,
+} from "./notification-email";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
 import { sweepExpiredRuns } from "./retention";
 import { receiveQuarantineLifecycleEvent, sweepQuarantineLifecycleEvents } from "./quarantine-lifecycle-delivery";
@@ -77,7 +82,12 @@ export const processors: ProcessorMap = {
       sweepStaleRuns(db, deps.now(), deps.realtime),
       refreshDailyMetrics(db, deps.now()),
       ...(deps.realtime ? [sweepFlakyStateChanges(db, deps.queue)] : []),
-      ...(deps.notificationEmail ? [sweepNotificationEmails(db, deps.queue, deps.now())] : []),
+      ...(deps.notificationEmail
+        ? [
+            sweepNotificationEmails(db, deps.queue, deps.now()),
+            sendNotificationDigests(db, deps.notificationEmail, deps.now()),
+          ]
+        : []),
       ...(deps.webhooks ? [sweepWebhookDeliveries(db, deps.queue, deps.now())] : []),
     ]);
   },
@@ -105,7 +115,10 @@ export const processors: ProcessorMap = {
     await receiveFlakyStateChange(requireDb(deps), data, deps.now());
   },
   "run.failed": async (data, deps) => {
-    await receiveRunCompletionEvent(requireDb(deps), data, "FAILED", deps.now());
+    await pushNotifications(
+      deps.realtime,
+      await receiveRunCompletionEvent(requireDb(deps), data, "FAILED", deps.now()),
+    );
   },
   "run.recovered": async (data, deps) => {
     await receiveRunCompletionEvent(requireDb(deps), data, "RECOVERED", deps.now());

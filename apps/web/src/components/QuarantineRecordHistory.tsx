@@ -8,6 +8,7 @@ import { quarantineDashboardPath, readProjectQuarantine } from "../lib/quarantin
 import { isRunAccessError, resolveRunProject } from "../lib/run-detail";
 import { testCaseDashboardPath } from "../lib/test-case-detail";
 import { QuarantineAuditEntries, QuarantineRecordSummary } from "./QuarantineRecordView";
+import { QuarantineCaseComments } from "./QuarantineCaseComments";
 
 type Props = { orgSlug: string; projectSlug: string; quarantineId: string };
 const queryOptions = { gcTime: 0, retry: false } as const;
@@ -33,14 +34,16 @@ function Retry({ retry }: { retry: () => void }) {
 function RecordPages({ orgSlug, projectSlug, quarantineId, projectId }: Props & { projectId: string }) {
   const scope = useId();
   const auditHeading = useId();
+  const [denied, setDenied] = useState(false);
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors.at(-1) ?? null;
   const detail = useQuery({
     ...queryOptions,
+    enabled: !denied,
     queryKey: ["quarantine-history", scope, projectId, quarantineId, cursor],
     queryFn: ({ signal }) => readProjectQuarantine(projectId, quarantineId, cursor, signal),
   });
-  if (isRunAccessError(detail.error)) return <Unavailable />;
+  if (denied || isRunAccessError(detail.error)) return <Unavailable />;
   const next = detail.isSuccess ? detail.data.meta.cursor : null;
   const newer = cursors.length > 1;
   const older = Boolean(next && !cursors.includes(next));
@@ -64,6 +67,13 @@ function RecordPages({ orgSlug, projectSlug, quarantineId, projectId }: Props & 
           )}
           <QuarantineRecordSummary record={detail.data.data} />
           <QuarantineAuditEntries transitions={detail.data.data.transitions} labelledBy={auditHeading} />
+          <QuarantineCaseComments
+            key={detail.data.data.testCaseId}
+            projectId={projectId}
+            quarantineId={quarantineId}
+            testCaseId={detail.data.data.testCaseId}
+            deny={() => setDenied(true)}
+          />
         </>
       )}
       {(newer || older) && (

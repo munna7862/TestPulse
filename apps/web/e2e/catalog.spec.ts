@@ -83,8 +83,8 @@ test.describe("Design System & App Shell E2E Suite", () => {
     await expect(page.getByRole("navigation", { name: "Main Navigation" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test Runs");
 
-    // Connection status pill
-    await expect(page.getByText("Live", { exact: true })).toBeVisible();
+    // The connection pill reflects a real live connection, so it stays hidden while no project view is watching.
+    await expect(page.getByRole("banner").getByText("Live", { exact: true })).toHaveCount(0);
 
     // Run Axe scan on App Shell
     const axeResults = await new AxeBuilder({ page }).analyze();
