@@ -12,6 +12,7 @@ import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 import { FlakyBadge } from "./FlakyBadge";
 import { OpenQuarantineDialog } from "./OpenQuarantineDialog";
 import { TestCaseQuarantinePanel } from "./TestCaseQuarantinePanel";
+import { CaseAnnotationPanel } from "./TestCaseAnnotations";
 
 const queryOptions = { retry: false, gcTime: 0 } as const;
 const link = "font-medium text-primary-link hover:underline";
@@ -458,6 +459,15 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
             />
           )
         }
+      />
+      <CaseAnnotationPanel
+        key={JSON.stringify([scope, workspace.org.id, data.projectId, data.id])}
+        scope={scope}
+        orgId={workspace.org.id}
+        projectId={data.projectId}
+        testCaseId={data.id}
+        role={workspace.project.role}
+        deny={child.deny}
       />
       <History {...child} />
       <Failure {...child} />

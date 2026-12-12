@@ -139,11 +139,11 @@
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-ANN-01 | Comments on test cases (create/edit/delete own; Admin+ delete any) | P06-S03 | SC-ANN-001, SC-ANN-002 | Planned |
-| FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008 | Planned |
-| FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016, SC-ANN-017, SC-ANN-018 | Planned |
+| FR-ANN-01 | Comments on test cases (create/edit/delete own; Admin+ delete any) | P06-S03 | SC-ANN-001, SC-ANN-002, SC-ANN-019, SC-ANN-020, SC-ANN-021 | Planned |
+| FR-ANN-02 | Sanitized restricted Markdown | P06-S03 | SC-SEC-008, SC-ANN-019 | Planned |
+| FR-ANN-03 | @mentions of org members → domain event | P06-S03 | SC-ANN-003, SC-ANN-004, SC-ANN-014, SC-ANN-015, SC-ANN-016, SC-ANN-017, SC-ANN-018, SC-ANN-020 | Planned |
 | FR-ANN-04 | User labels on test cases | P06-S03 | SC-ANN-005 | In progress |
-| FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003 | Planned |
+| FR-ANN-05 | Real-time sync with optimistic UI | P06-S03 | SC-ANN-006, SC-E2E-003, SC-ANN-020 | Planned |
 
 ## NOT — Notifications
 
