@@ -11,6 +11,7 @@ import { getTestCase, getTestCaseHistory, testCaseDashboardPath } from "../lib/t
 import { useProjectFlakyRealtime } from "../lib/use-project-flaky-realtime";
 import { FlakyBadge } from "./FlakyBadge";
 import { OpenQuarantineDialog } from "./OpenQuarantineDialog";
+import { CaseAnnotationPanel } from "./TestCaseAnnotations";
 import { TestCaseLabels } from "./TestCaseLabels";
 import { TestCaseQuarantinePanel } from "./TestCaseQuarantinePanel";
 
@@ -472,6 +473,15 @@ function CaseLookup({ orgSlug, projectSlug, testCaseId, retry }: Slugs & { testC
             />
           )
         }
+      />
+      <CaseAnnotationPanel
+        key={JSON.stringify([scope, workspace.org.id, data.projectId, data.id])}
+        scope={scope}
+        orgId={workspace.org.id}
+        projectId={data.projectId}
+        testCaseId={data.id}
+        role={workspace.project.role}
+        deny={child.deny}
       />
       <History {...child} />
       <Failure {...child} />
