@@ -177,3 +177,21 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+/*
+ * FR-UX-05: with "reduce motion" on, animations and transitions finish at once. Pulsing skeletons and status dots stand
+ * still, and smooth scrolling jumps. A very short duration (not "none") still fires animationend/transitionend, so any
+ * code that waits for those events keeps working.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

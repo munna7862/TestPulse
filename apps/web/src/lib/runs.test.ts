@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { isReversedRunRange, projectRunsPath, readRunFilters, runFilterSearch, runningProjectRunsPath } from "./runs";
+import {
+  isReversedRunRange,
+  projectRunsPath,
+  readRunFilters,
+  runFailureSummary,
+  runFilterSearch,
+  runningProjectRunsPath,
+} from "./runs";
 
 it("[SC-DASH-003] round-trips URL filters and sends inclusive UTC dates and the cursor to the run API", () => {
   const search = new URLSearchParams({ status: "failed", branch: "release/web", from: "2026-12-01", to: "2026-12-05" });
@@ -32,4 +39,11 @@ it("[SC-DASH-004] uses an independent bounded running query for the active proje
   const url = new URL(runningProjectRunsPath("project/one"), "https://example.test");
   expect(url.pathname).toBe("/api/v1/projects/project%2Fone/runs");
   expect(Object.fromEntries(url.searchParams)).toEqual({ status: "RUNNING", limit: "3" });
+});
+
+it("[SC-QUA-013] shows failures of quarantined tests apart from new failures", () => {
+  expect(runFailureSummary({ failed: 3, quarantinedFailed: 2 })).toBe("1 new, 2 known (quarantined)");
+  expect(runFailureSummary({ failed: 2, quarantinedFailed: 2 })).toBe("0 new, 2 known (quarantined)");
+  expect(runFailureSummary({ failed: 4, quarantinedFailed: 0 })).toBe("4 failed");
+  expect(runFailureSummary({ failed: 1, quarantinedFailed: 5 })).toBe("0 new, 1 known (quarantined)");
 });
