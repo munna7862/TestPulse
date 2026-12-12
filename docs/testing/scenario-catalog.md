@@ -198,7 +198,7 @@
 | SC-QUA-004 | Every valid transition in master plan §5 / Phase 06 | Returns the expected from/to status and normalized transition text | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-005 | Invalid transitions (closed → INVESTIGATING, resolve without a note, dismiss without a reason) | Rejected with a specific error code; no change | U | FR-QUA-02 | `packages/shared/src/quarantine/transition.acceptance.test.ts` |
 | SC-QUA-006 | A test is re-quarantined after a RESOLVED record | A new record is created; the old one is untouched | I | FR-QUA-02 | `apps/api/test/quarantine/change-quarantine.acceptance.test.ts` |
-| SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and comments | E | FR-QUA-03 | — |
+| SC-QUA-007 | The quarantine dashboard is filtered by status, assignee, overdue, and escalated | Correct rows; filters persisted in the URL; timeline shows transitions and case-wide comments | E | FR-QUA-03 | `apps/web/e2e/run-detail.spec.ts`, `apps/web/e2e/quarantine-comments.spec.ts` |
 | SC-QUA-008 | A bulk resolve of 10 items, 2 of which are invalid | 8 succeed; API returns 2 item failures with reasons | I | FR-QUA-04 | `apps/api/test/quarantine/quarantine-bulk-route.acceptance.test.ts` |
 | SC-QUA-009 | Fake clock passes 80%, 100%, and 200% of the SLA | `warnedAt` / `escalatedAt` / `overdueFlaggedAt` set, and each matching domain event enqueued exactly once | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts`, `packages/shared/src/quarantine/sla.acceptance.test.ts` |
 | SC-QUA-010 | The SLA job is retried or runs concurrently | No duplicate markers or events | I | FR-QUA-05 | `apps/api/test/quarantine/quarantine-sla.acceptance.test.ts` |
@@ -268,6 +268,8 @@
 | SC-QUA-074 | The dashboard client reads quarantine metrics and formats means and rates | Encoded project path; durations in words and whole percentages; a dash when there is no data | U | FR-QUA-06 | `apps/web/src/lib/quarantines.test.ts` |
 | SC-QUA-075 | A Viewer opens the quarantine dashboard for a project with and without resolved quarantines | Health strip shows counts, mean time to resolve and rates; no data shows dashes, never 0; no axe violations in light or dark | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-076 | The health read fails, then project access is lost | Lists stay usable with a retry for the strip; lost access hides the project and its numbers | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
+| SC-QUA-077 | Case comments are loading, mismatched, or a paged cursor disappears | Mismatched comments are hidden, retry works and stale cursors return to the latest page | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
+| SC-QUA-078 | Access to case comments is lost while paging on quarantine history | All record and comment data and case links are hidden | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
 
 ## ANN — Annotations
 
