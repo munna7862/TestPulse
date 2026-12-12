@@ -7,6 +7,8 @@ import { OnboardingChecklist } from "../../../components/OnboardingChecklist";
 import { ProjectRunList, RunListLoading } from "../../../components/ProjectRunList";
 import { analyticsDashboardPath } from "../../../lib/analytics";
 import { flakyTestsDashboardPath } from "../../../lib/flaky-tests";
+import { projectOverviewPath } from "../../../lib/project-overview";
+import { testCasesDashboardPath } from "../../../lib/test-cases";
 import { quarantineDashboardPath } from "../../../lib/quarantines";
 import { getOnboardingStep } from "../../../lib/workspace";
 import { useWorkspace } from "../../../providers/WorkspaceProvider";
@@ -50,6 +52,13 @@ export default function RunsPage() {
           >
             <Link
               className="hover:underline"
+              href={projectOverviewPath(activeOrg.slug, activeProject.slug)}
+              prefetch={false}
+            >
+              Project overview
+            </Link>
+            <Link
+              className="hover:underline"
               href={flakyTestsDashboardPath(activeOrg.slug, activeProject.slug)}
               prefetch={false}
             >
@@ -61,6 +70,13 @@ export default function RunsPage() {
               prefetch={false}
             >
               View quarantines
+            </Link>
+            <Link
+              className="hover:underline"
+              href={testCasesDashboardPath(activeOrg.slug, activeProject.slug)}
+              prefetch={false}
+            >
+              Search test cases
             </Link>
             <Link
               className="hover:underline"

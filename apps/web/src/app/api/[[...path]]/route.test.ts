@@ -73,3 +73,26 @@ it.each([
     expect(headers.has(WEB_PROXY_SECRET_HEADER)).toBe(false);
   },
 );
+
+it("[SC-DASH-006] asks the browser to retry when the API is slow to start, but not when it refuses the connection", async () => {
+  vi.stubEnv("API_INTERNAL_URL", "http://127.0.0.1:4000");
+  const timeout = Object.assign(new Error("The operation timed out."), { name: "TimeoutError" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockRejectedValueOnce(timeout).mockRejectedValueOnce(new TypeError("fetch failed")),
+  );
+  const request = () => new NextRequest("https://web.example.com/api/v1/orgs");
+
+  const starting = await GET(request());
+  expect(starting.status).toBe(504);
+  expect(starting.headers.get("retry-after")).toBe("5");
+  await expect(starting.json()).resolves.toEqual({
+    success: false,
+    error: { code: "SERVICE_UNAVAILABLE", message: "The API is starting up." },
+  });
+
+  const refused = await GET(request());
+  expect(refused.status).toBe(502);
+  expect(refused.headers.has("retry-after")).toBe(false);
+  await expect(refused.json()).resolves.toMatchObject({ error: { code: "SERVICE_UNAVAILABLE" } });
+});
