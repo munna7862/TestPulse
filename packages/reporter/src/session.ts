@@ -19,7 +19,7 @@ const deliveryWarning = "[TestPulse] Result delivery failed or was incomplete.";
 const maxResponseBytes = 16_384;
 const maxSummaryBytes = 1_000_000;
 
-async function readJson(response: Response, limit = maxResponseBytes): Promise<unknown> {
+export async function readJson(response: Response, limit = maxResponseBytes): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing ingestion response");
   const chunks: Uint8Array[] = [];
