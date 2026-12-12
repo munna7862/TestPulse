@@ -77,3 +77,25 @@ it("[SC-REP-006] stops on a quota response without retrying or reading test text
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(warn.mock.calls).toEqual([["[TestPulse] Result delivery failed or was incomplete."]]);
 });
+
+it.each([
+  { failure: "unreachable", attempts: 3, respond: () => Promise.reject(new TypeError("fetch failed")) },
+  { failure: "500", attempts: 3, respond: async () => new Response("private stack", { status: 500 }) },
+  {
+    failure: "429",
+    attempts: 3,
+    respond: async () => new Response(null, { status: 429, headers: { "retry-after": "0" } }),
+  },
+  { failure: "401", attempts: 1, respond: async () => Response.json({ success: false }, { status: 401 }) },
+])("[SC-REP-006] finishes with one warning and no run when the API is $failure", async ({ attempts, respond }) => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const fetch = vi.fn<typeof globalThis.fetch>(respond);
+  vi.stubGlobal("fetch", fetch);
+  const session = new ReporterSession(config, playwrightRun({}, {}, null, 1, "1.63.0"));
+  session.add({ filePath: "a.spec.ts", titlePath: ["a"], status: "failed", retryCount: 0, durationMs: 1 });
+
+  await expect(session.finish("failed")).resolves.toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(attempts);
+  expect(fetch.mock.calls.every(([url]) => url === endpoint)).toBe(true);
+  expect(warn.mock.calls).toEqual([["[TestPulse] Result delivery failed or was incomplete."]]);
+});
