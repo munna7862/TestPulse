@@ -175,6 +175,53 @@ test("[SC-DASH-002] opens a run from history and loads failure text on demand", 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("[SC-SEC-008] renders hostile test titles, error messages and stack traces as inert text", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await mockWorkspace(page);
+  const hostileTitle = '<img src="x" onerror="window.__hostile = 1"> javascript:alert(1)';
+  const hostileMessage = "<script>window.__hostile = 2</script> Expected <b>ok</b>";
+  const hostileStack = 'at <a href="javascript:alert(3)">open</a> (tests/hostile.spec.ts:1:1)';
+  const failed = result("hostile-result", hostileTitle, "FAILED");
+  await page.route(/\/api\/v1\/projects\/[^/]+\/runs\/12\?/, (route) => route.fulfill({ json: ok(run) }));
+  await page.route(
+    (url) => url.pathname === resultsApi,
+    (route) => route.fulfill({ json: paged([failed]) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi + "/" + failed.id,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...failed,
+          errorMessage: ansi + "[31m" + hostileMessage + ansi + "[0m",
+          stackTrace: ansi + "[2m" + hostileStack + ansi + "[22m",
+        }),
+      }),
+  );
+
+  await page.goto(runPath);
+  await expect(page.getByRole("heading", { name: "Run #12" })).toBeVisible();
+  await expect(page.getByText(hostileTitle, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show error for " + hostileTitle }).click();
+  await expect(page.getByText(hostileMessage, { exact: true })).toBeVisible();
+  await expect(page.getByText(hostileStack, { exact: true })).toBeVisible();
+
+  await expect(page.locator('img[src="x"]')).toHaveCount(0);
+  await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
+  const rendered = await page.evaluate(() => ({
+    hostile: (window as unknown as { __hostile?: number }).__hostile,
+    injectedScripts: [...document.scripts].filter((script) => script.textContent.includes("__hostile")).length,
+    boldOk: [...document.querySelectorAll("b")].filter((node) => node.textContent === "ok").length,
+    escapes: document.body.innerText.includes(String.fromCharCode(27)),
+  }));
+  expect(rendered).toEqual({ hostile: undefined, injectedScripts: 0, boldOk: 0, escapes: false });
+  expect(dialogs).toEqual([]);
+});
+
 test("[SC-DASH-002] resolves shared URLs independently of the default project and handles missing or empty runs", async ({
   page,
 }) => {
@@ -411,6 +458,63 @@ test("[SC-DASH-005] follows a run result to scoped test history, trend, and lazy
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await history.getByRole("link", { name: "Run #12" }).click();
   await expect(page.getByRole("heading", { name: "Run #12" })).toBeVisible();
+});
+
+test("[SC-SEC-008] renders hostile test case titles, suites, tags and latest failure as inert text", async ({
+  page,
+}) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await mockWorkspace(page);
+  const hostileTitle = '<img src="x" onerror="window.__hostile = 1"> javascript:alert(1)';
+  const hostileSuite = "<script>window.__hostile = 2</script>";
+  const hostileTag = '@<b onclick="window.__hostile = 3">tag</b>';
+  const hostileMessage = 'Expected <a href="javascript:alert(4)">total</a>';
+  const hostileResult = { ...caseResult, title: hostileTitle, titlePath: ["Checkout", hostileTitle] };
+  await page.route(
+    (url) => url.pathname === caseApi,
+    (route) =>
+      route.fulfill({
+        json: ok({
+          ...caseInfo,
+          title: hostileTitle,
+          titlePath: hostileResult.titlePath,
+          suite: { name: hostileSuite, filePath: "tests/<svg onload=alert(5)>.spec.ts" },
+          tags: [hostileTag],
+        }),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === caseApi + "/history",
+    (route) => route.fulfill({ json: ok(caseHistory) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi + "/" + caseResult.id,
+    (route) =>
+      route.fulfill({
+        json: ok({ ...hostileResult, errorMessage: ansi + "[31m" + hostileMessage + ansi + "[0m", stackTrace: stack }),
+      }),
+  );
+
+  await page.goto(casePath);
+  await expect(page.getByRole("heading", { name: hostileTitle })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Test case breadcrumb" })).toContainText(hostileSuite);
+  await expect(page.getByText(hostileTag, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Show latest failure" }).press("Enter");
+  await expect(page.getByText(hostileMessage, { exact: true })).toBeVisible();
+
+  await expect(page.locator('img[src="x"], svg[onload], b[onclick]')).toHaveCount(0);
+  await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
+  const rendered = await page.evaluate(() => ({
+    hostile: (window as unknown as { __hostile?: number }).__hostile,
+    injectedScripts: [...document.scripts].filter((script) => script.textContent.includes("__hostile")).length,
+    escapes: document.body.innerText.includes(String.fromCharCode(27)),
+  }));
+  expect(rendered).toEqual({ hostile: undefined, injectedScripts: 0, escapes: false });
+  expect(dialogs).toEqual([]);
 });
 
 test("[SC-DASH-005] retries history, preserves an empty case and hides protected content when access is denied", async ({

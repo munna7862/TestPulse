@@ -252,3 +252,36 @@ test("[SC-FLK-009] updates the current case score without reloading its executio
   await expect(page.getByText("Score 93/100", { exact: true })).toBeVisible();
   expect(historyReads).toBe(before);
 });
+
+test("[SC-SEC-008] shows hostile titles, suites and file paths in the flaky list as inert text", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await mockWorkspace(page);
+  const hostileTitle = '<img src="x" onerror="window.__hostile = 1"> javascript:alert(1)';
+  const hostileSuite = {
+    id: suiteId,
+    name: "<script>window.__hostile = 2</script>",
+    filePath: "tests/<svg onload=alert(3)>.ts",
+  };
+  await page.route("**/api/v1/projects/*/flaky-tests**", (route) =>
+    route.fulfill({ json: pageResponse([{ ...ranked(caseId, hostileTitle, 91, "FLAKY"), suite: hostileSuite }]) }),
+  );
+  await page.goto(path);
+  await expect(page.getByRole("link", { name: hostileTitle })).toHaveAttribute(
+    "href",
+    `/o/example/p/api/tests/${caseId}`,
+  );
+  await expect(page.getByText(`${hostileSuite.name} · ${hostileSuite.filePath}`, { exact: true })).toBeVisible();
+
+  await expect(page.locator('img[src="x"], svg[onload], b[onclick]')).toHaveCount(0);
+  await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
+  const rendered = await page.evaluate(() => ({
+    hostile: (window as unknown as { __hostile?: number }).__hostile,
+    injectedScripts: [...document.scripts].filter((script) => script.textContent.includes("__hostile")).length,
+  }));
+  expect(rendered).toEqual({ hostile: undefined, injectedScripts: 0 });
+  expect(dialogs).toEqual([]);
+});

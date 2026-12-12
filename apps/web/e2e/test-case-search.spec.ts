@@ -141,3 +141,46 @@ test("[SC-QRY-006] says when no test case matches the filters", async ({ page })
   await page.goto("/o/example/p/api/tests?label=missing");
   await expect(page.getByText("No test cases match these filters.")).toBeVisible();
 });
+
+test("[SC-SEC-008] shows hostile titles, suites and labels in test case search as inert text", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await mockWorkspace(page);
+  const hostileTitle = '<img src="x" onerror="window.__hostile = 1"> javascript:alert(1)';
+  const hostileSuite = {
+    id: suiteId,
+    name: "<script>window.__hostile = 2</script>",
+    filePath: "tests/<svg onload=alert(3)>.ts",
+  };
+  const hostileLabel = '<b onclick="window.__hostile = 4">team</b>';
+  await page.route(`**/api/v1/projects/${projectId}/test-cases**`, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [testCase(1, hostileTitle, { suite: hostileSuite, labels: [hostileLabel] })],
+        meta: { cursor: null, limit: 25 },
+      },
+    }),
+  );
+  await page.goto("/o/example/p/api/tests");
+  await expect(page.getByRole("link", { name: hostileTitle })).toHaveAttribute(
+    "href",
+    `/o/example/p/api/tests/${caseId(1)}`,
+  );
+  await expect(
+    page.getByText(`${hostileSuite.name} · ${hostileSuite.filePath} · chromium`, { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(`Labels: ${hostileLabel}`, { exact: true })).toBeVisible();
+
+  await expect(page.locator('img[src="x"], svg[onload], b[onclick]')).toHaveCount(0);
+  await expect(page.locator('a[href^="javascript:" i]')).toHaveCount(0);
+  const rendered = await page.evaluate(() => ({
+    hostile: (window as unknown as { __hostile?: number }).__hostile,
+    injectedScripts: [...document.scripts].filter((script) => script.textContent.includes("__hostile")).length,
+  }));
+  expect(rendered).toEqual({ hostile: undefined, injectedScripts: 0 });
+  expect(dialogs).toEqual([]);
+});
