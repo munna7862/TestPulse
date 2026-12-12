@@ -1,6 +1,7 @@
 import {
   createTenantDb,
   findDailyMetricProjects,
+  findStaleDailyMetricDays,
   recomputeDailyMetrics,
   type PrismaClient,
   utcDay,
@@ -91,4 +92,16 @@ export function parseBackfillArgs(argv: string[]): BackfillRequest {
   }
   const days = utcDaysBetween(from, to);
   return orgId && projectId ? { days, target: { orgId, projectId } } : { days };
+}
+
+/**
+ * Incremental update, run inside the minute sweep: rebuilds today's (and, just after midnight, yesterday's) rows
+ * for projects with a run that finished or changed since those rows were computed. Bounded per tick.
+ */
+export async function refreshDailyMetrics(base: PrismaClient, now: Date, take = 20): Promise<number> {
+  let rebuilt = 0;
+  for (const { orgId, projectId, day } of await findStaleDailyMetricDays(base, now, take)) {
+    rebuilt += await rebuildProject(base, { orgId, projectId }, [day]);
+  }
+  return rebuilt;
 }

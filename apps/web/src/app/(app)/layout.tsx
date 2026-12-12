@@ -4,6 +4,7 @@ import * as React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppSidebar } from "../../components/AppSidebar";
 import { AppHeader } from "../../components/AppHeader";
+import { QuotaBanner } from "../../components/QuotaBanner";
 import { CreateOrgDialog, CreateProjectDialog } from "../../components/WorkspaceDialogs";
 import { WorkspaceProvider } from "../../providers/WorkspaceProvider";
 
@@ -22,7 +23,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex flex-1 flex-col overflow-hidden">
             <AppHeader onMobileMenuToggle={() => setMobileMenuOpen(true)} />
             <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-              <div className="mx-auto max-w-7xl">{children}</div>
+              <div className="mx-auto max-w-7xl">
+                <QuotaBanner />
+                {children}
+              </div>
             </main>
           </div>
         </div>
