@@ -100,6 +100,7 @@ Consumers (Phase 07): notification router → Notification rows + notification:n
 | Stale-run reaper | every minute, inside the run-completion sweep | `status = RUNNING AND lastActivityAt < now − 30 min`, 50 per tick, oldest first | P04-S06 |
 | Retention | daily 02:00 | `createdAt < now − effectiveRetention` (chunked) | P04-S06 |
 | SLA monitor | every 15 min | `open AND slaDueAt-based thresholds AND marker IS NULL` | P06-S05 |
+| Daily metric refresh | every minute, inside the run-completion sweep | today's and yesterday's project days whose `*` row is older than a finished run's `updatedAt`, 20 per tick | P08-S01 |
 | Aggregation reconciliation | daily 00:15 (cron, UTC) | the previous UTC day for every live project, rebuilt from raw runs (`npm run backfill:daily-metrics -w @testpulse/api -- --from … --to …` rebuilds any range) | P08-S01 |
 | Digest sender | hourly / daily | pending digest items | P07-S03 |
 | Notification cleanup | daily | read notifications older than 90 days | P07-S01 |

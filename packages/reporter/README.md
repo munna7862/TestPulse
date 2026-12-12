@@ -14,11 +14,28 @@ export default defineConfig({
 
 Set `TESTPULSE_API_KEY` to a project ingestion key through your CI secret store. Set `TESTPULSE_API_URL` to an HTTPS API origin. For local development, a loopback address such as `http://localhost:4000` also works. The reporter disables itself when either setting is missing or `TESTPULSE_DISABLED=1`.
 
-GitHub Actions runs derive their ID from the run ID and attempt number. Playwright shards in that run share it. For other sharded CI runs, set `TESTPULSE_RUN_ID` to the same unique value on every shard. Independent runs without an ID get a random identifier.
+The reporter reads the branch, commit SHA, CI link and a run ID that every shard shares from the CI it runs in:
+
+| CI | Detected by | Run ID | Link |
+| --- | --- | --- | --- |
+| GitHub Actions | `GITHUB_ACTIONS=true` | `github:<run id>:<attempt>` | The workflow run |
+| GitLab CI | `GITLAB_CI=true` | `gitlab:<pipeline id>` | The pipeline |
+| Jenkins | `JENKINS_URL` and `BUILD_NUMBER` | `jenkins:<job name>:<build number>` | The build |
+| CircleCI | `CIRCLECI=true` | `circleci:<workflow id>` | The job |
+
+Any other CI (`CI` set) reports as `other` with branch `local`. To merge shards there, set `TESTPULSE_RUN_ID` to the same unique value on every shard; it also overrides a detected run ID. Independent runs without an ID get a random identifier.
 
 The reporter sends final test outcomes, including flaky tests and retry counts. Test paths are relative to the directory containing the Playwright config file. Set the `repositoryRoot` reporter option to the checkout root if your config lives in a subdirectory.
 
 A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.
+
+## Quarantine mode
+
+By default quarantine is advisory: a failing quarantined test still fails the job, exactly as without TestPulse. To let quarantine unblock CI, set the `quarantineMode: "non-blocking"` reporter option or `TESTPULSE_QUARANTINE_MODE=non-blocking`. The reporter then reads the project's open quarantines once at run start, and if every failure in the run belongs to a quarantined test, it marks the run as passed in Playwright and prints a line saying so. Any other failure, an error outside a test, or an unreadable quarantine list keeps the run failed. TestPulse still stores every failure as failed. Vitest is not supported.
+
+## Error text and secrets
+
+Titles and error output are cut to the API limits (title 1 KB, error message 4 KB, stack trace 32 KB) and ANSI color codes are removed. To replace common secret patterns in error messages and stack traces with `[REDACTED]` before they leave CI, set the `redactSecrets: true` reporter option or `TESTPULSE_REDACT_SECRETS=1`. It covers GitHub, GitLab, npm, Slack, Stripe, AWS and TestPulse keys, JWTs, `Bearer`/`Basic` header values and passwords in URLs. It is a safety net, not a guarantee, so keep secrets out of test output where you can.
 
 ## GitHub job summary
 

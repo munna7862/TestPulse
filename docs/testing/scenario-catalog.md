@@ -117,13 +117,13 @@
 | SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | — |
 | SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | — |
 | SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | — |
-| SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | — |
+| SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | packages/reporter/test/ci.test.ts |
 | SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | — |
 | SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | — |
 | SC-REP-008 | `TESTPULSE_DISABLED=1`, or no API key is configured | Reporter no-ops with a single info message | U | FR-REP-06 | packages/reporter/test/config.test.ts, packages/reporter/test/playwright.acceptance.test.ts |
-| SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | — |
-| SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | — |
-| SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | — |
+| SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | packages/reporter/test/sanitize.test.ts |
+| SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
+| SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
 | SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | — |
 
 ## QRY — Query APIs
@@ -163,7 +163,7 @@
 | SC-DASH-004 | A new run starts while the run list is open | It appears at the top; running cards update counters live | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-005 | A test case detail page is opened | Timeline, latest error, duration trend, and breadcrumbs render | E | FR-DASH-03 | apps/web/e2e/run-detail.spec.ts |
 | SC-DASH-006 | The API is cold-starting (slow or 503 on the first call) | "Waking up the server…" state, then data; never an error page | CT | FR-DASH-04 | — |
-| SC-DASH-007 | The project dashboard is opened with seeded data | Pass rate, quarantine health, and flakiest-test cards show correct values | E | FR-DASH-05 | — |
+| SC-DASH-007 | The project dashboard is opened with seeded data | Pass rate, quarantine health, and flakiest-test cards show correct values | E | FR-DASH-05 | apps/web/src/lib/project-overview.test.ts, apps/web/e2e/project-overview.spec.ts |
 
 ## FLK — Flaky detection (pure algorithm unless noted)
 
@@ -346,11 +346,12 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-ANL-001 | A seeded dataset including empty days is aggregated | Pre-computed metrics equal raw-data calculations | I | FR-ANL-01 | packages/db/test/daily-metrics.acceptance.test.ts |
 | SC-ANL-002 | Backfill runs twice; incremental rows are deliberately corrupted, then reconciliation runs | Same rows after both backfills; reconciliation fixes the drift | I | FR-ANL-01 | apps/api/test/analytics/daily-metrics.acceptance.test.ts |
+| SC-ANL-007 | A run finishes, then the minute sweep runs twice; a running run, an old run and a deleted project's run exist | The first sweep rebuilds today's rows with the new run; the second changes nothing; the others are ignored | I | FR-ANL-01 | apps/api/test/analytics/daily-metrics-refresh.acceptance.test.ts |
 | SC-ANL-008 | Daily analytics are requested for a range with missing days, for one branch, with bad ranges, and for a deleted, foreign or unknown project | One point per UTC day with run and test pass rates and zeros for missing days; the branch's own rows; 400 VALIDATION_ERROR; 404 | U, I | FR-ANL-01 | packages/shared/src/api/analytics.test.ts, apps/api/test/analytics/daily-analytics-route.acceptance.test.ts |
 | SC-ANL-003 | Trend charts are opened with range and branch filters in both themes | Correct data; a data-table alternative exists; no axe violations | E | FR-ANL-02 | apps/web/e2e/analytics.spec.ts |
 | SC-ANL-004 | Leaderboards are computed with tied values | Correct ranking with deterministic tie-breaks | I | FR-ANL-03 | apps/api/test/analytics/leaderboards-route.acceptance.test.ts |
-| SC-ANL-005 | MTTR trend and branch comparison are computed for a known dataset | Values match hand-calculated expectations | I | FR-ANL-04 | packages/shared/src/api/analytics.test.ts, apps/api/test/analytics/mttr-branches-route.acceptance.test.ts |
-| SC-ANL-006 | An export is requested within the cap, above the cap, and for another tenant | Streamed file; rejection with guidance; 404 | I | FR-ANL-05 | — |
+| SC-ANL-005 | MTTR trend and branch comparison are computed for a known dataset | Values match hand-calculated expectations | I | FR-ANL-04 | packages/shared/src/api/analytics.test.ts, apps/api/test/analytics/mttr-branches-route.acceptance.test.ts, apps/web/src/lib/analytics.test.ts, apps/web/e2e/analytics.spec.ts |
+| SC-ANL-006 | An export is requested within the cap, above the cap, and for another tenant | Streamed file; rejection with guidance; 404 | I | FR-ANL-05 | apps/api/test/analytics/export-route.acceptance.test.ts, apps/web/src/lib/analytics.test.ts, apps/web/e2e/analytics.spec.ts |
 
 ## PLAN — Plan limits & retention
 
@@ -358,8 +359,8 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-PLAN-001 | A Free org creates its 3rd project | 403 `PLAN_LIMIT_REACHED`; the UI shows the upgrade (contact/waitlist) modal | I | FR-PLAN-01 | apps/api/test/projects/projects.acceptance.test.ts (API 403; the upgrade modal lands in S-004) |
 | SC-PLAN-002 | A Free org with 2 members and 1 pending invite sends another invite | 403 `PLAN_LIMIT_REACHED` | I | FR-PLAN-01 | apps/api/test/invitations/s006-review.acceptance.test.ts, apps/web/src/lib/members.acceptance.test.ts, apps/web/e2e/members-settings.spec.ts |
-| SC-PLAN-003 | The usage endpoint is called before and after the quota is exceeded | Correct used/limit values; the over-quota banner shows | I | FR-PLAN-02, FR-ING-07 | apps/api/test/orgs/usage.acceptance.test.ts (API used/limit; the over-quota banner lands later) |
-| SC-PLAN-004 | A Free project has `retentionDays = 30` | Effective retention is 7 days; only older raw data is deleted, in chunks; daily aggregates are kept | I | FR-PLAN-03 | — |
+| SC-PLAN-003 | The usage endpoint is called before and after the quota is exceeded | Correct used/limit values; the over-quota banner shows | I | FR-PLAN-02, FR-ING-07 | apps/api/test/orgs/usage.acceptance.test.ts, apps/web/src/lib/org-usage.test.ts, apps/web/e2e/quota-banner.spec.ts |
+| SC-PLAN-004 | A Free project has `retentionDays = 30` | Effective retention is 7 days; only older raw data is deleted, in chunks; daily aggregates are kept | I | FR-PLAN-03 | apps/api/test/retention/retention.acceptance.test.ts, packages/shared/src/retention.test.ts |
 
 ## SEC — Cross-cutting security
 
@@ -373,7 +374,7 @@
 | SC-SEC-006 | Login, refresh, and ingest requests are logged | Logs redact passwords, tokens, cookies, API keys, and the web proxy credential | I | FR-SEC-04 | apps/api/test/security/audit-and-logging.acceptance.test.ts; apps/api/test/security/s009a-review.acceptance.test.ts; apps/api/test/log-redaction.test.ts; apps/api/test/security/s009b-resilience.int.test.ts |
 | SC-SEC-007 | Role change, key create/revoke, project delete, and ownership transfer occur | One `AuditEvent` each, with actor and target | I | FR-SEC-04 | apps/api/test/security/audit-and-logging.acceptance.test.ts; apps/api/test/security/s009a-review.acceptance.test.ts |
 | SC-SEC-008 | `<script>`, `javascript:` links, and ANSI escapes appear in test titles, stack traces, and comments | Rendered inert in every view | CT | FR-SEC-05, FR-ANN-02 | — |
-| SC-SEC-009 | Webhook URLs targeting 127.0.0.1, 10.0.0.0/8, 169.254.169.254, `[::1]`, a DNS-rebinding host, or a redirect to a private IP | All blocked | I | FR-WH-04 | — |
+| SC-SEC-009 | Webhook URLs targeting 127.0.0.1, 10.0.0.0/8, 169.254.169.254, `[::1]`, a DNS-rebinding host, or a redirect to a private IP | All blocked | I | FR-WH-04 | apps/api/test/webhooks/webhook-sender.test.ts |
 | SC-SEC-010 | A CSV export contains a cell beginning with `=`, `+`, `-`, or `@` | The cell is prefixed with `'` | U | FR-QUA-07, FR-ANL-05 | `apps/api/test/lib/csv.test.ts` |
 | SC-SEC-011 | A dependency with a high-severity advisory or a committed secret is introduced | CI fails (`npm audit --audit-level=high`, gitleaks) | M | FR-SEC-06 | — |
 | SC-SEC-012 | One authenticated user exceeds the REST budget across API instances, or the shared store is unavailable | Over-budget requests return 429 with `Retry-After`, other users keep their own budgets, and requests continue with logging during the outage | I | FR-AUTH-09 | apps/api/test/security/web-api-security.acceptance.test.ts, apps/api/test/security/s009b-resilience.int.test.ts, apps/api/test/security/redis-policies.contract.test.ts |
