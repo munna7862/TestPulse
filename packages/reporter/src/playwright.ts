@@ -1,6 +1,14 @@
 import { relative } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from "@playwright/test/reporter";
+import type {
+  FullConfig,
+  FullResult,
+  Reporter,
+  Suite,
+  TestCase,
+  TestError,
+  TestResult,
+} from "@playwright/test/reporter";
 import { normalizeTestFilePath, ReportedResultSchema } from "@testpulse/shared";
 import {
   githubFeature,
@@ -13,6 +21,7 @@ import {
 } from "./config";
 import { checkRunTarget, FailureAnnotations, publishCheckRun, type CheckRunTarget } from "./github/check-run";
 import { writeJobSummary } from "./github/job-summary";
+import { QuarantineGate, quarantineMode } from "./quarantine";
 import { clean, redactSecrets } from "./sanitize";
 import { pullRequestTarget, upsertComment, type PullRequestTarget } from "./github/pr-comment";
 import { ReporterSession, warnDelivery } from "./session";
@@ -23,6 +32,7 @@ export default class TestPulseReporter implements Reporter {
   private session: ReporterSession | undefined;
   private rootDir = "";
   private summaryPath: string | undefined;
+  private gate: QuarantineGate | undefined;
   private redact = false;
   private pullRequest: PullRequestTarget | undefined;
   private checkRun: CheckRunTarget | undefined;
@@ -39,6 +49,7 @@ export default class TestPulseReporter implements Reporter {
       }
       this.rootDir = playwrightRoot(config, this.options.repositoryRoot);
       this.summaryPath = jobSummaryPath(this.options, process.env);
+      if (quarantineMode(this.options, process.env) === "non-blocking") this.gate = new QuarantineGate(settings);
       this.redact = redactionEnabled(this.options, process.env);
       if (githubFeature(this.options, process.env, "prComment")) {
         try {
@@ -98,24 +109,40 @@ export default class TestPulseReporter implements Reporter {
           });
         }
       } else session.drop();
+      if (status === "failed") this.gate?.failed(parsed.success ? parsed.data : undefined);
     } catch {
       session.drop();
+      if (result.status !== test.expectedStatus) this.gate?.failed(undefined);
     }
+  }
+
+  onError(_error: TestError): void {
+    this.gate?.runError();
   }
 
   private errorText(value: string, limit: number): string {
     return clean(this.redact ? redactSecrets(stripVTControlCharacters(value)) : value, limit);
   }
 
-  async onEnd(result: FullResult): Promise<void> {
+  async onEnd(result: FullResult): Promise<{ status: FullResult["status"] } | undefined> {
     const outcome = result.status === "passed" ? "passed" : result.status === "interrupted" ? "interrupted" : "failed";
     const session = this.session;
+    const unblocked = result.status === "failed" ? this.gate?.unblocks().catch(() => false) : undefined;
     const runId = await session?.finish(outcome);
-    if (!session || !runId) return;
-    let summary: ReturnType<ReporterSession["summary"]> | undefined;
-    const read = () => (summary ??= session.summary(runId));
-    if (this.summaryPath) await writeJobSummary(this.summaryPath, read);
-    if (this.pullRequest) await upsertComment(this.pullRequest, read);
-    if (this.checkRun) await publishCheckRun(this.checkRun, read, this.failures.items, outcome === "passed");
+    const passes = Boolean(await unblocked);
+    if (session && runId) {
+      let summary: ReturnType<ReporterSession["summary"]> | undefined;
+      const read = () => (summary ??= session.summary(runId));
+      if (this.summaryPath) await writeJobSummary(this.summaryPath, read);
+      if (this.pullRequest) await upsertComment(this.pullRequest, read);
+      if (this.checkRun) {
+        await publishCheckRun(this.checkRun, read, this.failures.items, outcome === "passed" || passes);
+      }
+    }
+    if (!passes) return undefined;
+    console.info(
+      "[TestPulse] Every failure in this run is quarantined, so quarantineMode non-blocking passes the run.",
+    );
+    return { status: "passed" };
   }
 }

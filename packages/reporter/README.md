@@ -29,6 +29,10 @@ The reporter sends final test outcomes, including flaky tests and retry counts. 
 
 A batch starts about once per second or at 200 results. The reporter retries transient errors with the same batch ID. The default time budget after Playwright finishes is 30 seconds. Set the `finalFlushTimeoutMs` reporter option to change it. The reporter leaves a partially delivered run open, logs one summary warning, and preserves Playwright's exit status.
 
+## Quarantine mode
+
+By default quarantine is advisory: a failing quarantined test still fails the job, exactly as without TestPulse. To let quarantine unblock CI, set the `quarantineMode: "non-blocking"` reporter option or `TESTPULSE_QUARANTINE_MODE=non-blocking`. The reporter then reads the project's open quarantines once at run start, and if every failure in the run belongs to a quarantined test, it marks the run as passed in Playwright and prints a line saying so. Any other failure, an error outside a test, or an unreadable quarantine list keeps the run failed. TestPulse still stores every failure as failed. Vitest is not supported.
+
 ## Error text and secrets
 
 Titles and error output are cut to the API limits (title 1 KB, error message 4 KB, stack trace 32 KB) and ANSI color codes are removed. To replace common secret patterns in error messages and stack traces with `[REDACTED]` before they leave CI, set the `redactSecrets: true` reporter option or `TESTPULSE_REDACT_SECRETS=1`. It covers GitHub, GitLab, npm, Slack, Stripe, AWS and TestPulse keys, JWTs, `Bearer`/`Basic` header values and passwords in URLs. It is a safety net, not a guarantee, so keep secrets out of test output where you can.
