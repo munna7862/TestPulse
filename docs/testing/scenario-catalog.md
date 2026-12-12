@@ -117,13 +117,13 @@
 | SC-REP-002 | The example Vitest suite runs with the reporter | All results ingested; run completed | I | FR-REP-02 | — |
 | SC-REP-003 | A test fails once and passes on retry | Stored as FLAKY with `retryCount = 1` | I | FR-REP-03 | — |
 | SC-REP-004 | A Playwright suite runs as 2 shards with the same CI environment | One TestPulse run with all results | I | FR-REP-04 | — |
-| SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | — |
+| SC-REP-005 | Environment fixtures for GitHub Actions, GitLab CI, Jenkins, CircleCI, and none | Correct branch, SHA, job URL, and a stable `externalRunId` for each | U | FR-REP-05 | packages/reporter/test/ci.test.ts |
 | SC-REP-006 | The API is unreachable, returns 500, 429, or 401 | The runner's exit code is identical to a run without the reporter; one warning is printed | I | FR-REP-06 | — |
 | SC-REP-007 | The first API request takes 45 s (simulated cold start) | Reporter keeps buffering, then delivers all results; overhead stays within the final-flush timeout | I | FR-REP-06 | — |
 | SC-REP-008 | `TESTPULSE_DISABLED=1`, or no API key is configured | Reporter no-ops with a single info message | U | FR-REP-06 | packages/reporter/test/config.test.ts, packages/reporter/test/playwright.acceptance.test.ts |
-| SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | — |
-| SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | — |
-| SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | — |
+| SC-REP-009 | A 100 KB error message containing ANSI codes and a `ghp_…` token | Truncated to the limits; ANSI stripped; token redacted when redaction is enabled | U | FR-REP-07 | packages/reporter/test/sanitize.test.ts |
+| SC-REP-010 | Playwright with `quarantineMode: "non-blocking"`: (a) all failures quarantined; (b) one quarantined + one new failure; (c) quarantine list endpoint unavailable | (a) runner reports passed, results still stored as FAILED; (b) runner fails; (c) fail-open to advisory, runner fails | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
+| SC-REP-012 | Default (advisory) mode: a quarantined test fails | Runner exit code is failed exactly as without TestPulse | I | FR-REP-08 | packages/reporter/test/quarantine-mode.acceptance.test.ts |
 | SC-REP-011 | The packed tarball is installed in a clean project (ESM and CJS) | Imports resolve; no runtime dependency on `@testpulse/shared` | I | FR-REP-09 | — |
 
 ## QRY — Query APIs
@@ -163,7 +163,7 @@
 | SC-DASH-004 | A new run starts while the run list is open | It appears at the top; running cards update counters live | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-005 | A test case detail page is opened | Timeline, latest error, duration trend, and breadcrumbs render | E | FR-DASH-03 | apps/web/e2e/run-detail.spec.ts |
 | SC-DASH-006 | The API is cold-starting (slow or 503 on the first call) | "Waking up the server…" state, then data; never an error page | CT | FR-DASH-04 | `apps/web/src/lib/api-client.test.ts`, `apps/web/src/app/api/[[...path]]/route.test.ts`, `apps/web/e2e/server-waking.spec.ts` |
-| SC-DASH-007 | The project dashboard is opened with seeded data | Pass rate, quarantine health, and flakiest-test cards show correct values | E | FR-DASH-05 | — |
+| SC-DASH-007 | The project dashboard is opened with seeded data | Pass rate, quarantine health, and flakiest-test cards show correct values | E | FR-DASH-05 | apps/web/src/lib/project-overview.test.ts, apps/web/e2e/project-overview.spec.ts |
 
 ## FLK — Flaky detection (pure algorithm unless noted)
 
@@ -276,7 +276,7 @@
 | SC-ANN-002 | A user edits/deletes their own comment and tries to delete someone else's; an Admin deletes any | Own: allowed; other's: 403; Admin: allowed | I | FR-ANN-01 | `apps/api/test/annotations/annotation-modify-route.acceptance.test.ts` |
 | SC-ANN-003 | A comment @mentions an org member | `annotation.mentioned` domain event enqueued for that user | I | FR-ANN-03 | — |
 | SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | — |
-| SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I | FR-ANN-04 | apps/api/test/labels/labels-route.acceptance.test.ts |
+| SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I, E | FR-ANN-04 | apps/api/test/labels/labels-route.acceptance.test.ts; apps/web/src/lib/test-case-detail.test.ts; apps/web/e2e/test-case-labels.spec.ts |
 | SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | — |
 | SC-ANN-007 | A scoped annotation is created, edited or soft-deleted | Body length enforced; mention IDs and lifecycle timestamps persist; active reads exclude deleted rows | I | FR-ANN-01, FR-ANN-03 | `packages/db/test/annotation-storage.int.test.ts` |
 | SC-ANN-008 | An annotation refers to a sibling or foreign case, or is queried from another project | Wrong case references fail; scoped reads and writes cannot reach the other project’s annotations | I | FR-ANN-01 | `packages/db/test/annotation-storage.int.test.ts` |
