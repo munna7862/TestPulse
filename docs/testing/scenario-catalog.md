@@ -270,6 +270,7 @@
 | SC-QUA-076 | The health read fails, then project access is lost | Lists stay usable with a retry for the strip; lost access hides the project and its numbers | E | FR-QUA-06 | `apps/web/e2e/run-detail.spec.ts` |
 | SC-QUA-077 | Case comments are loading, mismatched, or a paged cursor disappears | Mismatched comments are hidden, retry works and stale cursors return to the latest page | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
 | SC-QUA-078 | Access to case comments is lost while paging on quarantine history | All record and comment data and case links are hidden | E | FR-QUA-03 | `apps/web/e2e/quarantine-comments.spec.ts` |
+| SC-QUA-079 | Two authenticated users open the case from a real reported run; the Owner opens, assigns, comments and resolves a quarantine | Both receive scoped real quarantine events and authoritative status and attributed audit; Viewer sees the comment without navigation or write controls | E | FR-QUA-01, FR-QUA-02 | `apps/web/e2e/reporter-journey.spec.ts` |
 
 ## ANN — Annotations
 

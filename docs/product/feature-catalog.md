@@ -126,8 +126,8 @@
 
 | ID | Feature | Sprint(s) | Scenarios | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| FR-QUA-01 | Quarantine a test (Member+) with reason and assignee; one open record per test | P06-S02 | SC-QUA-001, SC-QUA-002, SC-QUA-003, SC-QUA-015, SC-QUA-017, SC-QUA-018, SC-QUA-019, SC-QUA-040, SC-QUA-041, SC-QUA-042, SC-QUA-043 | Planned |
-| FR-QUA-02 | State machine transitions with audit trail | P06-S02 | SC-QUA-004, SC-QUA-005, SC-QUA-006, SC-QUA-014, SC-QUA-016, SC-QUA-037, SC-QUA-038, SC-QUA-039, SC-QUA-044, SC-QUA-045, SC-QUA-046, SC-QUA-047, SC-QUA-048, SC-QUA-049, SC-QUA-050, SC-QUA-051 | Planned |
+| FR-QUA-01 | Quarantine a test (Member+) with reason and assignee; one open record per test | P06-S02 | SC-QUA-001, SC-QUA-002, SC-QUA-003, SC-QUA-015, SC-QUA-017, SC-QUA-018, SC-QUA-019, SC-QUA-040, SC-QUA-041, SC-QUA-042, SC-QUA-043, SC-QUA-079 | Planned |
+| FR-QUA-02 | State machine transitions with audit trail | P06-S02 | SC-QUA-004, SC-QUA-005, SC-QUA-006, SC-QUA-014, SC-QUA-016, SC-QUA-037, SC-QUA-038, SC-QUA-039, SC-QUA-044, SC-QUA-045, SC-QUA-046, SC-QUA-047, SC-QUA-048, SC-QUA-049, SC-QUA-050, SC-QUA-051, SC-QUA-079 | Planned |
 | FR-QUA-03 | Quarantine dashboard with filters and timeline | P06-S04 | SC-QUA-007, SC-QUA-052, SC-QUA-053, SC-QUA-054, SC-QUA-055, SC-QUA-056, SC-QUA-057, SC-QUA-058, SC-QUA-068, SC-QUA-069, SC-QUA-077, SC-QUA-078 | Done |
 | FR-QUA-04 | Bulk transitions with per-item results | P06-S04 | SC-QUA-008 | Planned |
 | FR-QUA-05 | SLA markers at 80/100/200% (once each, catch-up safe) | P06-S05 | SC-QUA-009, SC-QUA-010, SC-QUA-011, SC-QUA-070, SC-QUA-071 | Planned |
