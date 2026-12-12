@@ -1,3 +1,4 @@
+import type { PrismaClient } from "./client";
 import type { TenantDb } from "./tenant-client";
 import type { TenantContext } from "./tenant-scope";
 
@@ -96,4 +97,17 @@ export async function recomputeDailyMetrics(
     GROUP BY t."testCaseId"
   `;
   return { projectRows, testCaseRows };
+}
+
+/**
+ * Job discovery only: live projects in live organizations, by id, for the reconciliation and backfill passes.
+ * Callers rebuild each project inside its own tenant transaction.
+ */
+export async function findDailyMetricProjects(db: PrismaClient, afterId?: string, take = 100) {
+  return await db.project.findMany({
+    where: { deletedAt: null, org: { deletedAt: null }, ...(afterId ? { id: { gt: afterId } } : {}) },
+    select: { id: true, orgId: true },
+    orderBy: { id: "asc" },
+    take,
+  });
 }

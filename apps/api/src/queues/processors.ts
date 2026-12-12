@@ -4,6 +4,7 @@ import type { RealtimePublisher } from "../realtime/publisher";
 import { publishFlakyStateChange, sweepFlakyStateChanges, receiveFlakyStateChange } from "./flaky-state-delivery";
 import { pushNotifications } from "../modules/notifications/notification-delivery";
 import { analyzeCompletedRun } from "./flaky-analysis";
+import { reconcileDailyMetrics } from "./daily-metrics";
 import { cleanUpReadNotifications } from "./notification-cleanup";
 import { deliverNotificationEmail, sweepNotificationEmails, type NotificationEmailDeps } from "./notification-email";
 import { purgeSoftDeletedOrg, purgeSoftDeletedProject, sweepSoftDeletedTenants } from "./purge";
@@ -84,6 +85,9 @@ export const processors: ProcessorMap = {
   "system.notification-cleanup": async (_data, deps) => {
     await cleanUpReadNotifications(requireDb(deps), deps.now());
     await cleanUpWebhookDeliveries(requireDb(deps), deps.now());
+  },
+  "system.daily-metrics-reconcile": async (_data, deps) => {
+    await reconcileDailyMetrics(requireDb(deps), deps.now());
   },
   "flaky-analysis": async (data, deps) => {
     await analyzeCompletedRun(requireDb(deps), data, deps.now());
