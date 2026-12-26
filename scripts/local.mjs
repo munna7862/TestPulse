@@ -91,6 +91,21 @@ function pingRedis(port, host = "127.0.0.1", timeoutMs = 1500) {
   });
 }
 
+/** Asks a Redis that local mode started to stop (a killed wsl.exe can leave redis-server running inside WSL). */
+function shutdownRedis(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: "127.0.0.1" });
+    const done = () => {
+      socket.destroy();
+      resolve();
+    };
+    socket.setTimeout(2000, done);
+    socket.once("error", done);
+    socket.once("close", done);
+    socket.once("connect", () => socket.write("*2\r\n$8\r\nSHUTDOWN\r\n$6\r\nNOSAVE\r\n"));
+  });
+}
+
 function portOpen(port, host = "127.0.0.1") {
   return new Promise((resolve) => {
     const socket = net.connect({ port, host });
@@ -267,6 +282,7 @@ async function resolveRedis(dotEnv) {
     if (allowed("redis-server") && commandWorks(binary, ["--version"])) {
       log(`Starting Redis with ${binary} on port ${ports.redis}...`);
       start("redis", binary, serverArgs, { cwd: stateDir });
+      cleanups.push(() => shutdownRedis(ports.redis));
       return redisUrl;
     }
   }
@@ -286,6 +302,7 @@ async function resolveRedis(dotEnv) {
   if (allowed("wsl") && isWindows && commandWorks("wsl.exe", ["-e", "redis-server", "--version"])) {
     log(`Starting Redis inside WSL on port ${ports.redis}...`);
     start("redis", "wsl.exe", ["-e", "redis-server", ...serverArgs], { cwd: stateDir });
+    cleanups.push(() => shutdownRedis(ports.redis));
     return redisUrl;
   }
   return undefined;

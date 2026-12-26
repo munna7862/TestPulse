@@ -69,3 +69,20 @@ jobs:
         env:
           LOCAL_REDIS_VIA: ${{ matrix.redis }}
         run: npm run local -- --smoke
+
+      - name: Nothing is left running
+        shell: bash
+        run: |
+          node -e '
+            const net = require("node:net");
+            const check = (port) => new Promise((resolve) => {
+              const socket = net.connect({ port, host: "127.0.0.1" });
+              socket.once("connect", () => { socket.destroy(); resolve(port); });
+              socket.once("error", () => resolve(null));
+            });
+            Promise.all([3000, 4000, 5433, 6380].map(check)).then((open) => {
+              const left = open.filter(Boolean);
+              if (left.length) { console.error("Still listening:", left.join(", ")); process.exit(1); }
+              console.log("All local mode ports are closed.");
+            });
+          '
