@@ -182,6 +182,8 @@ async function startPostgres() {
     user: "postgres",
     password: "postgres",
     persistent: true,
+    // Windows would otherwise create a WIN1252 database that cannot store every test name.
+    initdbFlags: isWindows ? ["--encoding=UTF8", "--locale=C"] : [],
     onLog: (message) => {
       pgLog = (pgLog + message).slice(-4000);
     },
@@ -190,18 +192,47 @@ async function startPostgres() {
     log(`Creating a new PostgreSQL 16 database in ${databaseDir} (first run only)...`);
     await pg.initialise();
   }
-  try {
-    await pg.start();
-  } catch (error) {
-    throw new Error(`PostgreSQL did not start. ${error instanceof Error ? error.message : ""}\n${pgLog.trim()}`, {
-      cause: error,
-    });
+  if (isWindows) {
+    // postgres.exe refuses to run from an Administrator terminal; pg_ctl drops those rights first.
+    const pgCtl = path.join(root, "node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe");
+    const logFile = path.join(stateDir, "postgres.log");
+    const started = spawnSync(
+      pgCtl,
+      ["start", "-D", databaseDir, "-o", `-p ${ports.pg}`, "-w", "-t", "60", "-l", logFile],
+      { stdio: "ignore", windowsHide: true },
+    );
+    if (started.status !== 0) {
+      const tail = existsSync(logFile) ? readFileSync(logFile, "utf8").slice(-2000) : "";
+      throw new Error(`PostgreSQL did not start (pg_ctl exit code ${started.status}).\n${tail.trim()}`);
+    }
+    cleanups.push(() =>
+      spawnSync(pgCtl, ["stop", "-D", databaseDir, "-m", "fast", "-w"], { stdio: "ignore", windowsHide: true }),
+    );
+  } else {
+    try {
+      await pg.start();
+    } catch (error) {
+      throw new Error(`PostgreSQL did not start. ${error instanceof Error ? error.message : ""}\n${pgLog.trim()}`, {
+        cause: error,
+      });
+    }
+    cleanups.push(() => pg.stop());
   }
-  cleanups.push(() => pg.stop());
   try {
     await pg.createDatabase("testpulse");
   } catch {
     // Already exists.
+  }
+  const client = pg.getPgClient("testpulse");
+  await client.connect();
+  const { rows } = await client.query("SHOW server_encoding");
+  await client.end();
+  // SQL_ASCII keeps UTF-8 bytes as they are; any other single-byte encoding (such as WIN1252) cannot.
+  if (!["UTF8", "SQL_ASCII"].includes(rows[0]?.server_encoding)) {
+    log(
+      `Warning: the database in ${databaseDir} uses ${rows[0]?.server_encoding} text encoding, so some test names may ` +
+        "not save. Stop TestPulse, rename that folder, and run `npm run local` again to create a fresh UTF-8 database.",
+    );
   }
   log(`PostgreSQL 16 is running on port ${ports.pg}.`);
 }
