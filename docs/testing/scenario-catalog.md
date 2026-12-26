@@ -423,7 +423,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-PERF-001 | 10,000 results are ingested as 10 × 1,000 batches (local/CI infrastructure) | Persisted in under 5 s | P | FR-ING-09 | `apps/api/test/ingest/ingest-throughput.int.test.ts` |
 | SC-PERF-002 | 100 clients (P05-S06), then 1,000 per instance (P10-S03), receive `run:progress` | p95 publish-to-receive latency under 200 ms | P | FR-RT-07 | — |
-| SC-PERF-003 | 1,000 concurrent WebSocket connections are held on one gateway instance for 10 minutes | Stable memory and CPU; no disconnect storms | P | FR-RT-07 | — |
+| SC-PERF-003 | 1,000 concurrent WebSocket connections are held on one gateway instance for 10 minutes | Stable memory and CPU; no disconnect storms | P | FR-RT-07 | `apps/api/test/realtime/connection-soak.soak.test.ts` |
 | SC-PERF-004 | 1,000 concurrent requests hit read endpoints | p95 under 300 ms | P | NFR §10 | — |
 | SC-PERF-005 | The dashboard initial load is measured (p75) | LCP under 2.0 s | P | NFR §10 | — |
 

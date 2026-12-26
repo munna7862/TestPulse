@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     globalSetup: ["../../packages/db/test/global-setup.ts"],
     include: ["test/**/*.test.ts", "src/**/*.test.ts"],
-    exclude: ["**/*.contract.test.ts", "**/node_modules/**"],
+    exclude: ["**/*.contract.test.ts", "**/*.soak.test.ts", "**/node_modules/**"],
     testTimeout: 30_000,
     hookTimeout: 180_000,
     coverage: {
