@@ -136,9 +136,11 @@ export type StaleDailyMetricDay = { projectId: string; orgId: string; day: strin
 
 /**
  * Job discovery only: project days (today and yesterday, UTC) where a finished run changed after the day's
- * all-branches row was computed, or the row is missing. Catch-up safe: it compares timestamps rather than reacting
- * to events, so a sweep that was skipped finds the same days next time. The `[status, lastActivityAt]` index
- * bounds the scan to recently active runs.
+ * all-branches row was computed, the day has more finished runs than that row counted, or the row is missing. The
+ * count catches a run whose `updatedAt` was set before a rebuild that could not see it yet, because it committed
+ * later; fewer runs than counted only means some were deleted. Catch-up safe: it compares stored state rather than
+ * reacting to events, so a sweep that was skipped finds the same days next time. The `[status, lastActivityAt]`
+ * index bounds the scan to recently active runs.
  */
 export async function findStaleDailyMetricDays(db: PrismaClient, now: Date, take = 20): Promise<StaleDailyMetricDay[]> {
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
@@ -156,6 +158,7 @@ export async function findStaleDailyMetricDays(db: PrismaClient, now: Date, take
       AND r."finishedAt" >= ${since}
     GROUP BY r."projectId", p."orgId", r."finishedAt"::date
     HAVING max(r."updatedAt") >= COALESCE(max(m."computedAt"), '-infinity'::timestamp)
+      OR count(*) > max(m."runCount")
     ORDER BY min(r."updatedAt")
     LIMIT ${take}
   `;
