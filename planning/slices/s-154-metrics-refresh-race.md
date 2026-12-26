@@ -31,7 +31,7 @@ window, which breaks SC-ANL-007, and still misses a commit slower than N. Runnin
 the same race with the ingest API.
 
 ## Non-goals
-The `computedAt` time zone fix (commit 20e6dc5 on another branch), sweep ordering, the nightly reconciliation, schema
+The `computedAt` time zone fix (merged in PR #183), sweep ordering, the nightly reconciliation, schema
 changes.
 
 ## Contracts touched (read only these sections)
