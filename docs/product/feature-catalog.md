@@ -60,7 +60,7 @@
 | FR-ING-03 | Result batches (≤1,000 items, ≤5 MB) upserted idempotently | P04-S01, P04-S02 | SC-ING-004, SC-ING-005, SC-ING-006, SC-ING-018, SC-ING-019, SC-ING-022, SC-ING-023 | Done |
 | FR-ING-04 | Run completion computes final status and enqueues analysis + domain events | P04-S02 | SC-ING-007, SC-ING-008, SC-ING-024 | Done |
 | FR-ING-05 | Cross-platform test fingerprinting and auto-discovery of suites/cases | P04-S01, P04-S03 | SC-ING-009, SC-ING-010, SC-ING-011, SC-ING-018, SC-ING-019 | Done |
-| FR-ING-06 | Ingest quarantine list for reporters | P04-S02, P06-S02 | SC-ING-012 | Planned |
+| FR-ING-06 | Ingest quarantine list for reporters | P04-S02, P06-S02 | SC-ING-012 | Done |
 | FR-ING-07 | Monthly run quota per org (`429 QUOTA_EXCEEDED`) | P04-S02, P04-S06 | SC-ING-013, SC-ING-021, SC-PLAN-003 | Done |
 | FR-ING-08 | Stale-run reaper (`TIMED_OUT` after 30 min inactivity) | P04-S06 | SC-ING-014 | Done |
 | FR-ING-09 | Throughput: 10,000 results in < 5 s (master plan §10) | P04-S06, P10-S03 | SC-PERF-001 | Done |
