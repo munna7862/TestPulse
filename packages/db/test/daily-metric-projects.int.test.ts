@@ -31,12 +31,12 @@ it("finds project days whose metrics are older than a finished run, and none onc
   const org = await db.organization.create({ data: { name: "Stale", slug: "metric-days-stale" } });
   const project = await db.project.create({ data: { orgId: org.id, slug: "stale", name: "Stale" } });
   const yesterday = new Date(now.getTime() - 86_400_000);
-  for (const [i, finishedAt] of [now, yesterday].entries()) {
+  const finishRun = async (runNumber: number, finishedAt: Date, updatedAt?: Date) =>
     await db.testRun.create({
       data: {
         projectId: project.id,
-        runNumber: i + 1,
-        externalRunId: `stale-${i}`,
+        runNumber,
+        externalRunId: `stale-${runNumber}`,
         branch: "main",
         status: "PASSED",
         commitSha: "abcdef0",
@@ -48,9 +48,11 @@ it("finds project days whose metrics are older than a finished run, and none onc
         lastActivityAt: finishedAt,
         finishedAt,
         durationMs: 10,
+        updatedAt,
       },
     });
-  }
+  await finishRun(1, now);
+  await finishRun(2, yesterday);
   const stale = await findStaleDailyMetricDays(db, now);
   expect(stale.map((row) => row.day).sort()).toEqual([utcDay(yesterday), utcDay(now)]);
   expect(stale.every((row) => row.projectId === project.id && row.orgId === org.id)).toBe(true);
@@ -61,6 +63,12 @@ it("finds project days whose metrics are older than a finished run, and none onc
     await createTenantDb(db, scope).$transaction((tx) => recomputeDailyMetrics(tx, scope, day));
   }
   expect(await findStaleDailyMetricDays(db, now)).toEqual([]);
+
+  // A run that commits after the rebuild carries an `updatedAt` from before it; either day is found by its run count.
+  await finishRun(3, now, yesterday);
+  await finishRun(4, yesterday, yesterday);
+  const late = await findStaleDailyMetricDays(db, now);
+  expect(late.map((row) => row.day).sort()).toEqual([utcDay(yesterday), utcDay(now)]);
 });
 
 it.each([
