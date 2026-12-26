@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { createPrismaClient } from "../src/client";
 import { findDailyMetricProjects, findStaleDailyMetricDays, recomputeDailyMetrics, utcDay } from "../src/daily-metrics";
 import { createTenantDb } from "../src/tenant-client";
 import { useTestDatabase } from "./harness";
@@ -61,3 +62,86 @@ it("finds project days whose metrics are older than a finished run, and none onc
   }
   expect(await findStaleDailyMetricDays(db, now)).toEqual([]);
 });
+
+it.each([
+  ["ahead of UTC", "Asia/Kolkata"],
+  ["behind UTC", "America/New_York"],
+])(
+  "[SC-ANL-007] finds a run that finished after the last rebuild when the database session is %s",
+  async (_label, timeZone) => {
+    const url = new URL(database.url);
+    url.searchParams.set("options", `-c TimeZone=${timeZone}`);
+    const db = createPrismaClient(url.toString());
+    try {
+      expect(await db.$queryRaw`SELECT current_setting('TimeZone') AS "timeZone"`).toEqual([{ timeZone }]);
+      const now = new Date();
+      const slug = `zone-${timeZone.toLowerCase().replace(/[^a-z]/g, "-")}`;
+      const org = await db.organization.create({ data: { name: "Zone", slug } });
+      const project = await db.project.create({ data: { orgId: org.id, slug: "zone", name: "Zone" } });
+      const scope = { orgId: org.id, projectId: project.id };
+      const finishRun = async (runNumber: number) =>
+        await db.testRun.create({
+          data: {
+            projectId: project.id,
+            runNumber,
+            externalRunId: `zone-${runNumber}`,
+            branch: "main",
+            status: "PASSED",
+            commitSha: "abcdef0",
+            ciProvider: "local",
+            runner: "playwright",
+            reporterVersion: "1",
+            shardTotal: 1,
+            startedAt: now,
+            lastActivityAt: now,
+            finishedAt: now,
+            durationMs: 10,
+          },
+        });
+      const isStale = async () =>
+        (await findStaleDailyMetricDays(db, now)).some(({ projectId }) => projectId === project.id);
+
+      const rebuild = async () =>
+        await createTenantDb(db, scope).$transaction((tx) => recomputeDailyMetrics(tx, scope, utcDay(now)));
+
+      const run = await finishRun(1);
+      const suite = await db.testSuite.create({
+        data: { projectId: project.id, name: "Zone", filePath: "zone.spec.ts" },
+      });
+      const testCase = await db.testCase.create({
+        data: {
+          projectId: project.id,
+          suiteId: suite.id,
+          identifier: "zone",
+          title: "zone",
+          titlePath: ["zone"],
+          lastStatus: "PASSED",
+          lastSeenAt: now,
+        },
+      });
+      await db.testResult.create({
+        data: {
+          projectId: project.id,
+          runId: run.id,
+          testCaseId: testCase.id,
+          status: "PASSED",
+          retryCount: 0,
+          durationMs: 10,
+          shardIndex: 1,
+        },
+      });
+      await rebuild();
+      expect(await isStale()).toBe(false);
+      const caseRow = await db.testCaseDailyMetric.findFirstOrThrow({ where: { projectId: project.id } });
+      // Both zones are hours from UTC, so a minute of slack cannot hide a local timestamp.
+      expect(Math.abs(caseRow.computedAt.getTime() - Date.now())).toBeLessThan(60_000);
+
+      await finishRun(2);
+      expect(await isStale()).toBe(true);
+      await rebuild();
+      expect(await isStale()).toBe(false);
+    } finally {
+      await db.$disconnect();
+    }
+  },
+);
