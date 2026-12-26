@@ -21,9 +21,30 @@ function option(name) {
   return index === -1 ? undefined : process.argv[index + 1];
 }
 
+// Settings inherited from the shell or an .npmrc can make npm skip packages, or (offline) skip the check and still
+// report zero findings. Flags beat both sources. `--workspaces=null` restores npm's default; plain `--workspaces`
+// would skip lockfile entries that no workspace depends on.
+const SCOPE_FLAGS = "--offline=false --include=dev --include=optional --include=peer --workspaces=null";
+
 function runAudit() {
+  // An inherited `workspace` filter has no "off" flag, so drop the variable. npm accepts it in any case.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^npm_config_workspace$/i.test(key)));
   try {
-    return execSync("npm audit --json", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    // `npm config` refuses to run while a workspace filter is active, which here can only come from an .npmrc.
+    execSync("npm config get workspace --workspaces=null", { cwd: root, env, stdio: "pipe" });
+  } catch (error) {
+    console.error(
+      `audit-gate: could not run npm audit: npm config check failed; remove any "workspace" line from .npmrc\n${error?.stderr ?? error}`,
+    );
+    process.exit(2);
+  }
+  try {
+    return execSync(`npm audit --json ${SCOPE_FLAGS}`, {
+      cwd: root,
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
   } catch (error) {
     // npm audit exits non-zero when vulnerabilities exist; the JSON report is still on stdout.
     if (error && typeof error === "object" && "stdout" in error && error.stdout) return String(error.stdout);
