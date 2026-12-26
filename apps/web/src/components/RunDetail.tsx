@@ -13,7 +13,8 @@ import {
   StatusBadge,
 } from "@testpulse/ui";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createAnnouncementScheduler, runAnnouncement } from "../lib/run-announcement";
 import { failureText, isRunAccessError, readRunNumber, resolveRunProject } from "../lib/run-detail";
 import {
   getProjectRun,
@@ -38,6 +39,35 @@ function Loading({ label }: { label: string }) {
     <div role="status" aria-label={label}>
       <Skeleton className="h-24 w-full" />
     </div>
+  );
+}
+
+/**
+ * Screen-reader progress for the live run view: at most one update every 10 seconds while the run is going,
+ * and the outcome as soon as it finishes (FR-UX-04).
+ */
+function RunProgressAnnouncer({ run }: { run: ProjectRun }) {
+  const [said, setSaid] = useState("");
+  const scheduler = useRef<ReturnType<typeof createAnnouncementScheduler> | null>(null);
+  useEffect(() => {
+    const current = createAnnouncementScheduler({
+      now: () => Date.now(),
+      announce: setSaid,
+      setTimer: (callback, delay) => window.setTimeout(callback, delay),
+      clearTimer: (timer) => window.clearTimeout(timer as number),
+    });
+    scheduler.current = current;
+    return () => current.dispose();
+  }, []);
+  const text = runAnnouncement(run);
+  const final = run.status !== "RUNNING";
+  useEffect(() => {
+    scheduler.current?.update(text, final);
+  }, [text, final]);
+  return (
+    <p role="status" aria-live="polite" className="sr-only" data-testid="run-progress-announcement">
+      {said}
+    </p>
   );
 }
 
@@ -247,6 +277,7 @@ function RunResults({
           {run.counters.passed} passed · {runFailureSummary(run.counters)} · {run.counters.flaky} flaky ·{" "}
           {run.counters.skipped} skipped
         </p>
+        <RunProgressAnnouncer run={run} />
       </header>
 
       {polling && <LivePollingNotice />}

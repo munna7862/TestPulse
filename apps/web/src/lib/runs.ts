@@ -31,7 +31,7 @@ export function runStatusBadge(status: ProjectRun["status"]) {
   return runStatusBadges[status];
 }
 
-export function reportedRunCount(run: ProjectRun): string {
+export function reportedRunCount(run: Pick<ProjectRun, "status" | "expectedTestCount" | "counters">): string {
   const { total } = run.counters;
   return run.status === "RUNNING" && run.expectedTestCount !== null
     ? `${total} of ${run.expectedTestCount} reported`

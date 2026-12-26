@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --coverage",
     "test:contract": "vitest run --config vitest.contract.config.ts",
+    "test:soak": "vitest run --config vitest.soak.config.ts",
     "lint": "eslint ."
   },
   "dependencies": {
