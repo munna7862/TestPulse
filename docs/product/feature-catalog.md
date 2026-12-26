@@ -99,7 +99,7 @@
 | FR-RT-04 | Eviction on membership removal/downgrade or project deletion | P05-S01 | SC-RT-006 | Done |
 | FR-RT-05 | Reconnect with backoff, refetch catch-up, dedup by `eventId` | P05-S02, P05-S06 | SC-RT-007, SC-RT-008 | Done |
 | FR-RT-06 | REST polling fallback with degraded-mode banner | P05-S06 | SC-RT-009 | Done |
-| FR-RT-07 | Latency p95 < 200 ms; 1,000 connections per instance | P05-S06, P10-S03 | SC-PERF-002, SC-PERF-003 | In progress |
+| FR-RT-07 | Latency p95 < 200 ms; 1,000 connections per instance | P05-S06, P10-S03 | SC-PERF-002, SC-PERF-003 | Done |
 
 ## DASH — Dashboard UI
 
