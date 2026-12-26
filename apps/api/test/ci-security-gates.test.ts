@@ -107,6 +107,8 @@ describe("CI security gates [FR-SEC-06]", () => {
     },
     { name: "a report without vulnerabilities", report: { auditReportVersion: 2 }, reason: "vulnerabilities" },
     { name: "a vulnerabilities list", report: { vulnerabilities: [] }, reason: "vulnerabilities" },
+    { name: "null vulnerabilities", report: { vulnerabilities: null }, reason: "vulnerabilities" },
+    { name: "a non-object vulnerabilities value", report: { vulnerabilities: true }, reason: "vulnerabilities" },
     { name: "a null report", report: null, reason: "vulnerabilities" },
   ])("[SC-SEC-011] the audit gate exits 2 instead of passing on $name", ({ report, reason }) => {
     const result = runGateOnReport(report, []);
@@ -114,6 +116,12 @@ describe("CI security gates [FR-SEC-06]", () => {
     expect(result.output).toContain("audit-gate: could not run npm audit");
     expect(result.output).toContain(reason);
     expect(result.output).not.toContain("audit-gate: passed");
+  });
+
+  it("[SC-SEC-011] the audit gate passes on a clean report with no advisories", () => {
+    const result = runGateOnReport({ vulnerabilities: {} }, []);
+    expect(result.status).toBe(0);
+    expect(result.output).toContain("audit-gate: passed (0 high/critical finding(s)");
   });
 
   it("[SC-SEC-011] CI runs the audit gate and a blocking gitleaks scan in the required verify job", () => {
