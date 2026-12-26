@@ -279,8 +279,8 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-ANN-001 | A Member comments; a Viewer tries to | Member: stored and `annotation:created` published; Viewer: 403 | I | FR-ANN-01 | `apps/api/test/annotations/annotation-create-route.acceptance.test.ts` |
 | SC-ANN-002 | A user edits/deletes their own comment and tries to delete someone else's; an Admin deletes any | Own: allowed; other's: 403; Admin: allowed | I | FR-ANN-01 | `apps/api/test/annotations/annotation-modify-route.acceptance.test.ts` |
-| SC-ANN-003 | A comment @mentions an org member | `annotation.mentioned` domain event enqueued for that user | I | FR-ANN-03 | — |
-| SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | — |
+| SC-ANN-003 | A comment @mentions an org member | `annotation.mentioned` domain event enqueued for that user | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-events.int.test.ts` |
+| SC-ANN-004 | A comment @mentions a username that exists only in another org | Ignored: no event, and no hint that the user exists | I | FR-ANN-03 | `apps/api/test/annotations/annotation-mention-events.int.test.ts` |
 | SC-ANN-005 | A label is added, then removed, from a test case | The test case list can filter by the label while it is applied | I, E | FR-ANN-04 | apps/api/test/labels/labels-route.acceptance.test.ts; apps/web/src/lib/test-case-detail.test.ts; apps/web/e2e/test-case-labels.spec.ts |
 | SC-ANN-006 | User A comments while User B views the same test; then A's create fails server-side | B sees it without a refresh; A's optimistic item rolls back with an error | E | FR-ANN-05 | `apps/web/e2e/annotations.spec.ts` |
 | SC-ANN-007 | A scoped annotation is created, edited or soft-deleted | Body length enforced; mention IDs and lifecycle timestamps persist; active reads exclude deleted rows | I | FR-ANN-01, FR-ANN-03 | `packages/db/test/annotation-storage.int.test.ts` |
