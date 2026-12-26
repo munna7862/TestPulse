@@ -5,7 +5,8 @@ Replaces or covers: FR-ANL-01, fixes a gap in S-129
 
 ## Outcome
 A run whose final update commits while the minute sweep is refreshing its project day is counted by the next sweep.
-Today it can stay missing: until another run in that project finishes the same day, or the 00:15 UTC reconciliation.
+Today it can stay missing until another run in that project finishes the same day, or the 00:15 UTC reconciliation. A
+run last active just before midnight can be timed out after that reconciliation, and then nothing repairs it.
 
 ## Cause
 `findStaleDailyMetricDays` calls a day stale when `max(updatedAt) >= computedAt`. `updatedAt` is set before the run
@@ -24,7 +25,12 @@ AC3 If a day's row counts more runs than are still stored, then the refresh shal
 Keep the timestamp check and add one condition to the same `HAVING`: the day is also stale when it has more finished
 runs than its `*` row counted (`count(*) > max(m."runCount")`). In the probe this found the missed day after the commit
 and nothing before it. It is enough because a finished run's status, duration and results do not change, so a missed
-commit always shows up as a higher count. `>` rather than `<>` keeps deleted runs from causing a rebuild every minute.
+commit shows up as a higher count. `>` rather than `<>` keeps a deleted run from causing a rebuild that lowers the
+recorded count.
+
+Known limit: discovery skips runs whose `lastActivityAt` is over a day before yesterday, and the rebuild does not. A
+run with a `finishedAt` over 24 hours ahead of the server (a badly wrong CI clock) can therefore hide one missed
+commit. Deleting a counted run from today or yesterday would do the same.
 
 Rejected: an overlap window (`updatedAt >= computedAt - N seconds`) rebuilds unchanged days on each sweep inside the
 window, which breaks SC-ANL-007, and still misses a commit slower than N. Running the reaper before the refresh leaves
@@ -40,7 +46,7 @@ None changed. No new or changed Zod schemas.
 ## Risks to test explicitly
 - Isolation: no new route; discovery still returns ids only and each rebuild stays in its own tenant transaction.
 - Races: the test holds a finishing transaction open across a refresh, then commits it.
-- Free-tier profile: same query and rows scanned, one more aggregate.
+- Free-tier profile: same query and rows scanned, two more aggregates.
 
 ## Tests written first
 `apps/api/test/analytics/daily-metrics-race.acceptance.test.ts` covers AC1 and AC3, and that the sweep is quiet again
