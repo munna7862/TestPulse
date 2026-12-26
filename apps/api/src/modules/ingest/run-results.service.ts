@@ -1,4 +1,11 @@
-import { type PrismaClient, type ResultWrite, type TenantTransaction, withResultRunLocks } from "@testpulse/db";
+import {
+  type DiscoveredTestCase,
+  type PrismaClient,
+  type ResultRunLocks,
+  type ResultWrite,
+  type TenantTransaction,
+  withResultRunLocks,
+} from "@testpulse/db";
 import { fingerprintTest, type ResultsBatchBody } from "@testpulse/shared";
 import { ApiError } from "../../lib/api-error";
 import type { ApiKeyRequestContext } from "../../plugins/api-key-auth";
@@ -26,7 +33,13 @@ async function prepareResults(results: ReportedResult[]) {
   return [...new Map(reported.map((result) => [result.identifier, result])).values()];
 }
 
-async function discoverTestCases(tx: TenantTransaction, projectId: string, results: PreparedResult[], now: Date) {
+async function discoverTestCases(
+  tx: TenantTransaction,
+  projectId: string,
+  createMissingCases: ResultRunLocks["createMissingCases"],
+  results: PreparedResult[],
+  now: Date,
+) {
   const filePaths = [...new Set(results.map((result) => result.filePath))];
   await tx.testSuite.createMany({
     data: filePaths.map((filePath) => ({ projectId, filePath, name: filePath.split("/").at(-1) ?? filePath })),
@@ -37,24 +50,22 @@ async function discoverTestCases(tx: TenantTransaction, projectId: string, resul
     select: { id: true, filePath: true },
   });
   const suiteByPath = new Map(suites.map((suite) => [suite.filePath, suite.id]));
-  await tx.testCase.createMany({
-    data: results.map((result) => {
+  await createMissingCases(
+    results.map((result): DiscoveredTestCase => {
       const suiteId = suiteByPath.get(result.filePath);
       if (!suiteId) throw new Error("Discovered test suite is missing");
       return {
-        projectId,
         suiteId,
         identifier: result.identifier,
         title: result.title,
         titlePath: result.titlePath,
         runnerProject: result.runnerProject || null,
         lastStatus: statusByReport[result.status],
-        lastSeenAt: now,
         tags: result.tags ?? [],
       };
     }),
-    skipDuplicates: true,
-  });
+    now,
+  );
   const cases = await tx.testCase.findMany({
     where: { identifier: { in: results.map((result) => result.identifier) } },
     select: { id: true, identifier: true, isQuarantined: true },
@@ -70,7 +81,7 @@ export async function ingestResultBatch(
   clock: () => Date,
 ) {
   const results = await prepareResults(body.results);
-  const stored = await withResultRunLocks(prisma, ctx, runId, async (tx, { run, store }) => {
+  const stored = await withResultRunLocks(prisma, ctx, runId, async (tx, { run, createMissingCases, store }) => {
     const now = clock();
     await assertIngestKeyActive(tx, ctx, now);
     if (!run) throw new ApiError(404, "Run not found.", "RUN_NOT_FOUND");
@@ -87,7 +98,7 @@ export async function ingestResultBatch(
       return { accepted: receipt.accepted, counters: await countResults(tx, run.id), event: null };
     }
 
-    const cases = await discoverTestCases(tx, ctx.projectId, results, now);
+    const cases = await discoverTestCases(tx, ctx.projectId, createMissingCases, results, now);
     const rows = results.map((result) => {
       const testCase = cases.get(result.identifier);
       if (!testCase) throw new Error("Discovered test case is missing");
