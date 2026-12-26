@@ -26,9 +26,13 @@ function runGate(advisories: Advisory[], exceptions: Exception[], today = "2026-
       url: `https://github.com/advisories/${advisory.id}`,
     });
   }
+  return runGateOnReport({ vulnerabilities }, exceptions, today);
+}
+
+function runGateOnReport(report: unknown, exceptions: Exception[], today = "2026-12-12") {
   const reportPath = join(workDir, `report-${Math.random().toString(36).slice(2)}.json`);
   const exceptionsPath = join(workDir, `exceptions-${Math.random().toString(36).slice(2)}.json`);
-  writeFileSync(reportPath, JSON.stringify({ vulnerabilities }));
+  writeFileSync(reportPath, JSON.stringify(report));
   writeFileSync(
     exceptionsPath,
     JSON.stringify({ exceptions: exceptions.map((e) => ({ ...e, reason: "test fixture" })) }),
@@ -81,6 +85,35 @@ describe("CI security gates [FR-SEC-06]", () => {
       [{ advisory: "GHSA-aaaa-bbbb-hhhh", package: "other-package", expires: "2027-01-24" }],
     );
     expect(result.status).toBe(1);
+  });
+
+  it.each([
+    {
+      // What `npm audit --json` prints when the registry is unreachable (npm 11.6.2).
+      name: "an npm error reply",
+      report: {
+        message: "request to http://127.0.0.1:9/-/npm/v1/security/advisories/bulk failed, reason: connect ECONNREFUSED",
+        error: { summary: "", detail: "" },
+      },
+      reason: "connect ECONNREFUSED",
+    },
+    {
+      name: "an error next to an empty vulnerabilities object",
+      report: {
+        error: { code: "ENOLOCK", summary: "This command requires an existing lockfile." },
+        vulnerabilities: {},
+      },
+      reason: "This command requires an existing lockfile.",
+    },
+    { name: "a report without vulnerabilities", report: { auditReportVersion: 2 }, reason: "vulnerabilities" },
+    { name: "a vulnerabilities list", report: { vulnerabilities: [] }, reason: "vulnerabilities" },
+    { name: "a null report", report: null, reason: "vulnerabilities" },
+  ])("[SC-SEC-011] the audit gate exits 2 instead of passing on $name", ({ report, reason }) => {
+    const result = runGateOnReport(report, []);
+    expect(result.status).toBe(2);
+    expect(result.output).toContain("audit-gate: could not run npm audit");
+    expect(result.output).toContain(reason);
+    expect(result.output).not.toContain("audit-gate: passed");
   });
 
   it("[SC-SEC-011] CI runs the audit gate and a blocking gitleaks scan in the required verify job", () => {
