@@ -2,6 +2,7 @@ import type { PrismaClient } from "./client";
 import type { ResultStatus, TestRun } from "./generated/prisma/client";
 import { createTenantDb, type TenantDb, type TenantTransaction } from "./tenant-client";
 import type { TenantContext } from "./tenant-scope";
+import { uuidv7 } from "./uuid-v7";
 
 type ProjectContext = TenantContext & { projectId: string };
 
@@ -16,8 +17,21 @@ export interface ResultWrite {
   tags?: string[];
 }
 
+/** A test case seen for the first time in a result batch. */
+export interface DiscoveredTestCase {
+  suiteId: string;
+  identifier: string;
+  title: string;
+  titlePath: string[];
+  runnerProject: string | null;
+  lastStatus: ResultStatus;
+  tags: string[];
+}
+
 export interface ResultRunLocks {
   run: LockedIngestRun | undefined;
+  /** Creates the cases this project has not seen yet and leaves existing ones untouched. */
+  createMissingCases: (cases: DiscoveredTestCase[], seenAt: Date) => Promise<void>;
   store: (rows: ResultWrite[], receivedAt: Date) => Promise<void>;
 }
 
@@ -33,6 +47,10 @@ export async function withResultRunLocks<T>(
   return await withIngestRunTransaction(base, ctx, runId, (tx, run) =>
     operation(tx, {
       run,
+      createMissingCases: async (cases, seenAt) => {
+        if (!run || run.status !== "RUNNING") throw new Error("Case discovery requires an active locked run");
+        await insertMissingTestCases(tx, ctx.projectId, cases, seenAt);
+      },
       store: async (rows, receivedAt) => {
         if (!run || run.status !== "RUNNING") throw new Error("Result storage requires an active locked run");
         await saveResultRows(tx, ctx.projectId, run.id, rows, receivedAt);
@@ -85,11 +103,20 @@ async function saveResultRows(
   receivedAt: Date,
 ): Promise<void> {
   if (!rows.length) return;
-  const inserted = await tx.testResult.createManyAndReturn({
-    data: rows.map(({ tags: _tags, ...row }) => ({ ...row, projectId, runId, createdAt: receivedAt })),
-    skipDuplicates: true,
-    select: { testCaseId: true },
-  });
+  // One INSERT ... SELECT for the whole batch: Prisma's createMany costs more than the database work here (SC-PERF-001).
+  const incoming = JSON.stringify(rows.map(({ tags: _tags, ...row }) => ({ ...row, id: uuidv7() })));
+  const inserted = await tx.$queryRaw<Array<{ testCaseId: string }>>`
+    INSERT INTO "TestResult" ("id", "projectId", "runId", "testCaseId", "status", "retryCount", "durationMs",
+      "errorMessage", "stackTrace", "shardIndex", "createdAt")
+    SELECT incoming."id", ${projectId}, ${runId}, incoming."testCaseId", incoming."status", incoming."retryCount",
+      incoming."durationMs", incoming."errorMessage", incoming."stackTrace", incoming."shardIndex", ${receivedAt}
+    FROM jsonb_to_recordset(${incoming}::jsonb) AS incoming(
+      "id" text, "testCaseId" text, "status" "ResultStatus", "retryCount" integer, "durationMs" integer,
+      "errorMessage" text, "stackTrace" text, "shardIndex" integer
+    )
+    ON CONFLICT DO NOTHING
+    RETURNING "testCaseId"
+  `;
   const batch = JSON.stringify(rows);
   const changed = await tx.$queryRaw<Array<{ testCaseId: string }>>`
     UPDATE "TestResult" AS stored SET
@@ -127,5 +154,27 @@ async function saveResultRows(
       AS incoming("testCaseId" text, "status" "ResultStatus", "tags" text[], "advanceStatus" boolean)
     WHERE stored."projectId" = ${projectId} AND stored."id" = incoming."testCaseId"
       AND (incoming."advanceStatus" OR (incoming."tags" IS NOT NULL AND stored."tags" IS DISTINCT FROM incoming."tags"))
+  `;
+}
+
+async function insertMissingTestCases(
+  tx: RawTransaction,
+  projectId: string,
+  cases: DiscoveredTestCase[],
+  seenAt: Date,
+): Promise<void> {
+  if (!cases.length) return;
+  const incoming = JSON.stringify(cases.map((testCase) => ({ ...testCase, id: uuidv7() })));
+  // createdAt keeps its column default; updatedAt is the batch time, written in UTC like lastSeenAt.
+  await tx.$executeRaw`
+    INSERT INTO "TestCase" ("id", "projectId", "suiteId", "identifier", "title", "titlePath", "runnerProject",
+      "lastStatus", "lastSeenAt", "tags", "updatedAt")
+    SELECT incoming."id", ${projectId}, incoming."suiteId", incoming."identifier", incoming."title",
+      incoming."titlePath", incoming."runnerProject", incoming."lastStatus", ${seenAt}, incoming."tags", ${seenAt}
+    FROM jsonb_to_recordset(${incoming}::jsonb) AS incoming(
+      "id" text, "suiteId" text, "identifier" text, "title" text, "titlePath" text[], "runnerProject" text,
+      "lastStatus" "ResultStatus", "tags" text[]
+    )
+    ON CONFLICT DO NOTHING
   `;
 }
