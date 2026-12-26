@@ -60,6 +60,9 @@
   "overrides": {
     "engine.io-client@6.6.8": {
       "ws": "8.23.1"
+    },
+    "prisma@7.10.1": {
+      "mysql2": "3.25.0"
     }
   }
 }
