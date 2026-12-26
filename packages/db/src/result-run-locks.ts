@@ -165,12 +165,12 @@ async function insertMissingTestCases(
 ): Promise<void> {
   if (!cases.length) return;
   const incoming = JSON.stringify(cases.map((testCase) => ({ ...testCase, id: uuidv7() })));
-  // createdAt keeps its column default and updatedAt matches it, as Prisma's createMany did.
+  // createdAt keeps its column default; updatedAt is the batch time, written in UTC like lastSeenAt.
   await tx.$executeRaw`
     INSERT INTO "TestCase" ("id", "projectId", "suiteId", "identifier", "title", "titlePath", "runnerProject",
       "lastStatus", "lastSeenAt", "tags", "updatedAt")
     SELECT incoming."id", ${projectId}, incoming."suiteId", incoming."identifier", incoming."title",
-      incoming."titlePath", incoming."runnerProject", incoming."lastStatus", ${seenAt}, incoming."tags", CURRENT_TIMESTAMP
+      incoming."titlePath", incoming."runnerProject", incoming."lastStatus", ${seenAt}, incoming."tags", ${seenAt}
     FROM jsonb_to_recordset(${incoming}::jsonb) AS incoming(
       "id" text, "suiteId" text, "identifier" text, "title" text, "titlePath" text[], "runnerProject" text,
       "lastStatus" "ResultStatus", "tags" text[]
