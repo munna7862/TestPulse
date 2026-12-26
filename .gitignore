@@ -36,3 +36,4 @@ Thumbs.db
 !.vscode/settings.json
 !.vscode/extensions.json
 .pg-dev/
+.local-mode/
