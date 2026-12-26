@@ -175,19 +175,28 @@ async function startPostgres() {
   }
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
   const databaseDir = path.join(root, ".pg-dev");
+  let pgLog = "";
   const pg = new EmbeddedPostgres({
     databaseDir,
     port: ports.pg,
     user: "postgres",
     password: "postgres",
     persistent: true,
-    onLog: () => undefined,
+    onLog: (message) => {
+      pgLog = (pgLog + message).slice(-4000);
+    },
   });
   if (!existsSync(path.join(databaseDir, "PG_VERSION"))) {
     log(`Creating a new PostgreSQL 16 database in ${databaseDir} (first run only)...`);
     await pg.initialise();
   }
-  await pg.start();
+  try {
+    await pg.start();
+  } catch (error) {
+    throw new Error(`PostgreSQL did not start. ${error instanceof Error ? error.message : ""}\n${pgLog.trim()}`, {
+      cause: error,
+    });
+  }
   cleanups.push(() => pg.stop());
   try {
     await pg.createDatabase("testpulse");
@@ -442,4 +451,4 @@ async function main() {
   }
 }
 
-main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
+main().catch((error) => fail(error instanceof Error ? error.message : `Unexpected error: ${String(error)}`));
