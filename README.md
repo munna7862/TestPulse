@@ -58,7 +58,7 @@ npm install
 npm run local         # web on http://localhost:3000; Ctrl+C stops everything
 ```
 
-`npm run local` starts PostgreSQL, Redis (from Docker, WSL, `redis-server` or Memurai), the API with its workers and the web app in one terminal, and works on Windows. See [local mode](docs/ops/local-mode.md).
+`npm run local` starts PostgreSQL, Redis (from WSL, `redis-server` or Memurai), the API with its workers and the web app in one terminal, and works on Windows. See [local mode](docs/ops/local-mode.md).
 
 ## Project structure
 

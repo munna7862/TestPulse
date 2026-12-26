@@ -1,7 +1,7 @@
 name: Local mode
 
 # Checks that `npm run local` (scripts/local.mjs) starts the whole app on a clean machine, signs up a user and
-# stops cleanly. Windows uses Redis inside WSL; Ubuntu uses Redis in Docker. Not a required check.
+# stops cleanly. Windows uses Redis inside WSL; Ubuntu uses redis-server. Not a required check.
 on:
   pull_request:
     paths:
@@ -9,7 +9,8 @@ on:
       - .github/workflows/local-mode.yml
       - package.json
       - package-lock.json
-      - packages/db/prisma/**
+      - apps/**
+      - packages/**
   push:
     branches: [main]
     paths:
@@ -17,7 +18,8 @@ on:
       - .github/workflows/local-mode.yml
       - package.json
       - package-lock.json
-      - packages/db/prisma/**
+      - apps/**
+      - packages/**
   workflow_dispatch:
 
 permissions:
@@ -37,7 +39,7 @@ jobs:
           - os: windows-latest
             redis: wsl
           - os: ubuntu-latest
-            redis: docker
+            redis: redis-server
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -56,6 +58,10 @@ jobs:
         with:
           distribution: Ubuntu-24.04
           additional-packages: redis-server
+
+      - name: Install redis-server (Ubuntu)
+        if: matrix.redis == 'redis-server'
+        run: sudo apt-get update && sudo apt-get install -y redis-server && sudo systemctl stop redis-server
 
       - name: Install dependencies
         run: npm ci

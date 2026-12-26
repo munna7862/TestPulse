@@ -3,7 +3,7 @@
 //
 // What it does, in order:
 //   1. Starts PostgreSQL 16 in this process (embedded-postgres, data in .pg-dev/, the same as `npm run db:start`).
-//   2. Finds Redis 7: a reachable REDIS_URL, else starts one with redis-server or Memurai, Docker, or WSL.
+//   2. Finds Redis 7: a reachable REDIS_URL or port 6379, else starts one with redis-server, Memurai or WSL.
 //   3. Applies migrations to that local database only (a hosted DATABASE_URL in .env is never used here).
 //   4. Builds once (again after `git pull` or with --rebuild), then starts the API with workers in-process
 //      and the web app. Ctrl+C stops everything.
@@ -30,7 +30,6 @@ const ports = {
   api: 4000,
   web: 3000,
 };
-const redisContainer = "testpulse-local-redis";
 
 const children = [];
 const cleanups = [];
@@ -91,7 +90,7 @@ function pingRedis(port, host = "127.0.0.1", timeoutMs = 1500) {
   });
 }
 
-/** Asks a Redis that local mode started to stop (a killed wsl.exe can leave redis-server running inside WSL). */
+/** Asks a Redis that local mode started to save and stop (a killed wsl.exe can leave redis-server running in WSL). */
 function shutdownRedis(port) {
   return new Promise((resolve) => {
     const socket = net.connect({ port, host: "127.0.0.1" });
@@ -102,7 +101,7 @@ function shutdownRedis(port) {
     socket.setTimeout(2000, done);
     socket.once("error", done);
     socket.once("close", done);
-    socket.once("connect", () => socket.write("*2\r\n$8\r\nSHUTDOWN\r\n$6\r\nNOSAVE\r\n"));
+    socket.once("connect", () => socket.write("*2\r\n$8\r\nSHUTDOWN\r\n$4\r\nSAVE\r\n"));
   });
 }
 
@@ -145,7 +144,7 @@ function prefixed(child, name) {
       for (const line of lines) {
         console.info(`[${name}] ${line}`);
         if (line.includes("[Mailer:Verification]")) sawVerificationEmail = true;
-        if (line.startsWith("Verification URL:") || line.startsWith("Reset URL:")) {
+        if (/^(Verification|Reset|Accept) URL:/u.test(line)) {
           log("Local mode sends no real email: open the URL above in your browser to continue.");
         }
       }
@@ -159,7 +158,10 @@ function start(name, command, commandArgs, options) {
   children.push(child);
   prefixed(child, name);
   child.once("exit", (code, signal) => {
-    if (!shuttingDown) void fail(`${name} stopped unexpectedly (${signal ?? `exit code ${code}`}).`);
+    // Ctrl+C reaches every process in the terminal, so a child may stop just before our own handler runs.
+    setTimeout(() => {
+      if (!shuttingDown) void fail(`${name} stopped unexpectedly (${signal ?? `exit code ${code}`}).`);
+    }, 1000);
   });
   child.once("error", (error) => {
     if (!shuttingDown) void fail(`${name} could not start: ${error.message}`);
@@ -183,12 +185,24 @@ function npm(commandArgs, options) {
   return run("npm", isWindows ? "npm.cmd" : "npm", commandArgs, { ...options, shell: isWindows });
 }
 
+const stopSignals = ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"];
+
+/** Ctrl+C, closing the window and Ctrl+Break all stop everything; replaces handlers that libraries added. */
+function installSignalHandlers() {
+  for (const signal of stopSignals) {
+    process.removeAllListeners(signal);
+    process.on(signal, () => void shutdown(0));
+  }
+}
+
 async function startPostgres() {
   if (await portOpen(ports.pg)) {
     log(`PostgreSQL is already running on port ${ports.pg} (for example \`npm run db:start\`); using it.`);
     return;
   }
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
+  // The library adds its own SIGINT/SIGTERM handlers that call process.exit before our cleanup has run.
+  installSignalHandlers();
   const databaseDir = path.join(root, ".pg-dev");
   let pgLog = "";
   const pg = new EmbeddedPostgres({
@@ -231,7 +245,7 @@ async function startPostgres() {
         cause: error,
       });
     }
-    cleanups.push(() => pg.stop());
+    cleanups.push(() => Promise.race([pg.stop(), new Promise((resolve) => setTimeout(resolve, 10_000))]));
   }
   // pg.createDatabase() only works after pg.start(), which Windows does not use, so create it directly.
   const admin = pg.getPgClient("postgres");
@@ -255,7 +269,7 @@ async function startPostgres() {
 
 /** Returns a REDIS_URL, starting a local Redis when none is reachable. */
 async function resolveRedis(dotEnv) {
-  const configured = process.env.REDIS_URL ?? dotEnv.REDIS_URL;
+  const configured = process.env.REDIS_URL ?? dotEnv.REDIS_URL ?? "redis://127.0.0.1:6379";
   if (configured) {
     try {
       const url = new URL(configured);
@@ -274,7 +288,7 @@ async function resolveRedis(dotEnv) {
   }
 
   const redisUrl = `redis://127.0.0.1:${ports.redis}`;
-  // LOCAL_REDIS_VIA=redis-server|docker|wsl picks one way (the Local mode workflow tests each).
+  // LOCAL_REDIS_VIA=redis-server|wsl picks one way (the Local mode workflow tests each).
   const only = process.env.LOCAL_REDIS_VIA;
   const allowed = (way) => !only || only === way;
   const serverArgs = ["--port", String(ports.redis), "--bind", "127.0.0.1"];
@@ -283,19 +297,6 @@ async function resolveRedis(dotEnv) {
       log(`Starting Redis with ${binary} on port ${ports.redis}...`);
       start("redis", binary, serverArgs, { cwd: stateDir });
       cleanups.push(() => shutdownRedis(ports.redis));
-      return redisUrl;
-    }
-  }
-  if (allowed("docker") && commandWorks("docker", ["info"])) {
-    log(`Starting Redis 7 in Docker (container ${redisContainer}, port ${ports.redis})...`);
-    spawnSync("docker", ["rm", "-f", redisContainer], { stdio: "ignore", windowsHide: true });
-    const result = spawnSync(
-      "docker",
-      ["run", "-d", "--rm", "--name", redisContainer, "-p", `127.0.0.1:${ports.redis}:6379`, "redis:7-alpine"],
-      { stdio: "inherit", windowsHide: true },
-    );
-    if (result.status === 0) {
-      cleanups.push(() => spawnSync("docker", ["stop", redisContainer], { stdio: "ignore", windowsHide: true }));
       return redisUrl;
     }
   }
@@ -309,20 +310,26 @@ async function resolveRedis(dotEnv) {
 }
 
 const redisHelp = `TestPulse needs Redis 7, and none was found. Install one of these once, then run \`npm run local\` again:
-  - Docker Desktop (https://www.docker.com/products/docker-desktop/): local mode starts Redis in it for you.
-  - WSL: in PowerShell run \`wsl --install\`, restart, then in Ubuntu run \`sudo apt install redis-server\`.
-  - Memurai Developer (https://www.memurai.com/): a Redis-compatible server for Windows.
+  - Windows: in PowerShell run \`wsl --install\`, restart, then in Ubuntu run \`sudo apt install redis-server\`.
+    Or install Memurai Developer (https://www.memurai.com/), a Redis-compatible server for Windows.
+  - macOS: \`brew install redis\`. Linux: \`sudo apt install redis-server\` or your distribution's package.
 Or set REDIS_URL in .env to a Redis on this computer.`;
 
 function buildStamp(webEnv) {
-  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", windowsHide: true });
+  const git = (gitArgs) =>
+    spawnSync("git", gitArgs, { cwd: root, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }).stdout ??
+    "";
+  const lockfile = path.join(root, "package-lock.json");
   const publicEnv = Object.keys(webEnv)
     .filter((key) => key.startsWith("NEXT_PUBLIC_"))
     .sort()
     .map((key) => `${key}=${webEnv[key]}`)
     .join("\n");
   return createHash("sha256")
-    .update(`${head.stdout?.trim() || "no-git"}\n${publicEnv}`)
+    .update(git(["rev-parse", "HEAD"]).trim() || "no-git")
+    .update(git(["diff", "HEAD"])) // edits that are not committed yet
+    .update(existsSync(lockfile) ? readFileSync(lockfile) : "")
+    .update(publicEnv)
     .digest("hex");
 }
 
@@ -354,11 +361,17 @@ async function shutdown(code) {
   if (shuttingDown) return;
   shuttingDown = true;
   log("Stopping TestPulse...");
-  for (const child of children) {
-    if (child.exitCode !== null || child.pid === undefined) continue;
+  const running = children.filter((child) => child.exitCode === null && child.signalCode === null && child.pid);
+  const exited = running.map((child) => new Promise((resolve) => child.once("exit", resolve)));
+  for (const child of running) {
     if (isWindows) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
     else child.kill("SIGTERM");
   }
+  const settled = await Promise.race([
+    Promise.all(exited).then(() => true),
+    new Promise((resolve) => setTimeout(() => resolve(false), 15_000)),
+  ]);
+  if (!settled) for (const child of running) if (child.exitCode === null) child.kill("SIGKILL");
   for (const cleanup of cleanups.reverse()) {
     try {
       await cleanup();
@@ -374,8 +387,7 @@ async function main() {
   if (major < 24) return fail(`TestPulse needs Node.js 24 or newer; this is Node.js ${process.versions.node}.`);
   if (!existsSync(path.join(root, "node_modules"))) return fail("Run `npm install` once first, then `npm run local`.");
   mkdirSync(stateDir, { recursive: true });
-  process.on("SIGINT", () => void shutdown(0));
-  process.on("SIGTERM", () => void shutdown(0));
+  installSignalHandlers();
 
   const dotEnv = readDotEnv();
   await startPostgres();
