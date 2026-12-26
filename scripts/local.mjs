@@ -196,11 +196,11 @@ async function startPostgres() {
     // postgres.exe refuses to run from an Administrator terminal; pg_ctl drops those rights first.
     const pgCtl = path.join(root, "node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe");
     const logFile = path.join(stateDir, "postgres.log");
-    const started = spawnSync(
-      pgCtl,
-      ["start", "-D", databaseDir, "-o", `-p ${ports.pg}`, "-w", "-t", "60", "-l", logFile],
-      { stdio: "ignore", windowsHide: true },
-    );
+    const started = spawnSync(pgCtl, ["start", "-D", databaseDir, "-w", "-t", "60", "-l", logFile], {
+      stdio: "ignore",
+      windowsHide: true,
+      env: { ...process.env, PGPORT: String(ports.pg) },
+    });
     if (started.status !== 0) {
       const tail = existsSync(logFile) ? readFileSync(logFile, "utf8").slice(-2000) : "";
       throw new Error(`PostgreSQL did not start (pg_ctl exit code ${started.status}).\n${tail.trim()}`);
@@ -220,8 +220,10 @@ async function startPostgres() {
   }
   try {
     await pg.createDatabase("testpulse");
-  } catch {
-    // Already exists.
+  } catch (error) {
+    if (!String(error instanceof Error ? error.message : error).includes("already exists")) {
+      throw new Error(`Could not create the testpulse database: ${String(error)}`, { cause: error });
+    }
   }
   const client = pg.getPgClient("testpulse");
   await client.connect();
