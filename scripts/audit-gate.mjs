@@ -35,11 +35,20 @@ function runAudit() {
 const reportPath = option("--report");
 const exceptionsPath = option("--exceptions") ?? path.join(root, "security", "audit-exceptions.json");
 const report = JSON.parse(reportPath ? readFileSync(reportPath, "utf8") : runAudit());
+// When the registry is unreachable, npm still prints JSON ({ message, error }) but no vulnerabilities.
+// That is not a clean audit, so stop here instead of reporting zero findings.
+const vulnerabilities = report?.vulnerabilities;
+if (report?.error || !vulnerabilities || typeof vulnerabilities !== "object" || Array.isArray(vulnerabilities)) {
+  const reason =
+    report?.message || report?.error?.summary || report?.error?.code || "the report has no vulnerabilities object";
+  console.error(`audit-gate: could not run npm audit: ${reason}`);
+  process.exit(2);
+}
 const exceptions = JSON.parse(readFileSync(exceptionsPath, "utf8")).exceptions;
 const today = option("--today") ?? new Date().toISOString().slice(0, 10);
 
 const findings = [];
-for (const [pkg, vuln] of Object.entries(report.vulnerabilities ?? {})) {
+for (const [pkg, vuln] of Object.entries(vulnerabilities)) {
   for (const via of vuln.via) {
     if (typeof via !== "object" || !BLOCKING.has(via.severity)) continue;
     const id = String(via.url ?? "")
