@@ -218,13 +218,12 @@ async function startPostgres() {
     }
     cleanups.push(() => pg.stop());
   }
-  try {
-    await pg.createDatabase("testpulse");
-  } catch (error) {
-    if (!String(error instanceof Error ? error.message : error).includes("already exists")) {
-      throw new Error(`Could not create the testpulse database: ${String(error)}`, { cause: error });
-    }
-  }
+  // pg.createDatabase() only works after pg.start(), which Windows does not use, so create it directly.
+  const admin = pg.getPgClient("postgres");
+  await admin.connect();
+  const existing = await admin.query("SELECT 1 FROM pg_database WHERE datname = 'testpulse'");
+  if (!existing.rowCount) await admin.query("CREATE DATABASE testpulse");
+  await admin.end();
   const client = pg.getPgClient("testpulse");
   await client.connect();
   const { rows } = await client.query("SHOW server_encoding");
