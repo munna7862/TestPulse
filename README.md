@@ -10,16 +10,28 @@ TestPulse is still in development. The sections below distinguish what is merged
 
 ### Merged and CI-tested
 
-- Account and workspace setup: verified email signup, password reset, Google and GitHub sign-in, invitations, organization roles, and project-scoped ingestion keys.
-- Playwright ingestion and the live Runs dashboard: the [reporter-to-dashboard test](https://github.com/munna7862/TestPulse/pull/51) covers result delivery, live progress, completed history and failure details against PostgreSQL and Redis. A [two-account test](https://github.com/munna7862/TestPulse/pull/52) covers live delivery to an owner and an invited Viewer. These tests use a test mailbox, not real email delivery.
-- [Test case history](https://github.com/munna7862/TestPulse/pull/54), flaky-test rankings and settings, and a [“Why flaky?” explanation](https://github.com/munna7862/TestPulse/pull/68) on individual test cases.
-- Quarantine on individual test cases: Viewers can read status and recent activity; Members and above can [open](https://github.com/munna7862/TestPulse/pull/81), [assign and investigate](https://github.com/munna7862/TestPulse/pull/82), and [resolve or dismiss](https://github.com/munna7862/TestPulse/pull/83) a quarantine with a recorded note or reason.
+112 of the 122 features in the [feature catalog](docs/product/feature-catalog.md) are done: every scenario linked to them is automated and passing in CI. In short:
 
-See the [Playwright reporter guide](packages/reporter/README.md) for the workspace package. It is not published to npm.
+- **Accounts and workspaces:** verified email signup, password reset, Google and GitHub sign-in, invitations, organization roles, ownership transfer, plan limits and project-scoped ingestion keys with rate limits.
+- **Ingestion and live runs:** the Playwright and Vitest reporters stream results (sharded runs, retries, redaction, run summaries in GitHub job summaries, PR comments and check runs). The live Runs dashboard updates over WebSockets with a polling fallback. 10,000 results in 10 batches are stored in under 5 seconds, and one gateway holds 1,000 live dashboards (checked weekly by a 10-minute soak).
+- **Flaky tests:** retry-flake and same-commit signals, a flakiness score with decay, rankings, per-project settings and a “Why flaky?” explanation.
+- **Quarantine:** open, assign, investigate, resolve or dismiss with an audit trail; bulk actions; SLA markers at 80, 100 and 200 percent; metrics such as MTTR; and an injection-safe CSV export.
+- **Collaboration:** comments with safe Markdown and @mentions, labels, an in-app notification centre, queued email with one-click unsubscribe, per-project preferences, digests and signed webhooks.
+- **Analytics and search:** daily metrics, pass-rate and duration trends, leaderboards, MTTR and branch comparison, CSV and JSON exports, and test case search.
+- **Accessibility:** axe checks in light and dark themes, reduced motion, and live run progress read to screen readers at most every 10 seconds.
+- **Running it:** `npm run local` runs the whole app on one computer, Windows included (see below).
+
+See the [Playwright reporter guide](packages/reporter/README.md) for the workspace package. It is not published to npm yet.
 
 ### Remaining roadmap
 
-Next is live quarantine refresh across sessions. The quarantine dashboard, bulk actions, SLA escalation, comments and labels, notifications, analytics, remaining search and comparison work, and reporter improvements are still ahead. See [current focus](planning/NOW.md) and the [full roadmap](planning/master/TestPulse_Master_Plan.md).
+- **Publishing:** the reporter on npm with provenance (FR-REP-09).
+- **Scale:** a virtualized live run view for very large runs (FR-DASH-01, which needs a list library chosen).
+- **Accessibility:** a screen-reader pass of the quarantine workflow and live run view (FR-UX-04).
+- **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
+- **Go to market:** landing page, docs portal with a timed quickstart, CI guides and OpenAPI reference, and privacy-first analytics (FR-GTM-01 to 04).
+
+The [feature catalog](docs/product/feature-catalog.md) has the status of every feature, and the [full roadmap](planning/master/TestPulse_Master_Plan.md) has the plan.
 
 ### Hosted staging is separate
 
