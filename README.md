@@ -51,6 +51,15 @@ npm run dev           # web on http://localhost:3000, API on http://localhost:40
 
 The API serves auth under `/api/v1/auth`. See `docs/database/local-setup.md` and `docs/ops/environment.md` for every variable.
 
+### Run it on your own computer, no hosting
+
+```bash
+npm install
+npm run local         # web on http://localhost:3000; Ctrl+C stops everything
+```
+
+`npm run local` starts PostgreSQL, Redis (from Docker, WSL, `redis-server` or Memurai), the API with its workers and the web app in one terminal, and works on Windows. See [local mode](docs/ops/local-mode.md).
+
 ## Project structure
 
 ```

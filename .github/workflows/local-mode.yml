@@ -1,0 +1,71 @@
+name: Local mode
+
+# Checks that `npm run local` (scripts/local.mjs) starts the whole app on a clean machine, signs up a user and
+# stops cleanly. Windows uses Redis inside WSL; Ubuntu uses Redis in Docker. Not a required check.
+on:
+  pull_request:
+    paths:
+      - scripts/local.mjs
+      - .github/workflows/local-mode.yml
+      - package.json
+      - package-lock.json
+      - packages/db/prisma/**
+  push:
+    branches: [main]
+    paths:
+      - scripts/local.mjs
+      - .github/workflows/local-mode.yml
+      - package.json
+      - package-lock.json
+      - packages/db/prisma/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-mode-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: npm run local (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            redis: wsl
+          - os: ubuntu-latest
+            redis: docker
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install Redis in WSL (Windows)
+        if: matrix.redis == 'wsl'
+        uses: Vampire/setup-wsl@v6
+        with:
+          distribution: Ubuntu-24.04
+          additional-packages: redis-server
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start, sign up, stop
+        env:
+          LOCAL_REDIS_VIA: ${{ matrix.redis }}
+        run: npm run local -- --smoke
+
+      - name: Start again with the existing database and build
+        env:
+          LOCAL_REDIS_VIA: ${{ matrix.redis }}
+        run: npm run local -- --smoke

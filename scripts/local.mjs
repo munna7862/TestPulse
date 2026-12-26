@@ -1,0 +1,445 @@
+#!/usr/bin/env node
+// One-command local TestPulse (`npm run local`): runs the whole app on this computer with no hosting.
+//
+// What it does, in order:
+//   1. Starts PostgreSQL 16 in this process (embedded-postgres, data in .pg-dev/, the same as `npm run db:start`).
+//   2. Finds Redis 7: a reachable REDIS_URL, else starts one with redis-server or Memurai, Docker, or WSL.
+//   3. Applies migrations to that local database only (a hosted DATABASE_URL in .env is never used here).
+//   4. Builds once (again after `git pull` or with --rebuild), then starts the API with workers in-process
+//      and the web app. Ctrl+C stops everything.
+//
+// Usage: npm run local                (start; open http://localhost:3000)
+//        npm run local -- --rebuild   (force a fresh build)
+//        npm run local -- --smoke     (start, check health, stop; used by the Local mode workflow)
+// Docs: docs/ops/local-mode.md
+import { spawn, spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const isWindows = process.platform === "win32";
+const args = new Set(process.argv.slice(2));
+const smoke = args.has("--smoke");
+const stateDir = path.join(root, ".local-mode");
+const ports = {
+  pg: Number(process.env.PG_LOCAL_PORT ?? 5433),
+  redis: Number(process.env.LOCAL_REDIS_PORT ?? 6380),
+  api: 4000,
+  web: 3000,
+};
+const redisContainer = "testpulse-local-redis";
+
+const children = [];
+const cleanups = [];
+let shuttingDown = false;
+let sawVerificationEmail = false;
+
+function log(message) {
+  console.info(`[local] ${message}`);
+}
+
+function fail(message) {
+  console.error(`\n[local] ${message}\n`);
+  return shutdown(1);
+}
+
+/** Minimal KEY=VALUE reader for the repo-root .env (comments and blank lines skipped, quotes stripped). */
+function parseEnvFile(text) {
+  const values = {};
+  for (const line of text.split(/\r?\n/u)) {
+    const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/u.exec(line);
+    if (!match || line.trimStart().startsWith("#")) continue;
+    values[match[1]] = match[2].replace(/^(['"])(.*)\1$/u, "$2");
+  }
+  return values;
+}
+
+function readDotEnv() {
+  const file = path.join(root, ".env");
+  return existsSync(file) ? parseEnvFile(readFileSync(file, "utf8")) : {};
+}
+
+/** Stable per-machine secrets in .local-mode/ (git-ignored), so sign-ins survive restarts. */
+function localSecrets() {
+  const file = path.join(stateDir, "secrets.json");
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const secrets = {
+    JWT_ACCESS_SECRET: randomBytes(48).toString("base64url"),
+    JWT_REFRESH_SECRET: randomBytes(48).toString("base64url"),
+    WEBHOOK_SECRET_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+    UNSUBSCRIBE_SIGNING_SECRET: randomBytes(48).toString("base64url"),
+  };
+  writeFileSync(file, `${JSON.stringify(secrets, null, 2)}\n`, { mode: 0o600 });
+  return secrets;
+}
+
+/** Sends a RESP PING; resolves true only for a +PONG reply. */
+function pingRedis(port, host = "127.0.0.1", timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host });
+    const done = (ok) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.once("error", () => done(false));
+    socket.once("connect", () => socket.write("*1\r\n$4\r\nPING\r\n"));
+    socket.once("data", (data) => done(data.toString().startsWith("+PONG")));
+  });
+}
+
+function portOpen(port, host = "127.0.0.1") {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host });
+    socket.setTimeout(1000, () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => resolve(false));
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+  });
+}
+
+async function waitFor(check, timeoutMs, label) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await check()) return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`${label} did not become ready within ${Math.round(timeoutMs / 1000)} s`);
+}
+
+function commandWorks(command, commandArgs) {
+  const result = spawnSync(command, commandArgs, { stdio: "ignore", timeout: 20_000, windowsHide: true });
+  return result.status === 0;
+}
+
+function prefixed(child, name) {
+  for (const stream of [child.stdout, child.stderr]) {
+    let buffer = "";
+    stream?.on("data", (chunk) => {
+      buffer += chunk.toString();
+      const lines = buffer.split(/\r?\n/u);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        console.info(`[${name}] ${line}`);
+        if (line.includes("[Mailer:Verification]")) sawVerificationEmail = true;
+        if (line.startsWith("Verification URL:") || line.startsWith("Reset URL:")) {
+          log("Local mode sends no real email: open the URL above in your browser to continue.");
+        }
+      }
+    });
+  }
+}
+
+/** Starts a long-running child; if it stops on its own, local mode stops too. */
+function start(name, command, commandArgs, options) {
+  const child = spawn(command, commandArgs, { ...options, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  children.push(child);
+  prefixed(child, name);
+  child.once("exit", (code, signal) => {
+    if (!shuttingDown) void fail(`${name} stopped unexpectedly (${signal ?? `exit code ${code}`}).`);
+  });
+  child.once("error", (error) => {
+    if (!shuttingDown) void fail(`${name} could not start: ${error.message}`);
+  });
+  return child;
+}
+
+/** Runs a step to completion with output shown; rejects on a non-zero exit. */
+function run(name, command, commandArgs, options) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, commandArgs, { ...options, stdio: "inherit", windowsHide: true });
+    child.once("error", reject);
+    child.once("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${name} failed (exit code ${code})`))));
+  });
+}
+
+function npm(commandArgs, options) {
+  // `npm run local` sets npm_execpath, so npm runs through this Node without a shell on every platform.
+  const npmCli = process.env.npm_execpath;
+  if (npmCli?.endsWith(".js")) return run("npm", process.execPath, [npmCli, ...commandArgs], options);
+  return run("npm", isWindows ? "npm.cmd" : "npm", commandArgs, { ...options, shell: isWindows });
+}
+
+async function startPostgres() {
+  if (await portOpen(ports.pg)) {
+    log(`PostgreSQL is already running on port ${ports.pg} (for example \`npm run db:start\`); using it.`);
+    return;
+  }
+  const { default: EmbeddedPostgres } = await import("embedded-postgres");
+  const databaseDir = path.join(root, ".pg-dev");
+  const pg = new EmbeddedPostgres({
+    databaseDir,
+    port: ports.pg,
+    user: "postgres",
+    password: "postgres",
+    persistent: true,
+    onLog: () => undefined,
+  });
+  if (!existsSync(path.join(databaseDir, "PG_VERSION"))) {
+    log(`Creating a new PostgreSQL 16 database in ${databaseDir} (first run only)...`);
+    await pg.initialise();
+  }
+  await pg.start();
+  cleanups.push(() => pg.stop());
+  try {
+    await pg.createDatabase("testpulse");
+  } catch {
+    // Already exists.
+  }
+  log(`PostgreSQL 16 is running on port ${ports.pg}.`);
+}
+
+/** Returns a REDIS_URL, starting a local Redis when none is reachable. */
+async function resolveRedis(dotEnv) {
+  const configured = process.env.REDIS_URL ?? dotEnv.REDIS_URL;
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+      if (local && !url.password && (await pingRedis(Number(url.port || 6379)))) {
+        log(`Using the Redis already running at ${url.host}.`);
+        return `redis://127.0.0.1:${url.port || 6379}`;
+      }
+    } catch {
+      // Not a URL; fall through to starting one.
+    }
+  }
+  if (await pingRedis(ports.redis)) {
+    log(`Using the Redis already running on port ${ports.redis}.`);
+    return `redis://127.0.0.1:${ports.redis}`;
+  }
+
+  const redisUrl = `redis://127.0.0.1:${ports.redis}`;
+  // LOCAL_REDIS_VIA=redis-server|docker|wsl picks one way (the Local mode workflow tests each).
+  const only = process.env.LOCAL_REDIS_VIA;
+  const allowed = (way) => !only || only === way;
+  const serverArgs = ["--port", String(ports.redis), "--bind", "127.0.0.1"];
+  for (const binary of ["redis-server", "memurai"]) {
+    if (allowed("redis-server") && commandWorks(binary, ["--version"])) {
+      log(`Starting Redis with ${binary} on port ${ports.redis}...`);
+      start("redis", binary, serverArgs, { cwd: stateDir });
+      return redisUrl;
+    }
+  }
+  if (allowed("docker") && commandWorks("docker", ["info"])) {
+    log(`Starting Redis 7 in Docker (container ${redisContainer}, port ${ports.redis})...`);
+    spawnSync("docker", ["rm", "-f", redisContainer], { stdio: "ignore", windowsHide: true });
+    const result = spawnSync(
+      "docker",
+      ["run", "-d", "--rm", "--name", redisContainer, "-p", `127.0.0.1:${ports.redis}:6379`, "redis:7-alpine"],
+      { stdio: "inherit", windowsHide: true },
+    );
+    if (result.status === 0) {
+      cleanups.push(() => spawnSync("docker", ["stop", redisContainer], { stdio: "ignore", windowsHide: true }));
+      return redisUrl;
+    }
+  }
+  if (allowed("wsl") && isWindows && commandWorks("wsl.exe", ["-e", "redis-server", "--version"])) {
+    log(`Starting Redis inside WSL on port ${ports.redis}...`);
+    start("redis", "wsl.exe", ["-e", "redis-server", ...serverArgs], { cwd: stateDir });
+    return redisUrl;
+  }
+  return undefined;
+}
+
+const redisHelp = `TestPulse needs Redis 7, and none was found. Install one of these once, then run \`npm run local\` again:
+  - Docker Desktop (https://www.docker.com/products/docker-desktop/): local mode starts Redis in it for you.
+  - WSL: in PowerShell run \`wsl --install\`, restart, then in Ubuntu run \`sudo apt install redis-server\`.
+  - Memurai Developer (https://www.memurai.com/): a Redis-compatible server for Windows.
+Or set REDIS_URL in .env to a Redis on this computer.`;
+
+function buildStamp(webEnv) {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", windowsHide: true });
+  const publicEnv = Object.keys(webEnv)
+    .filter((key) => key.startsWith("NEXT_PUBLIC_"))
+    .sort()
+    .map((key) => `${key}=${webEnv[key]}`)
+    .join("\n");
+  return createHash("sha256")
+    .update(`${head.stdout?.trim() || "no-git"}\n${publicEnv}`)
+    .digest("hex");
+}
+
+async function buildIfNeeded(buildEnv) {
+  const stampFile = path.join(stateDir, "build-stamp");
+  const stamp = buildStamp(buildEnv);
+  const built =
+    existsSync(path.join(root, "apps/api/dist/server.js")) && existsSync(path.join(root, "apps/web/.next/BUILD_ID"));
+  const previous = existsSync(stampFile) ? readFileSync(stampFile, "utf8").trim() : "";
+  if (built && previous === stamp && !args.has("--rebuild")) {
+    log("Build is up to date.");
+    return;
+  }
+  log("Building TestPulse (a few minutes the first time, and again after each update)...");
+  await npm(["run", "build"], { cwd: root, env: buildEnv });
+  writeFileSync(stampFile, `${stamp}\n`);
+}
+
+async function getJson(url) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    return { status: response.status, body: await response.json().catch(() => undefined) };
+  } catch {
+    return { status: 0, body: undefined };
+  }
+}
+
+async function shutdown(code) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  log("Stopping TestPulse...");
+  for (const child of children) {
+    if (child.exitCode !== null || child.pid === undefined) continue;
+    if (isWindows) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    else child.kill("SIGTERM");
+  }
+  for (const cleanup of cleanups.reverse()) {
+    try {
+      await cleanup();
+    } catch (error) {
+      console.error("[local] cleanup failed", error);
+    }
+  }
+  process.exit(code);
+}
+
+async function main() {
+  const [major] = process.versions.node.split(".").map(Number);
+  if (major < 24) return fail(`TestPulse needs Node.js 24 or newer; this is Node.js ${process.versions.node}.`);
+  if (!existsSync(path.join(root, "node_modules"))) return fail("Run `npm install` once first, then `npm run local`.");
+  mkdirSync(stateDir, { recursive: true });
+  process.on("SIGINT", () => void shutdown(0));
+  process.on("SIGTERM", () => void shutdown(0));
+
+  const dotEnv = readDotEnv();
+  await startPostgres();
+  const redisUrl = await resolveRedis(dotEnv);
+  if (!redisUrl) return fail(redisHelp);
+  await waitFor(() => pingRedis(Number(new URL(redisUrl).port)), 30_000, "Redis");
+
+  const databaseUrl = `postgresql://postgres:postgres@localhost:${ports.pg}/testpulse`;
+  const shared = {
+    ...dotEnv,
+    ...process.env,
+    ...localSecrets(),
+    // Local mode always uses this computer's database, Redis and console email, whatever .env says.
+    DATABASE_URL: databaseUrl,
+    DIRECT_URL: databaseUrl,
+    REDIS_URL: redisUrl,
+    MAIL_TRANSPORT: "console",
+    RUN_WORKERS_IN_PROCESS: "true",
+    DEPLOYMENT_PROFILE: "free",
+    TRUST_PROXY: "false",
+    PORT: String(ports.api),
+    HOST: "127.0.0.1", // reachable from this computer only
+    WEB_ORIGIN: `http://localhost:${ports.web}`,
+    APP_URL: `http://localhost:${ports.web}`,
+    OAUTH_REDIRECT_BASE_URL: `http://localhost:${ports.web}`,
+    API_INTERNAL_URL: `http://127.0.0.1:${ports.api}`,
+    API_PUBLIC_URL: `http://localhost:${ports.api}`,
+    NEXT_PUBLIC_SOCKET_URL: `http://localhost:${ports.api}`,
+    NEXT_PUBLIC_APP_URL: `http://localhost:${ports.web}`,
+    NEXT_TELEMETRY_DISABLED: "1",
+    TURBO_TELEMETRY_DISABLED: "1",
+  };
+  delete shared.RESEND_API_KEY;
+  delete shared.VERCEL;
+  const webEnv = { ...shared };
+  delete webEnv.NODE_ENV; // `next start` sets production itself.
+  const apiEnv = { ...shared, NODE_ENV: "development" };
+
+  log("Applying database migrations to the local database...");
+  await run(
+    "migrations",
+    process.execPath,
+    [path.join(root, "node_modules/prisma/build/index.js"), "migrate", "deploy"],
+    {
+      cwd: path.join(root, "packages/db"),
+      env: apiEnv,
+    },
+  );
+  await buildIfNeeded({ ...webEnv, NODE_ENV: "production" });
+
+  for (const port of [ports.api, ports.web]) {
+    if (await portOpen(port)) return fail(`Port ${port} is already in use. Stop whatever is using it and try again.`);
+  }
+  start("api", process.execPath, [path.join(root, "apps/api/dist/server.js")], {
+    cwd: path.join(root, "apps/api"),
+    env: apiEnv,
+  });
+  start(
+    "web",
+    process.execPath,
+    [
+      path.join(root, "node_modules/next/dist/bin/next"),
+      "start",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      String(ports.web),
+    ],
+    {
+      cwd: path.join(root, "apps/web"),
+      env: webEnv,
+    },
+  );
+
+  let health;
+  await waitFor(
+    async () => {
+      health = await getJson(`http://127.0.0.1:${ports.api}/health`);
+      return health.status === 200;
+    },
+    120_000,
+    "The API",
+  );
+  await waitFor(
+    async () => (await getJson(`http://127.0.0.1:${ports.web}/healthz`)).status === 200,
+    120_000,
+    "The web app",
+  );
+
+  const dependencies = health?.body?.data?.dependencies ?? {};
+  console.info(`
+[local] TestPulse is running at http://localhost:${ports.web}
+[local]   Database: ${dependencies.database ?? "unknown"} · Redis: ${dependencies.redis ?? "unknown"}
+[local]   Sign up there. No real email is sent: the verification link is printed here as [Mailer:Verification].
+[local]   Point the Playwright reporter at http://localhost:${ports.api} with a project key from the app.
+[local]   Press Ctrl+C to stop. Your data stays in .pg-dev/ for next time.
+`);
+
+  if (smoke) {
+    // Sign up a throwaway account the way the web app does, and expect the verification email in the API log.
+    const register = await fetch(`http://127.0.0.1:${ports.api}/api/v1/auth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: `http://localhost:${ports.web}` },
+      body: JSON.stringify({
+        email: `smoke-${Date.now()}@example.test`,
+        password: "local-mode-smoke-1",
+        name: "Smoke",
+      }),
+    }).catch(() => undefined);
+    await waitFor(async () => sawVerificationEmail, 15_000, "The verification email").catch(() => undefined);
+    const page = await fetch(`http://127.0.0.1:${ports.web}/login`).catch(() => undefined);
+    const checks = {
+      database: dependencies.database === "up",
+      redis: dependencies.redis === "up",
+      loginPage: page?.status === 200,
+      signup: register?.status === 202,
+      verificationEmail: sawVerificationEmail,
+    };
+    const ok = Object.values(checks).every(Boolean);
+    log(`Smoke check ${ok ? "passed" : "FAILED"}: ${JSON.stringify(checks)}`);
+    return shutdown(ok ? 0 : 1);
+  }
+}
+
+main().catch((error) => fail(error instanceof Error ? error.message : String(error)));
