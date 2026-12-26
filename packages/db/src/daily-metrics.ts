@@ -53,6 +53,8 @@ export async function recomputeDailyMetrics(
   await tx.$executeRaw`DELETE FROM "ProjectDailyMetric" WHERE "projectId" = ${projectId} AND "date" = ${day}::date`;
   await tx.$executeRaw`DELETE FROM "TestCaseDailyMetric" WHERE "projectId" = ${projectId} AND "date" = ${day}::date`;
 
+  // `computedAt` is written in UTC like Prisma's `updatedAt`: the column default would store the database session's
+  // local time, and findStaleDailyMetricDays compares the two.
   const projectRows = await tx.$executeRaw`
     WITH runs AS (
       SELECT r."id", r."branch", r."status", r."durationMs"
@@ -73,7 +75,7 @@ export async function recomputeDailyMetrics(
     INSERT INTO "ProjectDailyMetric" (
       "id", "projectId", "date", "branch", "runCount", "passedRunCount", "failedRunCount", "resultCount",
       "passedResultCount", "failedResultCount", "flakyResultCount", "skippedResultCount", "avgRunDurationMs",
-      "p95RunDurationMs"
+      "p95RunDurationMs", "computedAt"
     )
     SELECT gen_random_uuid()::text, ${projectId}, ${day}::date,
       CASE WHEN GROUPING(runs."branch") = 1 THEN '*' ELSE runs."branch" END,
@@ -86,7 +88,8 @@ export async function recomputeDailyMetrics(
       COALESCE(sum(results."flaky"), 0)::int,
       COALESCE(sum(results."skipped"), 0)::int,
       round(avg(runs."durationMs"))::int,
-      percentile_disc(0.95) WITHIN GROUP (ORDER BY runs."durationMs")
+      percentile_disc(0.95) WITHIN GROUP (ORDER BY runs."durationMs"),
+      CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
     FROM runs LEFT JOIN results ON results."runId" = runs."id"
     GROUP BY GROUPING SETS ((runs."branch"), ())
   `;
@@ -99,7 +102,7 @@ export async function recomputeDailyMetrics(
     )
     INSERT INTO "TestCaseDailyMetric" (
       "id", "projectId", "testCaseId", "date", "resultCount", "passedCount", "failedCount", "flakyCount",
-      "skippedCount", "avgDurationMs"
+      "skippedCount", "avgDurationMs", "computedAt"
     )
     SELECT gen_random_uuid()::text, ${projectId}, t."testCaseId", ${day}::date,
       count(*)::int,
@@ -107,7 +110,8 @@ export async function recomputeDailyMetrics(
       (count(*) FILTER (WHERE t."status" = 'FAILED'))::int,
       (count(*) FILTER (WHERE t."status" = 'FLAKY'))::int,
       (count(*) FILTER (WHERE t."status" = 'SKIPPED'))::int,
-      round(avg(t."durationMs"))::int
+      round(avg(t."durationMs"))::int,
+      CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
     FROM "TestResult" t JOIN runs ON runs."id" = t."runId"
     WHERE t."projectId" = ${projectId}
     GROUP BY t."testCaseId"
