@@ -94,7 +94,7 @@
 | SC-ING-009 | The same test is reported as `tests\a.spec.ts` (Windows) and `tests/a.spec.ts` (Linux) | Same fingerprint | U | FR-ING-05 | packages/shared/src/fingerprint.acceptance.test.ts |
 | SC-ING-010 | The same title runs in two Playwright projects (chromium, firefox) | Distinct fingerprints | U | FR-ING-05 | packages/shared/src/fingerprint.acceptance.test.ts |
 | SC-ING-011 | Two shards insert the same brand-new test case concurrently | One TestCase; no error | I | FR-ING-05 | apps/api/test/ingest/run-results.acceptance.test.ts |
-| SC-ING-012 | A project has open, closed, and other-project quarantines | `GET /ingest/quarantined-tests` returns only the open ones for the key's project | I | FR-ING-06 | — |
+| SC-ING-012 | A project has open, closed, and other-project quarantines | `GET /ingest/quarantined-tests` returns only the open ones for the key's project | I | FR-ING-06 | apps/api/test/ingest/quarantined-tests.int.test.ts |
 | SC-ING-013 | A Free org starts its 501st run of the month | 429 `QUOTA_EXCEEDED`; batches for already-started runs are still accepted | I | FR-ING-07 | apps/api/test/ingest/run-start.acceptance.test.ts, apps/api/test/ingest/run-results.acceptance.test.ts |
 | SC-ING-014 | A run has had no activity for 30 minutes | The reaper sets TIMED_OUT and publishes `run:completed` exactly once | I | FR-ING-08 | apps/api/test/ingest/run-reaper.acceptance.test.ts |
 | SC-ING-015 | A second shard starts with a different `shardTotal`; a start call reuses the `externalRunId` of a completed run | `409 SHARD_MISMATCH`; `409 RUN_COMPLETED` | I | FR-ING-02 | apps/api/test/ingest/run-start.acceptance.test.ts |
