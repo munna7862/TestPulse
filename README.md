@@ -29,7 +29,7 @@ See the [Playwright reporter guide](packages/reporter/README.md) for the workspa
 - **Scale:** measure main-thread stalls during a live 10,000-result stream (FR-DASH-01). The synthetic browser check covers rendering and keyboard navigation.
 - **Accessibility:** a screen-reader pass of the quarantine workflow and live run view (FR-UX-04).
 - **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
-- **Go to market:** landing page, docs portal with a timed quickstart, CI guides and OpenAPI reference, and privacy-first analytics (FR-GTM-01 to 04).
+- **Go to market:** landing page, docs portal with a timed quickstart, live CI guide validation and OpenAPI reference, and privacy-first analytics (FR-GTM-01 to 04).
 
 The [feature catalog](docs/product/feature-catalog.md) has the status of every feature, and the [full roadmap](planning/master/TestPulse_Master_Plan.md) has the plan.
 
@@ -47,6 +47,8 @@ Passing PR checks does not verify hosted staging. A [recorded staging run](https
 - **Runtime**: Node.js 24 LTS (`.nvmrc`)
 
 ## Quick start
+
+[Send your first Playwright run](docs/quickstart.md) with the bundled three-test example. For an existing suite, see [GitHub Actions](docs/integrations/github.md), [GitLab CI](docs/integrations/gitlab.md) and [Jenkins](docs/integrations/jenkins.md).
 
 Prerequisites: Node.js 24, npm 10+, Redis 7 (needed for workers and `test:contract`). PostgreSQL is optional locally because `npm run db:start` runs an embedded PostgreSQL 16.
 
