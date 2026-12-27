@@ -152,7 +152,14 @@ test("[SC-DASH-002] opens a run from history and loads failure text on demand", 
   expect(numbers).toContain("12");
   const failedTitle = page.getByText(failed.title, { exact: true });
   await expect(failedTitle).toBeVisible();
-  await page.getByRole("button", { name: "Load more results" }).click();
+  const loadMore = page.getByRole("button", { name: "Load more results" });
+  await loadMore.press("Enter");
+  const end = page.getByRole("button", { name: "All results loaded" });
+  await expect(end).toBeFocused();
+  await expect(end).toBeDisabled();
+  await expect(end).toBeInViewport();
+  await expect(page.getByRole("status").filter({ hasText: "2 test results loaded." })).toHaveCount(1);
+  await end.press("Space");
   await expect(page.getByText(passed.title, { exact: true })).toBeVisible();
   await expect(failedTitle).toBeVisible();
   expect(cursors).toContain("more");
@@ -1517,8 +1524,18 @@ test("[SC-QUA-055] opens project quarantine groups, pages independently and link
   const before = [...investigationCursors];
   await active.getByRole("button", { name: "Next page" }).press("Enter");
   await expect(active.getByText("No quarantines on this page.")).toBeVisible();
+  const heading = active.getByRole("heading", { name: "Active" });
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(active.getByRole("button", { name: "Previous page" })).toBeFocused();
   await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle, exact: true })).toBeVisible();
-  await active.getByRole("button", { name: "Previous page" }).click();
+  await page.keyboard.press("Space");
+  await expect(heading).toBeFocused();
+  await expect(active.locator('[aria-live="polite"]').filter({ hasText: "Active, page 1, 1 quarantine." })).toHaveCount(
+    1,
+  );
+  await page.keyboard.press("Tab");
+  await expect(row).toBeFocused();
   await expect(row).toBeVisible();
   expect(investigationCursors).toEqual(before);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -1569,7 +1586,9 @@ test("[SC-QUA-056] rejects wrong-project rows and clears both groups when paging
   await expect(active.getByRole("alert")).toContainText("Couldn’t load quarantines.");
   await expect(page.getByText("Foreign row")).toHaveCount(0);
   await expect(investigating.getByRole("link", { name: investigationRow.testCaseTitle, exact: true })).toBeVisible();
-  await active.getByRole("button", { name: "Retry" }).click();
+  await active.getByRole("button", { name: "Retry" }).press("Enter");
+  await expect(active.getByRole("heading", { name: "Active" })).toBeFocused();
+  await expect(active.locator('[aria-live="polite"]')).toHaveText("Active, page 1, 1 quarantine.");
   await expect(active.getByRole("link", { name: quarantineListRow.testCaseTitle, exact: true })).toBeVisible();
   await active.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText("This project is unavailable or you no longer have access.")).toBeVisible();

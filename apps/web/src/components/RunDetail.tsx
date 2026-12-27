@@ -340,7 +340,17 @@ function RunResults({
     getNextPageParam: (page) => page.meta.cursor,
   });
 
+  const loaded = useRef<HTMLParagraphElement>(null);
+  const requestedBy = useRef<HTMLButtonElement | null>(null);
   const rows = useMemo(() => results.data?.pages.flatMap((page) => page.data) ?? [], [results.data]);
+  useEffect(() => {
+    const button = requestedBy.current;
+    if (!button || results.isFetching) return;
+    requestedBy.current = null;
+    if (!button.isConnected || !results.isSuccess || !loaded.current) return;
+    loaded.current.textContent = `${rows.length} test results loaded.`;
+    if (button === document.activeElement) button.scrollIntoView({ block: "nearest" });
+  }, [results.isFetching, results.isSuccess, rows]);
   return (
     <>
       <header className="space-y-2">
@@ -414,16 +424,25 @@ function RunResults({
               Couldn’t load results. Try again.
             </p>
           )}
-          {results.hasNextPage && (
+          {(results.hasNextPage || (results.data?.pages.length ?? 0) > 1) && (
             <div className="border-t border-border px-4 py-3">
               <Button
                 variant="outline"
                 size="sm"
-                disabled={results.isFetching}
-                onClick={() => void results.fetchNextPage()}
+                aria-disabled={results.isFetching || !results.hasNextPage}
+                onClick={(event) => {
+                  if (results.isFetching || !results.hasNextPage) return;
+                  requestedBy.current = event.currentTarget;
+                  void results.fetchNextPage({ cancelRefetch: false });
+                }}
               >
-                {results.isFetchingNextPage ? "Loading more results…" : "Load more results"}
+                {results.isFetchingNextPage
+                  ? "Loading more results…"
+                  : results.hasNextPage
+                    ? "Load more results"
+                    : "All results loaded"}
               </Button>
+              <p key={status} ref={loaded} role="status" aria-atomic="true" className="sr-only" />
             </div>
           )}
         </section>
