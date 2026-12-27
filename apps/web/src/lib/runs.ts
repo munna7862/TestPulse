@@ -129,8 +129,17 @@ export function getProjectRun(projectId: string, runNumber: number, signal: Abor
   }).then(({ data }) => data);
 }
 
-export function listRunResults(projectId: string, runId: string, cursor: string | null, signal: AbortSignal) {
-  const query = cursor ? `?${new URLSearchParams({ cursor })}` : "";
+export function listRunResults(
+  projectId: string,
+  runId: string,
+  cursor: string | null,
+  signal: AbortSignal,
+  status = "",
+) {
+  const params = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  if (status) params.set("status", status);
+  const query = params.size ? `?${params}` : "";
   return request({
     path: `${runsApiPath(projectId)}/${encodeURIComponent(runId)}/results${query}`,
     schema: RunResultListResponseSchema,
