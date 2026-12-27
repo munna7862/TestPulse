@@ -2216,3 +2216,115 @@ test("[SC-QUA-013] shows failures of quarantined tests apart from new failures",
   await expect(fresh.getByText("Known failure (quarantined)")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+test("[SC-DASH-002] windows large runs and filters from the first cursor", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockWorkspace(page);
+  await page.route(
+    (url) => url.pathname === summaryApi,
+    (route) => route.fulfill({ json: ok(run) }),
+  );
+  await page.route(
+    (url) => url.pathname === resultsApi,
+    (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.get("status") === "FAILED" && !params.has("cursor"))
+        return route.fulfill({ json: paged([result("fail", "Only failure", "FAILED")]) });
+      return route.fulfill({
+        json: paged(
+          Array.from({ length: 10000 }, (_, i) => ({
+            ...result("r" + i, "Synthetic test " + i, "PASSED"),
+            testCaseId: linkedCaseId,
+          })),
+        ),
+      });
+    },
+  );
+  await page.goto(runPath);
+  const list = page.getByRole("list", { name: "Test results" });
+  await expect(list.getByRole("listitem").first()).toHaveAttribute("aria-setsize", "10000");
+  expect(await list.getByRole("listitem").count()).toBeLessThan(60);
+  await list.getByRole("link").first().focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press("Tab");
+  await expect(page.getByText("Synthetic test 20", { exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByText("Synthetic test 19", { exact: true })).toBeFocused();
+  await page.getByLabel("Result status").selectOption("FAILED");
+  await expect(page.getByText("Only failure")).toBeVisible();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+});
+
+test("[SC-DASH-002] keeps focus after live insertion and restarts filtered pagination", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.route("**/api/v1/realtime/ticket", (route) =>
+    route.fulfill({ json: { ticket: "r".repeat(43), expiresAt: "2030-01-01T00:00:00.000Z" } }),
+  );
+  let send: ((type: string, body: unknown) => void) | undefined;
+  const subscriptions: unknown[] = [];
+  await page.routeWebSocket(/\/socket\.io\/?\?/, (ws) => {
+    ws.onMessage((packet) => {
+      if (typeof packet !== "string") return;
+      if (packet.startsWith("40")) ws.send('40{"sid":"detail"}');
+      const request = /^42(\d+)(\[.*\])$/.exec(packet);
+      if (!request?.[2]) return;
+      subscriptions.push(JSON.parse(request[2]) as unknown);
+      ws.send(`43${request[1]}[{"ok":true}]`);
+      send = (type, body) => ws.send(`42${JSON.stringify([type, body])}`);
+    });
+    ws.send('0{"sid":"engine","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  });
+
+  let inserted = false;
+  const rows = Array.from({ length: 101 }, (_, i) => ({
+    ...result("row" + i, "Case " + i, "PASSED"),
+    testCaseId: linkedCaseId,
+  }));
+  await page.route(
+    (u) => u.pathname === summaryApi,
+    (r) => r.fulfill({ json: ok(run) }),
+  );
+  await page.route(
+    (u) => u.pathname === resultsApi,
+    (r) => {
+      const params = new URL(r.request().url()).searchParams;
+      if (params.has("status") && !params.has("cursor")) return r.fulfill({ json: paged([]) });
+      const current = inserted ? [{ ...rows[0], id: "new", title: "Live insertion" }, ...rows] : rows;
+      return r.fulfill({
+        json: params.has("cursor") ? paged(current.slice(100)) : paged(current.slice(0, 100), "more"),
+      });
+    },
+  );
+  await page.goto(runPath);
+  const list = page.getByRole("list", { name: "Test results" });
+  await expect(list.getByRole("listitem")).toHaveCount(100);
+  await page.getByRole("button", { name: "Load more results" }).click();
+  await page.getByRole("button", { name: "Show all loaded tests" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(101);
+  await page.getByRole("button", { name: "Use scrolling list" }).click();
+  await expect.poll(() => subscriptions.length).toBeGreaterThan(0);
+  const first = page.getByText("Case 0", { exact: true });
+  await first.focus();
+  if (!send) throw new Error("No subscription");
+  inserted = true;
+  send("run:progress", {
+    type: "run:progress",
+    eventId: "01KBE2E4C0DB8VTTDRQPTTYZ1K",
+    version: 1,
+    occurredAt: startedAt,
+    orgId,
+    projectId: linkedProject,
+    payload: { runId, counters: { ...run.counters, total: 102 }, results: [] },
+  });
+
+  await expect(page.getByText("Live insertion")).toBeVisible();
+  await expect(first).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByLabel("Result status").selectOption("FAILED");
+  await expect(page.getByText("No matching results")).toBeVisible();
+});

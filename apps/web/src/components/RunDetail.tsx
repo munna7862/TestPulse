@@ -1,5 +1,7 @@
 "use client";
 
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { resultWindow } from "../lib/result-window";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Button,
@@ -13,7 +15,7 @@ import {
   StatusBadge,
 } from "@testpulse/ui";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createAnnouncementScheduler, runAnnouncement } from "../lib/run-announcement";
 import { failureText, isRunAccessError, readRunNumber, resolveRunProject } from "../lib/run-detail";
 import {
@@ -182,7 +184,7 @@ function ResultRow({
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   return (
-    <li className="space-y-3 px-4 py-3">
+    <div className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {testCaseHref ? (
           <Link
@@ -225,7 +227,81 @@ function ResultRow({
           )}
         </div>
       )}
-    </li>
+    </div>
+  );
+}
+
+function ResultList({
+  rows,
+  more,
+  children,
+}: {
+  rows: RunResult[];
+  more: boolean;
+  children: (result: RunResult) => React.ReactNode;
+}) {
+  // TanStack Virtual reads changing layout through a stable instance.
+  "use no memo";
+  const viewport = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(false);
+  const [focused, setFocused] = useState<string>();
+  const index = useMemo(() => (focused ? rows.findIndex((row) => row.id === focused) : -1), [rows, focused]);
+  const large = rows.length > 100;
+  const windowed = large && !all;
+  // eslint-disable-next-line react-hooks/incompatible-library -- ResultList explicitly opts out of compiler memoization above.
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    enabled: windowed,
+    getScrollElement: () => viewport.current,
+    getItemKey: useCallback((i: number) => rows[i]?.id ?? i, [rows]),
+    estimateSize: () => 96,
+    overscan: 5,
+    rangeExtractor: (range) => resultWindow(range, index),
+  });
+  const items = windowed ? virtualizer.getVirtualItems() : rows.map((_, index) => ({ index, start: 0 }));
+  return (
+    <>
+      {large && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+          <span>{rows.length} loaded</span>
+          <Button variant="outline" size="sm" onClick={() => setAll(!all)}>
+            {all ? "Use scrolling list" : "Show all loaded tests"}
+          </Button>
+        </div>
+      )}
+      <div ref={viewport} className={windowed ? "max-h-[60dvh] overflow-y-auto" : undefined}>
+        <ul
+          aria-labelledby="run-results-heading"
+          className="relative divide-y divide-border"
+          style={windowed ? { height: virtualizer.getTotalSize() } : undefined}
+        >
+          {items.map(({ index: i, start }) => {
+            const row = rows[i];
+            if (!row) return null;
+            return (
+              <li
+                key={row.id}
+                data-index={i}
+                aria-posinset={i + 1}
+                aria-setsize={more ? -1 : rows.length}
+                onFocus={() => setFocused(row.id)}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setFocused(undefined);
+                }}
+                ref={windowed ? virtualizer.measureElement : undefined}
+                style={
+                  windowed
+                    ? { position: "absolute", width: "100%", top: 0, transform: `translateY(${start}px)` }
+                    : undefined
+                }
+              >
+                {children(row)}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </>
   );
 }
 
@@ -246,12 +322,13 @@ function RunResults({
   polling: boolean;
   onAccessLost: () => void;
 }) {
+  const [status, setStatus] = useState("");
   const results = useInfiniteQuery({
     ...options,
-    queryKey: ["run-detail", scope, "snapshot", "results", projectId, run.id],
+    queryKey: ["run-detail", scope, "snapshot", "results", projectId, run.id, status],
     queryFn: async ({ pageParam, signal }) => {
       try {
-        const page = await listRunResults(projectId, run.id, pageParam, signal);
+        const page = await listRunResults(projectId, run.id, pageParam, signal, status);
         if (page.data.some((item) => item.runId !== run.id)) throw new Error("Mismatched run results");
         return page;
       } catch (error) {
@@ -263,7 +340,7 @@ function RunResults({
     getNextPageParam: (page) => page.meta.cursor,
   });
 
-  const rows = results.data?.pages.flatMap((page) => page.data) ?? [];
+  const rows = useMemo(() => results.data?.pages.flatMap((page) => page.data) ?? [], [results.data]);
   return (
     <>
       <header className="space-y-2">
@@ -281,6 +358,20 @@ function RunResults({
       </header>
 
       {polling && <LivePollingNotice />}
+      <label className="flex items-center gap-2 text-sm">
+        Result status
+        <select
+          className="rounded-md border border-border bg-background p-2"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          <option value="">All statuses</option>
+          <option value="FAILED">Failed</option>
+          <option value="PASSED">Passed</option>
+          <option value="FLAKY">Passed on retry</option>
+          <option value="SKIPPED">Skipped</option>
+        </select>
+      </label>
       {results.isPending && <Loading label="Loading test results" />}
       {results.isError && rows.length === 0 && (
         <div className="space-y-2">
@@ -293,7 +384,10 @@ function RunResults({
         </div>
       )}
       {results.isSuccess && rows.length === 0 && (
-        <EmptyState title="No test results yet" description="Results will appear here once they are reported." />
+        <EmptyState
+          title={status ? "No matching results" : "No test results yet"}
+          description={status ? "Choose another result status." : "Results will appear here once they are reported."}
+        />
       )}
       {rows.length > 0 && (
         <section
@@ -303,8 +397,8 @@ function RunResults({
           <h2 id="run-results-heading" className="border-b border-border px-4 py-3 text-sm font-semibold">
             Test results
           </h2>
-          <ul className="divide-y divide-border">
-            {rows.map((result) => (
+          <ResultList key={status} rows={rows} more={results.hasNextPage}>
+            {(result) => (
               <ResultRow
                 key={result.id}
                 scope={scope}
@@ -313,8 +407,8 @@ function RunResults({
                 testCaseHref={testCaseDashboardPath(orgSlug, projectSlug, result.testCaseId)}
                 onAccessLost={onAccessLost}
               />
-            ))}
-          </ul>
+            )}
+          </ResultList>
           {results.isError && (
             <p role="alert" className="px-4 pt-3 text-sm text-destructive">
               Couldn’t load results. Try again.
