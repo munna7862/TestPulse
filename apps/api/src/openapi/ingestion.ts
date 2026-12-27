@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { STATUS_CODES } from "node:http";
-import { createPrismaClient } from "@testpulse/db";
+import type { PrismaClient } from "@testpulse/db";
 import {
   ApiFailureSchema,
   IngestRunParamsSchema,
@@ -116,8 +116,12 @@ function operation(key: string, route: FastifySchema) {
 
 export async function ingestionDocument() {
   const paths: Record<string, Record<string, ReturnType<typeof operation>>> = {};
-  // Registration needs a client. No request is sent and the lazy adapter never connects.
-  const db = createPrismaClient("postgresql://127.0.0.1:1/reference");
+  // The plugin requires a client for request handlers. Registration must never use one.
+  const db = new Proxy({} as PrismaClient, {
+    get(): never {
+      throw new Error("Database access during OpenAPI generation");
+    },
+  });
   const app = Fastify();
   try {
     app.setValidatorCompiler(validatorCompiler);
@@ -159,11 +163,7 @@ export async function ingestionDocument() {
       paths,
     };
   } finally {
-    try {
-      await app.close();
-    } finally {
-      await db.$disconnect();
-    }
+    await app.close();
   }
 }
 
