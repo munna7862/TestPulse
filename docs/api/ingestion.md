@@ -3,6 +3,22 @@
 > **Sprint:** P01-S03 (design) → implemented in P04-S02/S03/S06, consumed by `@testpulse/reporter` (P04-S05). The design rationale is in [ADR-007](../architecture/adr-007-ingestion-protocol.md). Canonical summary: master plan §4.2.
 > The start-run and result-batch Zod schemas live in `packages/shared/src/api/ingest.ts`. Update the wire contract and its schemas in the same PR. The ingestion API is a **public API** from P04-S05 onward. Breaking changes require `/api/v2`.
 
+## OpenAPI reference
+
+Download the [OpenAPI 3.1 JSON](ingestion.openapi.json) and import it into a compatible client. Set the server to your API origin without a path prefix. Supply a project key at runtime and keep it out of shared collections. The five operations cover ingestion only. Use the run ID returned by the start request for results, completion and summary.
+
+The server also checks constraints that JSON Schema cannot fully express. Keep shard indices between 1 and the shard total, use HTTP(S) CI links, avoid NUL and unpaired surrogates, and send repository-relative paths of at most 2,500 UTF-8 bytes after normalization.
+
+To regenerate from the registered Fastify routes and Zod schemas, run these commands at the repository root with Node 24.2 or newer in the Node 24 series. After dependency setup, generation runs offline without a database server or API key.
+
+```sh
+npm ci
+npm run build -w @testpulse/db
+npm run docs:ingestion -w @testpulse/api
+```
+
+The [integration test](../../apps/api/test/ingest/openapi.int.test.ts) compares the committed document with the generator, checks routes against the full application and exercises the examples.
+
 ## Common
 
 - **Base:** `https://<api-host>/api/v1/ingest`

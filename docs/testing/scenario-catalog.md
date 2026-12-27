@@ -443,7 +443,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SC-GTM-001 | Lighthouse runs on the landing page (mobile and desktop) | Performance, Accessibility, and SEO ≥ 95; LCP under 1.5 s | P | FR-GTM-01 | — |
 | SC-GTM-002 | A first-time user follows the quickstart (timed) | First live run within 10 minutes | M | FR-GTM-02 | — |
-| SC-GTM-003 | Documentation snippets and examples run in CI; the OpenAPI spec is compared with registered routes | All snippets pass; no undocumented or stale routes | I | FR-GTM-03 | — |
+| SC-GTM-003 | Documentation snippets and examples run in CI; the OpenAPI spec is compared with registered routes | All snippets pass; no undocumented or stale routes | I | FR-GTM-03 | [Ingestion routes and examples](../../apps/api/test/ingest/openapi.int.test.ts) · partial, live CI guides pending |
 | SC-GTM-004 | Public and app pages are crawled; analytics payloads are inspected | Unique meta on public pages; app pages `noindex`; analytics events contain no PII | I | FR-GTM-04 | — |
 
 ## DEV — Developer tooling & quality gates
