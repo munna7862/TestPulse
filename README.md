@@ -21,7 +21,7 @@ TestPulse is still in development. The sections below distinguish what is merged
 - **Accessibility:** axe checks in light and dark themes, reduced motion, and a polite live region for run progress with throttled announcements.
 - **Running it:** `npm run local` runs the whole app on one computer, Windows included (see below).
 
-See the [Playwright reporter guide](packages/reporter/README.md) for the workspace package. It is not published to npm yet.
+See the [Playwright reporter guide](packages/reporter/README.md) for the workspace package. It is not published to npm yet. For custom reporters, use the [ingestion contract](docs/api/ingestion.md) and [OpenAPI 3.1 reference](docs/api/ingestion.openapi.json).
 
 ### Remaining roadmap
 
@@ -29,7 +29,7 @@ See the [Playwright reporter guide](packages/reporter/README.md) for the workspa
 - **Scale:** measure main-thread stalls during a live 10,000-result stream (FR-DASH-01). The synthetic browser check covers rendering and keyboard navigation.
 - **Accessibility:** a screen-reader pass of the quarantine workflow and live run view (FR-UX-04).
 - **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
-- **Go to market:** landing page, docs portal with a timed quickstart, live CI guide validation and OpenAPI reference, and privacy-first analytics (FR-GTM-01 to 04).
+- **Go to market:** landing page, docs portal with a timed quickstart, live CI guide validation and an interactive API explorer, and privacy-first analytics (FR-GTM-01 to 04).
 
 The [feature catalog](docs/product/feature-catalog.md) has the status of every feature, and the [full roadmap](planning/master/TestPulse_Master_Plan.md) has the plan.
 
