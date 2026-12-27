@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { can, type QuarantineStatus } from "@testpulse/shared";
 import { Button } from "@testpulse/ui";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   listProjectQuarantines,
   quarantineDashboardPath,
@@ -40,6 +40,14 @@ function Timestamp({ value }: { value: string }) {
 
 function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, selection }: GroupProps) {
   const heading = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  const announcement = useRef<HTMLParagraphElement>(null);
+  const requested = useRef(false);
+  function beginNavigation() {
+    title.current?.focus();
+    requested.current = true;
+    if (announcement.current) announcement.current.textContent = "";
+  }
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors.at(-1) ?? null;
   const page = useQuery({
@@ -56,12 +64,26 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, 
   });
   const next = page.isSuccess ? page.data.meta.cursor : null;
   const label = quarantineStatusLabels[status];
+  useEffect(() => {
+    if (!requested.current || page.isFetching || page.isPending) return;
+    requested.current = false;
+    if (page.isSuccess && announcement.current) {
+      const count = page.data.data.length;
+      announcement.current.textContent = `${label}, page ${cursors.length}, ${count} quarantine${count === 1 ? "" : "s"}.`;
+    }
+  }, [label, cursors.length, page.isFetching, page.isPending, page.isSuccess, page.data]);
 
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
-      <h2 id={heading} className="text-lg font-semibold">
+      <h2
+        ref={title}
+        tabIndex={-1}
+        id={heading}
+        className="scroll-mt-20 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4"
+      >
         {label}
       </h2>
+      <p ref={announcement} aria-live="polite" aria-atomic="true" className="sr-only" />
       {page.isPending ? (
         <p role="status" className="text-sm">
           Loading quarantines…
@@ -71,7 +93,15 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, 
           <p role="alert" className="text-sm text-destructive">
             Couldn’t load quarantines.
           </p>
-          <Button type="button" variant="outline" size="sm" onClick={() => void page.refetch()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              beginNavigation();
+              void page.refetch();
+            }}
+          >
             Retry
           </Button>
         </div>
@@ -156,19 +186,21 @@ function Group({ orgSlug, projectSlug, scope, projectId, status, options, deny, 
             variant="outline"
             size="sm"
             disabled={cursors.length < 2}
-            onClick={() => setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all))}
+            onClick={() => {
+              beginNavigation();
+              setCursors((all) => (all.length > 1 ? all.slice(0, -1) : all));
+            }}
           >
             Previous page
           </Button>
-          <span role="status" className="text-sm">
-            Page {cursors.length}
-          </span>
+          <span className="text-sm">Page {cursors.length}</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             disabled={!next || cursors.includes(next)}
             onClick={() => {
+              beginNavigation();
               if (next) setCursors((all) => (all.includes(next) ? all : [...all, next]));
             }}
           >
