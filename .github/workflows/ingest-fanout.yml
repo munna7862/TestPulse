@@ -1,0 +1,56 @@
+name: HTTP ingestion fanout
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - apps/api/test/realtime/ingest-fanout.ts
+      - apps/api/test/realtime/fanout-clients.ts
+      - apps/api/vitest.fanout.config.ts
+      - .github/workflows/ingest-fanout.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest-fanout-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fanout:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '[run-fanout]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16.14
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: testpulse_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7.2.7
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL_TEST: postgresql://postgres:postgres@127.0.0.1:5432/testpulse_test
+      FANOUT_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @testpulse/db
+      - name: Check authenticated HTTP ingestion through Redis and the gateway
+        run: |
+          ulimit -n 4096
+          git rev-parse HEAD
+          npm run test:fanout -w @testpulse/api
