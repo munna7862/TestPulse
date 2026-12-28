@@ -9,6 +9,7 @@
     "tsup.config.ts",
     "vitest.config.ts",
     "vitest.contract.config.ts",
+    "vitest.fanout.config.ts",
     "vitest.soak.config.ts"
   ]
 }
