@@ -158,7 +158,7 @@
 
 | ID | Given / When | Then | Level | FR | Automated by |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SC-DASH-001 | A live run streams 10,000 results | List is virtualized; no main-thread task over 200 ms | P | FR-DASH-01 | — |
+| SC-DASH-001 | A live run streams 10,000 results | List is virtualized; no main-thread task over 200 ms | P | FR-DASH-01 | apps/web/e2e/dashboard-stream.spec.ts |
 | SC-DASH-002 | A failed result is expanded | Details load on demand, render as text (ANSI stripped), and copy to the clipboard | CT | FR-DASH-01 | apps/web/e2e/run-detail.spec.ts, apps/web/e2e/run-detail-navigation.spec.ts |
 | SC-DASH-003 | Run list filters are set, then the page is reloaded or the URL shared | Filters are restored from the URL | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
 | SC-DASH-004 | A new run starts while the run list is open | It appears at the top; running cards update counters live | E | FR-DASH-02 | apps/web/e2e/project-runs.spec.ts |
