@@ -8,7 +8,7 @@ Everything an engineer or agent needs to build TestPulse correctly, and to keep 
 | :--- | :--- |
 | What we're building, the canonical contracts, and decisions | [`planning/master/TestPulse_Master_Plan.md`](../planning/master/TestPulse_Master_Plan.md) |
 | Rules every agent and engineer must follow | [`AGENTS.md`](../AGENTS.md) |
-| What to do next | [`task.md`](../task.md) → the sprint file it links to |
+| What to do next | [`planning/NOW.md`](../planning/NOW.md) |
 | Every feature and its status | [`product/feature-catalog.md`](product/feature-catalog.md) (`FR-*` IDs) |
 | Every behavior we must keep proving | [`testing/scenario-catalog.md`](testing/scenario-catalog.md) (`SC-*` IDs) |
 | How staging runs for free, and its limits | [`ops/free-tier-deployment.md`](ops/free-tier-deployment.md) |

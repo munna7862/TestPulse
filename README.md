@@ -35,7 +35,7 @@ The [feature catalog](docs/product/feature-catalog.md) has the status of every f
 
 ### Hosted staging is separate
 
-Passing PR checks does not verify hosted staging. As of 2026-12-28 the staging workflow stops at its required-secret check, before migrations or deployment, because `STAGING_DIRECT_URL` is not set ([run](https://github.com/munna7862/TestPulse/actions/runs/52304548960)). A green [staging workflow](.github/workflows/deploy-staging.yml) checks that the expected API commit responds; real signup email and a hosted Playwright reporter-to-dashboard run need separate verification.
+Passing PR checks does not verify hosted staging. As of 2026-12-28 the staging workflow stops at its required-secret check, before migrations or deployment, because the secrets `STAGING_DIRECT_URL` and `RENDER_DEPLOY_HOOK_URL` are not set ([run](https://github.com/munna7862/TestPulse/actions/runs/52304548960)). A green [staging workflow](.github/workflows/deploy-staging.yml) checks that the expected API commit responds; real signup email and a hosted Playwright reporter-to-dashboard run need separate verification.
 
 ## Tech stack
 

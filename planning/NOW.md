@@ -1,6 +1,6 @@
 # Now
 
-Current TestPulse focus. Historical slice details are in git; the [implementation checklist](../task.md) and [master plan](master/TestPulse_Master_Plan.md) remain the roadmap.
+Current TestPulse focus. Historical slice details are in git; the [master plan](master/TestPulse_Master_Plan.md) remains the roadmap. The [implementation checklist](../task.md) is out of date: use the [feature catalog](../docs/product/feature-catalog.md) for status.
 
 ## Merged and CI-tested
 
@@ -16,8 +16,8 @@ Current TestPulse focus. Historical slice details are in git; the [implementatio
 - **Live run view:** measure main-thread stalls during a live 10,000-result stream (FR-DASH-01).
 - **Accessibility:** a manual screen-reader pass (FR-UX-04).
 - **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
-- **Go to market:** landing page, docs portal, CI guide validation and API explorer, and privacy-first analytics (FR-GTM-01 to 04).
+- **Go to market:** landing page, docs portal with a timed quickstart, CI guide validation and API explorer, and privacy-first analytics (FR-GTM-01 to 04).
 
 ## Hosted verification
 
-The [staging workflow](../.github/workflows/deploy-staging.yml) checks that the deployed API serves the expected commit. As of 2026-12-28 it stops at its required-secret check, before any migration or deployment: the repository secret `STAGING_DIRECT_URL` is not set ([run](https://github.com/munna7862/TestPulse/actions/runs/52304548960)). Hosted reporter-to-dashboard onboarding and real email delivery need separate validation.
+The [staging workflow](../.github/workflows/deploy-staging.yml) checks that the deployed API serves the expected commit. As of 2026-12-28 it stops at its required-secret check, before any migration or deployment: the repository secrets `STAGING_DIRECT_URL` and `RENDER_DEPLOY_HOOK_URL` are not set ([run](https://github.com/munna7862/TestPulse/actions/runs/52304548960)). Hosted reporter-to-dashboard onboarding and real email delivery need separate validation.
