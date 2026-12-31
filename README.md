@@ -1,12 +1,19 @@
 # TestPulse
 
+> [!WARNING]
+> **TestPulse is retired (2026-12-31).** Active development has moved to **[TriageLine](https://github.com/munna7862/TriageLine)**.
+>
+> TestPulse required a hosted API, PostgreSQL, Redis, accounts, and ongoing server operations. **TriageLine** takes the core triage workflow in a zero-infrastructure direction: a single Playwright npm package with no server, database, or account, storing history on GitHub Pages.
+>
+> This repository is kept as a read-only reference. Selected serverless utilities from TestPulse (such as multi-signal flaky scoring, CI metadata detection, secret redaction, and GitHub PR/Check Run helpers) will be carried over to TriageLine where they fit.
+
 [![CI Quality Gate](https://github.com/munna7862/TestPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/munna7862/TestPulse/actions/workflows/ci.yml)
 
 TestPulse is a multi-tenant SaaS for watching test runs live and triaging flaky tests: a CI reporter streams results to a dashboard, tests get a flakiness score, and flaky tests move through a quarantine lifecycle.
 
 ## Status
 
-TestPulse is still in development. The sections below distinguish what is merged and tested in CI from work on the roadmap and what has been verified on a hosted deployment.
+TestPulse is retired and no longer under active development. The sections below record what was merged and tested in CI when work stopped, what remained on the original roadmap, and the hosted staging status.
 
 ### Merged and CI-tested
 
