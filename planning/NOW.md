@@ -1,6 +1,8 @@
 # Now
 
-Current TestPulse focus. Historical slice details are in git; the [master plan](master/TestPulse_Master_Plan.md) remains the roadmap. The [implementation checklist](../task.md) is out of date: use the [feature catalog](../docs/product/feature-catalog.md) for status.
+**Status: Retired (2026-12-31).** Active development has moved to [TriageLine](https://github.com/munna7862/TriageLine) (a serverless Playwright triage package with no database, Redis, or hosting). This repository is kept as a read-only reference; selected stateless helpers may be ported to TriageLine.
+
+Historical slice details are in git; the [master plan](master/TestPulse_Master_Plan.md) and [feature catalog](../docs/product/feature-catalog.md) remain as the record of what was built. The [implementation checklist](../task.md) is out of date.
 
 ## Merged and CI-tested
 
@@ -10,9 +12,9 @@ Current TestPulse focus. Historical slice details are in git; the [master plan](
 
 - [Live dashboard stream acceptance](../docs/testing/dashboard-stream.md) (FR-DASH-01 / SC-DASH-001) proves the bounded 10,000-result synthetic run through authenticated ingestion, real Redis progress events and the virtualized Chromium view, with no observed Long Task over 200 ms. Not a production or cross-device latency guarantee.
 
-## Next
+## Unfinished when retired
 
-113 of the 122 features in the [feature catalog](../docs/product/feature-catalog.md) are done and 2 are deferred past the MVP (FR-NOT-07, FR-ANL-06). The other 7 are open:
+113 of the 122 features in the [feature catalog](../docs/product/feature-catalog.md) were completed and 2 were deferred past the MVP (FR-NOT-07, FR-ANL-06). The remaining 7 were not pursued before retirement:
 
 - **Reporter on npm:** publish with provenance (FR-REP-09).
 - **Accessibility:** a manual screen-reader pass (FR-UX-04).
