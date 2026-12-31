@@ -10,9 +10,14 @@ Current TestPulse focus. Historical slice details are in git; the [implementatio
 
 ## Next
 
-- S-064: Refresh case and quarantine details after scoped live events and reconnects.
-- Then quarantine dashboard and bulk changes, SLA escalation, comments and labels, notifications, analytics, remaining search and run comparisons, and reporter improvements.
+112 of the 122 features in the [feature catalog](../docs/product/feature-catalog.md) are done and 2 are deferred past the MVP (FR-NOT-07, FR-ANL-06). The other 8 are open:
+
+- **Reporter on npm:** publish with provenance (FR-REP-09).
+- **Live run view:** measure main-thread stalls during a live 10,000-result stream (FR-DASH-01).
+- **Accessibility:** a manual screen-reader pass (FR-UX-04).
+- **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
+- **Go to market:** landing page, docs portal, CI guide validation and API explorer, and privacy-first analytics (FR-GTM-01 to 04).
 
 ## Hosted verification
 
-The [staging workflow](../.github/workflows/deploy-staging.yml) checks that the deployed API serves the expected commit. A [recorded run](https://github.com/munna7862/TestPulse/actions/runs/47667063172) stopped at the required-secret check; that is historical evidence, not a report of current configuration. Hosted reporter-to-dashboard onboarding and real email delivery need separate validation.
+The [staging workflow](../.github/workflows/deploy-staging.yml) checks that the deployed API serves the expected commit. As of 2026-12-28 it stops at its required-secret check, before any migration or deployment: the repository secret `STAGING_DIRECT_URL` is not set ([run](https://github.com/munna7862/TestPulse/actions/runs/52304548960)). Hosted reporter-to-dashboard onboarding and real email delivery need separate validation.
