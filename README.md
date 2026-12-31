@@ -10,10 +10,10 @@ TestPulse is still in development. The sections below distinguish what is merged
 
 ### Merged and CI-tested
 
-112 of the 122 features in the [feature catalog](docs/product/feature-catalog.md) are done: every scenario linked to them is automated and passing in CI. In short:
+113 of the 122 features in the [feature catalog](docs/product/feature-catalog.md) are done: every scenario linked to them is automated and passing in CI. In short:
 
 - **Accounts and workspaces:** verified email signup, password reset, Google and GitHub sign-in, invitations, organization roles, ownership transfer, plan limits and project-scoped ingestion keys with rate limits.
-- **Ingestion and live runs:** the Playwright and Vitest reporters stream results (sharded runs, retries, redaction, run summaries in GitHub job summaries, PR comments and check runs). The live Runs dashboard updates over WebSockets with a polling fallback. Filter test results by status. Above 100 loaded rows, the run page uses a measured scrolling list. Choose **Show all loaded tests** for a full list of the pages fetched so far. 10,000 results in 10 batches are stored in under 5 seconds, and one gateway holds 1,000 live dashboards (checked weekly by a 10-minute soak).
+- **Ingestion and live runs:** the Playwright and Vitest reporters stream results (sharded runs, retries, redaction, run summaries in GitHub job summaries, PR comments and check runs). The live Runs dashboard updates over WebSockets with a polling fallback. Filter test results by status. Above 100 loaded rows, the run page uses a measured scrolling list. Choose **Show all loaded tests** for a full list of the pages fetched so far. The [live dashboard stream acceptance](docs/testing/dashboard-stream.md) checks 10,000 synthetic results through real ingestion in an isolated Chromium run, with windowed rows and no observed main-thread Long Task over 200 ms. 10,000 results in 10 batches are stored in under 5 seconds, and one gateway holds 1,000 live dashboards (checked weekly by a 10-minute soak).
 - **Flaky tests:** retry-flake and same-commit signals, a flakiness score with decay, rankings, per-project settings and a “Why flaky?” explanation.
 - **Quarantine:** open, assign, investigate, resolve or dismiss with an audit trail; bulk actions; SLA markers at 80, 100 and 200 percent; metrics such as MTTR; and an injection-safe CSV export.
 - **Collaboration:** comments with safe Markdown and @mentions, labels, an in-app notification centre, queued email with one-click unsubscribe, per-project preferences, digests and signed webhooks.
@@ -26,7 +26,6 @@ See the [Playwright reporter guide](packages/reporter/README.md) for the workspa
 ### Remaining roadmap
 
 - **Publishing:** the reporter on npm with provenance (FR-REP-09).
-- **Scale:** measure main-thread stalls during a live 10,000-result stream (FR-DASH-01). The synthetic browser check covers rendering and keyboard navigation.
 - **Accessibility:** a screen-reader pass of the quarantine workflow and live run view (FR-UX-04).
 - **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
 - **Go to market:** landing page, docs portal with a timed quickstart, live CI guide validation and an interactive API explorer, and privacy-first analytics (FR-GTM-01 to 04).

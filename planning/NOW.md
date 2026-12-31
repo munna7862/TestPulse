@@ -8,12 +8,13 @@ Current TestPulse focus. Historical slice details are in git; the [master plan](
 - [PR #54](https://github.com/munna7862/TestPulse/pull/54) adds test case history; [PR #68](https://github.com/munna7862/TestPulse/pull/68) displays saved evidence behind flaky classifications.
 - [PR #80](https://github.com/munna7862/TestPulse/pull/80) adds scoped read-only quarantine detail and audit. [PR #81](https://github.com/munna7862/TestPulse/pull/81), [PR #82](https://github.com/munna7862/TestPulse/pull/82), and [PR #83](https://github.com/munna7862/TestPulse/pull/83) add opening, assignment and investigation, and resolution or dismissal from the individual test case.
 
+- [Live dashboard stream acceptance](../docs/testing/dashboard-stream.md) (FR-DASH-01 / SC-DASH-001) proves the bounded 10,000-result synthetic run through authenticated ingestion, real Redis progress events and the virtualized Chromium view, with no observed Long Task over 200 ms. Not a production or cross-device latency guarantee.
+
 ## Next
 
-112 of the 122 features in the [feature catalog](../docs/product/feature-catalog.md) are done and 2 are deferred past the MVP (FR-NOT-07, FR-ANL-06). The other 8 are open:
+113 of the 122 features in the [feature catalog](../docs/product/feature-catalog.md) are done and 2 are deferred past the MVP (FR-NOT-07, FR-ANL-06). The other 7 are open:
 
 - **Reporter on npm:** publish with provenance (FR-REP-09).
-- **Live run view:** measure main-thread stalls during a live 10,000-result stream (FR-DASH-01).
 - **Accessibility:** a manual screen-reader pass (FR-UX-04).
 - **Production:** a paid environment with backups, alerts and a restore drill (FR-OPS-05).
 - **Go to market:** landing page, docs portal with a timed quickstart, CI guide validation and API explorer, and privacy-first analytics (FR-GTM-01 to 04).
