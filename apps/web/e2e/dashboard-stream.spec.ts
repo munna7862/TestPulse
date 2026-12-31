@@ -301,17 +301,26 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 
 test("Long Tasks threshold detects a deliberately blocking browser task", async ({ page }) => {
   await page.goto("about:blank");
-  await startMeasurement(page);
+  await page.setContent('<button type="button">Block briefly</button><p role="status">Ready</p>');
   await page.evaluate(() => {
-    const start = performance.now();
-    while (performance.now() - start < 250) {
-      // Explicit CPU block: a negative control for the very same measurement gate.
-    }
+    document.querySelector("button")?.addEventListener("click", () => {
+      const start = performance.now();
+      while (performance.now() - start < 250) {
+        // Deliberate blocking work in a normal browser input task. DevTools
+        // Runtime.evaluate itself is not a reliable Long Tasks stimulus.
+      }
+      const status = document.querySelector("[role='status']");
+      if (status) status.textContent = "Done";
+    });
   });
+  await startMeasurement(page);
+  await page.getByRole("button", { name: "Block briefly" }).click();
+  await expect(page.getByRole("status")).toHaveText("Done");
+  await new Promise((resolve) => setTimeout(resolve, 500));
   const result = await stopMeasurement(page);
   validateMeasurement(result);
-  expect(withinBudget(result), "a >200 ms browser task must not pass the acceptance gate").toBe(false);
   console.info("[dashboard-negative-control] " + JSON.stringify({ maxLongTaskMs: max(result.longTasks) }));
+  expect(withinBudget(result), "a >200 ms browser task must not pass the acceptance gate").toBe(false);
 });
 
 test("[SC-DASH-001] a live run renders 10000 authenticated results with a virtualized list and no task over 200 ms", async ({
